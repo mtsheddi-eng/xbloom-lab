@@ -192,6 +192,27 @@ try {
   const stj = await st.json();
   rec('A02 outsider sees no storage objects', !Array.isArray(stj) || stj.length === 0, `HTTP ${st.status}`);
 
+  // ── xBloom (live server, no real account): connect form, honest rejection, brew sheet state, import from link
+  await A.goto(APP + '/#/settings'); await A.reload();
+  await A.getByRole('button', { name: 'ربط حساب xBloom' }).click();
+  await A.locator('.sheet input[type=email]').fill('nobody-' + RUN + '@example.com');
+  await A.locator('.sheet input[type=password]').fill('wrong-password');
+  await A.getByRole('button', { name: 'ربط والتحقق' }).click();
+  await waitText(A, 'xBloom رفض الدخول', 30000);
+  const pwLeft = await A.locator('.sheet input[type=password]').inputValue();
+  rec('xBloom wrong login rejected by xBloom, password cleared, not shown as connected', pwLeft === '' && (await A.getByText('متصل', { exact: true }).count()) === 0);
+  await A.keyboard.press('Escape');
+  await A.goto(recipeUrl); await A.reload(); await A.getByRole('button', { name: 'حضّر', exact: true }).click();
+  await waitText(A, 'حساب xBloom غير مربوط');
+  rec('brew sheet shows not-connected (no fake send)', (await A.getByRole('button', { name: 'أرسل الوصفة إلى xBloom' }).count()) === 0);
+  await A.keyboard.press('Escape');
+  await A.goto(APP + '/#/recipes/new'); await A.reload();
+  await A.getByRole('button', { name: /حفظ رابط/ }).click();
+  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D');
+  await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
+  await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
+  rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
+
   // ── A24: sign out clears cached data and token
   await A.goto(APP + '/#/settings');
   await A.getByRole('button', { name: 'تسجيل الخروج' }).click();

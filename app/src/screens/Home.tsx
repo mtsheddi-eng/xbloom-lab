@@ -3,9 +3,10 @@ import { useStore } from '../lib/store';
 import { lastSuccess, lowStock, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
 import { Avatar, Sheet, go } from '../ui/kit';
 import * as I from '../ui/icons';
-import { CoffeeTile, Thumb } from './Coffees';
+import { CoffeeListItem, CoffeeTile, Thumb } from './Coffees';
 import { BrewSheet, PendingBrewCard, TastingSheet } from './Brew';
 import { RecipeCard, useVersion } from './Recipes';
+import { OriginLine } from '../ui/Origin';
 import type { Brew } from '../lib/supabase';
 import { activeConnection } from '../lib/xbloom';
 
@@ -55,7 +56,7 @@ export function HomeScreen() {
       {suggestion
         ? <button className="pick" onClick={() => go(`coffee/${suggestion.coffee.id}`)}>
             <Thumb c={suggestion.coffee} size="xs" />
-            <div className="grow"><b className="ellipsis" style={{ display: 'block' }}>{suggestion.coffee.name}</b><div className="sub ellipsis">{suggestion.reason}</div></div>
+            <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{suggestion.reason}</div></div>
             <I.Chevron size={18} />
           </button>
         : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
@@ -117,8 +118,7 @@ export function HomeScreen() {
     </div>}
 
     <Sheet open={picker} onClose={() => setPicker(false)} title="اختر المحصول">
-      {available.map(c => <button key={c.id} className="list-item" onClick={() => { setPicker(false); go(`coffee/${c.id}`); }}>
-        <Thumb c={c} size="xs" /><div className="grow"><b className="ellipsis" style={{ display: 'block' }}>{c.name}</b><div className="small muted ellipsis">{c.roaster ?? ''}</div></div><I.Chevron size={18} className="go" /></button>)}
+      {available.map(c => <CoffeeListItem key={c.id} c={c} onClick={() => { setPicker(false); go(`coffee/${c.id}`); }} />)}
       <button className="link-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setPicker(false); go('recipes'); }}>أو اختر من الوصفات</button>
     </Sheet>
     {rebrew && last && lastVersion && <BrewSheet recipe={last.recipe} version={lastVersion} onClose={() => setRebrew(false)} />}

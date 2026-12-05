@@ -29,9 +29,11 @@ export default defineConfig({
       workbox: {
         navigateFallback: `${BASE}index.html`,
         globPatterns: ['**/*.{js,css,html,png,ico,svg,woff2}'],
+        globIgnores: ['**/assets/*.svg'], // flags: cached on first view instead of precached
         // never cache API/auth responses in the service worker (avoids leaking data between users)
         navigateFallbackDenylist: [/^\/rest\//, /^\/auth\//],
         runtimeCaching: [
+          { urlPattern: /\/assets\/[a-z]{2}-[\w-]+\.svg$/i, handler: 'CacheFirst', options: { cacheName: 'flags', expiration: { maxEntries: 60 } } },
           { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i, handler: 'CacheFirst',
             options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 31536000 }, cacheableResponse: { statuses: [0, 200] } } },
         ],

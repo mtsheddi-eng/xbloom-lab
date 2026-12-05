@@ -20,8 +20,11 @@ const T = {
   equipment_profiles: [{ id: 'e1', household_id: H, name: 'الأدوات المنزلية', device: 'xbloom_studio', dripper: 'omni_dripper_2', filter: null, water: null, server: null, mug: null, is_default: true, revision: 1 }],
   coffees: [
     { id: 'c1', household_id: H, name: 'شلشلي ضحى', roaster: 'محمصة تجريبية', country: 'إثيوبيا', region: 'غوجي', farm: null, variety: 'هيرلوم', process: 'مغسولة', roast_level: 'فاتح', altitude: '2100', flavor_notes: ['ياسمين', 'خوخ'], field_sources: { country: 'user' }, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: A, updated_by: null, created_at: ago(5), updated_at: ago(1) },
+    { id: 'c3', household_id: H, name: 'Tarrazú Honey', roaster: 'Long Roaster Name Coffee Co.', country: 'Costa Rica', region: null, farm: null, variety: null, process: 'Honey', roast_level: null, altitude: null, flavor_notes: [], field_sources: {}, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: A, updated_by: null, created_at: ago(3), updated_at: ago(3) },
+    { id: 'c4', household_id: H, name: 'شلشلي (Chelchele) طبيعية', roaster: 'ضحى', country: null, region: null, farm: null, variety: null, process: null, roast_level: null, altitude: null, flavor_notes: [], field_sources: {}, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: A, updated_by: null, created_at: ago(2), updated_at: ago(2) },
     { id: 'c2', household_id: H, name: 'كولومبيا هويلا', roaster: 'محمصة ثانية', country: 'كولومبيا', region: null, farm: null, variety: null, process: 'طبيعية', roast_level: null, altitude: null, flavor_notes: [], field_sources: {}, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: B, updated_by: null, created_at: ago(9), updated_at: ago(9) },
   ],
+  _extra: null,
   coffee_lots: [
     { id: 'l1', household_id: H, coffee_id: 'c1', roast_date: ago(12).slice(0, 10), bag_weight_g: 250, remaining_g: 196, archived_at: null, created_by: A, created_at: ago(5), updated_at: ago(1), updated_by: A },
     { id: 'l2', household_id: H, coffee_id: 'c2', roast_date: null, bag_weight_g: null, remaining_g: null, archived_at: null, created_by: B, created_at: ago(9), updated_at: ago(9), updated_by: null },
@@ -101,6 +104,8 @@ const go = async (route, name, after) => {
   await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
 };
 await go('home', 'home');
+await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` });
+await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
 await go('lab', 'lab');

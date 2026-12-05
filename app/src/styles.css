@@ -221,3 +221,17 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 @keyframes spin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 380px) { .app { padding-inline: 14px; } .hscroll { margin: 0 -14px; padding-inline: 14px; } .tiles.three .tile { font-size: 13px; } }
+
+/* coffee cards: photo → flag + country (bold) → name → roaster; no stock on cards */
+.flag { width: 20px; height: 15px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(64,49,40,.12); flex: none; }
+.origin { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; line-height: 1.4; }
+.origin b { font-weight: 700; color: var(--text); }
+.origin.unknown { color: var(--text-2); font-size: 13px; min-height: 21px; }
+.cname { display: block; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.45; }
+.croaster { display: block; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.coffee-tile .origin { margin-top: 8px; }
+.coffee-tile .flag { width: 18px; height: 13.5px; }
+.coffee-row .origin { margin-bottom: 1px; }
+.hero .origin b, .hero .cname { color: inherit; }
+.hero .origin.unknown { color: #DDE2D3; }
+.cname[dir=auto], .croaster[dir=auto] { text-align: start; unicode-bidi: plaintext; text-align: right; }

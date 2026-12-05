@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Coffee, type Lot } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { activeLot, daysSince, fmtG, lotLabel, rankRecipesForCoffee, relTime } from '../lib/insights';
+import { activeLot, daysSince, fmtG, rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { arError } from '../lib/errors';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
+import { OriginLine } from '../ui/Origin';
 import { RecipeCard } from './Recipes';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'sm' | 'xs' }) {
@@ -15,14 +16,12 @@ export function Thumb({ c, size }: { c?: Coffee; size?: 'sm' | 'xs' }) {
 }
 
 export function CoffeeTile({ c }: { c: Coffee }) {
-  const d = useStore();
-  const lot = activeLot(d, c.id);
   return (
     <button className="coffee-tile" onClick={() => go(`coffee/${c.id}`)}>
       <Thumb c={c} />
-      <b className="ellipsis">{c.name}</b>
-      <span className="small muted ellipsis">{c.roaster || c.country || '—'}</span>
-      <span className="small muted">{lot?.remaining_g == null ? 'الكمية غير معروفة' : <><span className="num">{fmtG(lot.remaining_g)}</span> غ</>}</span>
+      <OriginLine c={c} size={18} />
+      <span className="cname ellipsis" dir="auto">{c.name}</span>
+      <span className="croaster ellipsis" dir="auto">{c.roaster || '—'}</span>
     </button>
   );
 }
@@ -56,16 +55,14 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
   </>);
 }
 
-function CoffeeListItem({ c }: { c: Coffee }) {
-  const d = useStore();
-  const lot = activeLot(d, c.id);
+export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void }) {
   return (
-    <button className="list-item" onClick={() => go(`coffee/${c.id}`)}>
+    <button className="list-item coffee-row" onClick={onClick ?? (() => go(`coffee/${c.id}`))}>
       <Thumb c={c} size="sm" />
       <div className="grow">
-        <div style={{ fontWeight: 700 }} className="ellipsis">{c.name}</div>
-        <div className="small muted ellipsis">{[c.roaster, c.country, c.process].filter(Boolean).join(' · ') || 'بيانات ناقصة'}</div>
-        <div className="small muted ellipsis">{lotLabel(lot)}</div>
+        <OriginLine c={c} />
+        <div className="cname ellipsis" dir="auto">{c.name}</div>
+        <div className="croaster ellipsis" dir="auto">{c.roaster || '—'}</div>
       </div>
       <I.Chevron size={18} className="go" />
     </button>
@@ -266,7 +263,8 @@ export function CoffeeDetail({ id }: { id: string }) {
       <div className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
         <Thumb c={c} size="sm" />
         <div className="grow">
-          <div className="muted">{[c.roaster, c.country, c.region].filter(Boolean).join(' · ') || 'بيانات ناقصة — أكملها متى عرفت'}</div>
+          <OriginLine c={c} />
+          <div className="muted">{[c.roaster, c.region].filter(Boolean).join(' · ') || (c.country ? '' : 'بيانات ناقصة — أكملها متى عرفت')}</div>
           {c.flavor_notes.length > 0 && <div className="row wrap" style={{ marginTop: 6, gap: 6 }}>{c.flavor_notes.map(n => <span key={n} className="tag">{n}</span>)}</div>}
           <div style={{ marginTop: 8 }}><Who p={d.profileOf(c.created_by)} prefix="أضافه " /> <span className="small muted">· آخر تعديل {relTime(c.updated_at)}{c.updated_by && c.updated_by !== c.created_by ? ` بواسطة ${d.profileOf(c.updated_by)?.display_name ?? ''}` : ''}</span></div>
         </div>
