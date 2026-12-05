@@ -125,8 +125,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const timers: Record<string, ReturnType<typeof setTimeout>> = {};
     const bump = (k: TableKey) => { clearTimeout(timers[k]); timers[k] = setTimeout(() => reload([k]), 250); };
     let ch = supabase.channel(`hh-${hid}`);
-    for (const [table, key] of Object.entries(REALTIME))
-      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${hid}` }, () => { bump(key); if (key === 'members') bump('profiles'); });
+    for (const [table, key] of Object.entries(REALTIME)) {
+      ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `household_id=eq.${hid}` }, () => { bump(key); if (key === 'members') bump('profiles'); });
+      ch = ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `household_id=eq.${hid}` }, () => { bump(key); if (key === 'members') bump('profiles'); });
+      // DELETE events can't be filtered by household (they carry only the primary key), so any delete triggers a
+      // refetch of that table; the refetch itself is RLS-scoped, and the event exposes no row data.
+      ch = ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => {
+        bump(key);
+        if (key === 'recipes') { bump('versions'); bump('brews'); bump('tastings'); bump('favorites'); bump('xbloomMappings'); }
+      });
+    }
     ch = ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, () => bump('profiles'));
     ch.subscribe();
     return () => { Object.values(timers).forEach(clearTimeout); supabase.removeChannel(ch); };

@@ -6,7 +6,7 @@ const MAP: Record<string, string> = {
   invite_revoked: 'تم إلغاء رابط الدعوة.',
   household_full: 'المنزل مكتمل (عضوان).',
   already_in_household: 'حسابك منضم لمنزل بالفعل.',
-  not_owner: 'هذا الإجراء لمنشئ المنزل فقط.',
+  not_owner: 'هذا الإجراء لصاحب الوصفة أو منشئ المنزل فقط.',
   no_household: 'أنشئ منزلًا أو انضم لمنزل أولًا.',
   conflict: 'تم تعديل هذه البيانات من الطرف الآخر.',
   no_change: 'لا يوجد تغيير لحفظه.',

@@ -377,6 +377,17 @@ export function RecipeDetail({ id }: { id: string }) {
   const c = v ? compute(v.params) : null;
   const xconn = activeConnection(d, d.uid);
   const xmap = mappingFor(d, v?.id, xconn?.id);
+  const canDelete = r.created_by === d.uid || d.isOwner;
+  const deleteWarning = () => {
+    const ids = new Set(d.brews.filter(b => b.recipe_id === r.id).map(b => b.id));
+    const ts = d.tastings.filter(t => ids.has(t.brew_session_id));
+    const others = [...new Set(ts.filter(t => t.user_id !== d.uid).map(t => d.profileOf(t.user_id)?.display_name).filter(Boolean))];
+    const lines = [`حذف «${r.title}» نهائيًا؟ ما تقدر ترجعها.`];
+    if (ids.size) lines.push(`بينحذف معها ${ids.size} تحضير و${ts.length} تقييم${others.length ? ` (منها تقييمات ${others.join('، ')})` : ''}.`);
+    if (ids.size) lines.push('البن اللي انخصم من المخزون يبقى مخصوم.');
+    if (xmap) lines.push('نسختها في تطبيق xBloom تبقى — احذفها من هناك إذا تبي.');
+    return lines.join('\n');
+  };
   const importSettings = async () => {
     setImportBusy(true);
     try {
@@ -489,10 +500,16 @@ export function RecipeDetail({ id }: { id: string }) {
       </div>
     </>}
 
-    <div className="center" style={{ marginTop: 14 }}>
+    <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
         ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
+      {canDelete
+        ? <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => confirm(deleteWarning()) && run(async () => {
+            const { error } = await supabase.rpc('delete_recipe', { p_recipe_id: r.id }); if (error) throw error;
+            await d.reload(['recipes', 'versions', 'favorites', 'xbloomMappings']); go('recipes');
+          }, 'حُذفت الوصفة')}><I.Trash size={16} />حذف الوصفة نهائيًا</button>
+        : <p className="small muted" style={{ margin: 0 }}>الحذف لصاحب الوصفة أو منشئ المنزل.</p>}
     </div>
 
     <Sheet open={!!editing} onClose={() => setEditingRaw(null)} title={v ? 'تعديل الوصفة' : 'إضافة الإعدادات'}

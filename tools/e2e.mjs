@@ -213,6 +213,19 @@ try {
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
   rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
 
+  // ── delete a brewed recipe after confirmation; partner sees it disappear; stock unchanged
+  let dialogText = '';
+  A.once('dialog', dlg => { dialogText = dlg.message(); });
+  await A.goto(recipeUrl); await A.reload(); await waitText(A, 'التقييمات');
+  await B.goto(APP + '/#/recipes'); await B.reload(); await waitText(B, 'شلشلي — اختبار');
+  await A.getByRole('button', { name: 'حذف الوصفة نهائيًا' }).click();
+  await waitText(A, 'حُذفت الوصفة');
+  rec('delete asks for confirmation incl. partner ratings', /تحضير/.test(dialogText) && /نورة/.test(dialogText), dialogText.split('\n')[1] ?? '');
+  await B.getByText('شلشلي — اختبار', { exact: true }).waitFor({ state: 'detached', timeout: 15000 }).then(() => true, () => false).then(ok => rec('partner sees deleted recipe disappear (live)', ok));
+  await A.goto(coffeeUrl); await A.reload(); await waitText(A, 'العبوة الحالية');
+  const stock2 = await A.locator('.card.flat').filter({ hasText: 'متبقية' }).first().textContent();
+  rec('stock unchanged after delete (232 g)', /232/.test(stock2));
+
   // ── A24: sign out clears cached data and token
   await A.goto(APP + '/#/settings');
   await A.getByRole('button', { name: 'تسجيل الخروج' }).click();
