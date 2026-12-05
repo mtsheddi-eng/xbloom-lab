@@ -1,0 +1,146 @@
+// Visual smoke test of the built app with mocked Supabase responses (no real data, no network).
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DIST = process.argv[2];
+const OUT = process.argv[3];
+const WIDTH = Number(process.argv[4] ?? 390);
+const EMPTY = process.argv[5] === 'empty';
+const REF = 'ltkbpczphmsshwdpavqw';
+const A = '00000000-0000-0000-0000-0000000000a1', B = '00000000-0000-0000-0000-0000000000b2', H = '11111111-1111-1111-1111-111111111111';
+const now = new Date().toISOString(), ago = d => new Date(Date.now() - d * 86400000).toISOString();
+const P = { schemaVersion: 1, mode: 'hot', device: 'xbloom_studio', dripper: 'omni_dripper_2', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 62, grindRpm: 80,
+  pours: [[54, 93, 40], [81, 92, 15], [81, 91, 15], [72, 89, 0]].map(([v, t, s]) => ({ volumeMl: v, temperatureC: t, flowMlS: 3, pattern: 'spiral', pauseAfterS: s })) };
+const T = {
+  households: { id: H, name: 'بيتنا', created_by: A, max_members: 2 },
+  household_members: [{ household_id: H, user_id: A, role: 'owner', can_manage_integration: true }, { household_id: H, user_id: B, role: 'member', can_manage_integration: false }],
+  profiles: [{ id: A, display_name: 'أبو فهد', avatar: '☕' }, { id: B, display_name: 'نورة', avatar: '🌸' }],
+  equipment_profiles: [{ id: 'e1', household_id: H, name: 'الأدوات المنزلية', device: 'xbloom_studio', dripper: 'omni_dripper_2', filter: null, water: null, server: null, mug: null, is_default: true, revision: 1 }],
+  coffees: [
+    { id: 'c1', household_id: H, name: 'شلشلي ضحى', roaster: 'محمصة تجريبية', country: 'إثيوبيا', region: 'غوجي', farm: null, variety: 'هيرلوم', process: 'مغسولة', roast_level: 'فاتح', altitude: '2100', flavor_notes: ['ياسمين', 'خوخ'], field_sources: { country: 'user' }, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: A, updated_by: null, created_at: ago(5), updated_at: ago(1) },
+    { id: 'c2', household_id: H, name: 'كولومبيا هويلا', roaster: 'محمصة ثانية', country: 'كولومبيا', region: null, farm: null, variety: null, process: 'طبيعية', roast_level: null, altitude: null, flavor_notes: [], field_sources: {}, source_url: null, photo_paths: [], archived_at: null, revision: 1, created_by: B, updated_by: null, created_at: ago(9), updated_at: ago(9) },
+  ],
+  coffee_lots: [
+    { id: 'l1', household_id: H, coffee_id: 'c1', roast_date: ago(12).slice(0, 10), bag_weight_g: 250, remaining_g: 196, archived_at: null, created_by: A, created_at: ago(5), updated_at: ago(1), updated_by: A },
+    { id: 'l2', household_id: H, coffee_id: 'c2', roast_date: null, bag_weight_g: null, remaining_g: null, archived_at: null, created_by: B, created_at: ago(9), updated_at: ago(9), updated_by: null },
+  ],
+  recipes: [
+    { id: 'r1', household_id: H, title: 'شلشلي — متوازنة', coffee_id: 'c1', kind: 'structured', source_type: 'paste_json', source_url: null, source_url_norm: null, source_label: null, mode: 'hot', tags: ['فاكهية', 'صباحية'], notes: null, parent_recipe_id: null, current_version_id: 'v2', archived_at: null, revision: 2, created_by: A, updated_by: A, created_at: ago(4), updated_at: ago(1) },
+    { id: 'r2', household_id: H, title: 'وصفة من Collective', coffee_id: null, kind: 'link_only', source_type: 'link', source_url: 'https://share-h5.xbloom.com/?id=MTIz', source_url_norm: 'share-h5.xbloom.com?id=MTIz', source_label: 'xBloom', mode: null, tags: [], notes: null, parent_recipe_id: null, current_version_id: null, archived_at: null, revision: 1, created_by: B, updated_by: null, created_at: ago(2), updated_at: ago(2) },
+  ],
+  recipe_versions: [
+    { id: 'v1', recipe_id: 'r1', household_id: H, version_no: 1, params: { ...P, grindSize: 64 }, fingerprint: 'x', goal: null, explanation: null, change_summary: null, equipment_snapshot: null, created_by: A, created_at: ago(4) },
+    { id: 'v2', recipe_id: 'r1', household_id: H, version_no: 2, params: P, fingerprint: 'y', goal: null, explanation: null, change_summary: 'الطحنة 64 ← 62', equipment_snapshot: null, created_by: A, created_at: ago(1) },
+  ],
+  favorites: [{ user_id: A, recipe_id: 'r1', household_id: H }],
+  brew_sessions: [
+    { id: 'b1', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'brewed', confirmed_at: ago(1), confirmed_by: A, created_by: A, created_at: ago(1) },
+    { id: 'b3', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'brewed', confirmed_at: ago(0.1), confirmed_by: B, created_by: B, created_at: ago(0.1) },
+    { id: 'b2', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'pending', confirmed_at: null, confirmed_by: null, created_by: B, created_at: now },
+  ],
+  tastings: [
+    { id: 't1', household_id: H, brew_session_id: 'b1', user_id: A, verdict: 'great', descriptors: ['حلوة', 'واضحة'], stars: 5, note: null, created_at: ago(1), updated_at: ago(1) },
+    { id: 't2', household_id: H, brew_session_id: 'b1', user_id: B, verdict: 'needs_work', descriptors: ['حامضة بزيادة'], stars: 3, note: 'أبيها أحلى', created_at: ago(0.9), updated_at: ago(0.9) },
+  ],
+  user_settings: { prefs: { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380 } },
+};
+
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((req, res) => {
+  let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
+  res.writeHead(200, { 'content-type': mime[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+}).listen(4173 + WIDTH % 100 + (EMPTY ? 7 : 0));
+const PORT = 4173 + WIDTH % 100 + (EMPTY ? 7 : 0);
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: 2, locale: 'ar', serviceWorkers: 'block' });
+const errors = [];
+const exp = Math.floor(Date.now() / 1000) + 3600;
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: A, exp, role: 'authenticated', aud: 'authenticated', email: 'a@test.local' })}.sig`;
+await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [`sb-${REF}-auth-token`, JSON.stringify({ access_token: jwt, refresh_token: 'r', expires_at: exp, expires_in: 3600, token_type: 'bearer', user: { id: A, email: 'a@test.local', aud: 'authenticated', role: 'authenticated' } })]);
+await ctx.route(/supabase\.co/, async route => {
+  const url = new URL(route.request().url());
+  const m = url.pathname.match(/\/rest\/v1\/(\w+)/);
+  if (url.pathname.includes('/auth/v1/user')) return route.fulfill({ json: { id: A, email: 'a@test.local', aud: 'authenticated', role: 'authenticated' } });
+  if (m) {
+    let t = T[m[1]];
+    if (EMPTY && !['households','household_members','profiles','equipment_profiles','user_settings'].includes(m[1])) t = [];
+    const single = (route.request().headers()['accept'] ?? '').includes('vnd.pgrst.object');
+    return route.fulfill({ json: single ? (Array.isArray(t) ? t[0] : t) ?? null : (Array.isArray(t) ? t : t ? [t] : []) });
+  }
+  return route.fulfill({ status: 404, body: '' });
+});
+await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+const page = await ctx.newPage();
+page.on('pageerror', e => errors.push(String(e)));
+page.on('console', m => { if (m.type() === 'error' && !/WebSocket|fonts|ERR_FAILED|404/.test(m.text())) errors.push(m.text()); });
+
+const W = `${WIDTH}${EMPTY ? '_empty' : ''}`;
+const overflowCheck = async (name) => {
+  const bad = await page.evaluate(() => {
+    const vw = window.innerWidth, out = [];
+    if (document.documentElement.scrollWidth > vw + 1) out.push('page-x-overflow');
+    for (const el of document.querySelectorAll('button, input, select, textarea, .tag, .chip, h1, h2, b')) {
+      const r = el.getBoundingClientRect();
+      if (r.width && (r.right > vw + 1 || r.left < -1) && !el.closest('.hscroll, .table-wrap')) out.push((el.textContent || el.tagName).trim().slice(0, 30));
+    }
+    return out.slice(0, 5);
+  });
+  if (bad.length) errors.push(`${W} ${name}: ${bad.join(' | ')}`);
+};
+const go = async (route, name, after) => {
+  await page.goto(`http://localhost:${PORT}/#/${route}`);
+  await page.reload();
+  await page.waitForTimeout(600);
+  if (after) { await after(); await page.waitForTimeout(350); }
+  await overflowCheck(name);
+  await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
+};
+await go('home', 'home');
+await go('coffees', 'coffees');
+await go('recipes', 'recipes');
+await go('lab', 'lab');
+await go('settings', 'settings');
+await go('recipes/new', 'add_recipe');
+await go('coffees', 'coffee_add', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); });
+await go('coffees', 'coffee_add_manual', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); await page.click('text=يدويًا'); });
+await go('coffees', 'coffee_add_paste', async () => {
+  await page.click('.topbar .btn.primary, .empty .btn.primary'); await page.click('text=لصق البيانات');
+  await page.fill('.sheet textarea', 'المحصول: شلشلي\nالمحمصة: تجربة\nالبلد: إثيوبيا\nالإيحاءات: خوخ، ياسمين\nتاريخ التحميص: 2026-11-28\nوزن العبوة: 250');
+  if (!(await page.locator('text=قرأت').count())) errors.push(`${W} coffee paste not parsed`);
+  const v = await page.locator('.sheet input[type=date]').inputValue(); if (v !== '2026-11-28') errors.push(`${W} roast date not filled: ${v}`);
+});
+if (!EMPTY) {
+  await go('coffee/c1', 'coffee');
+  await go('recipe/r1', 'recipe', async () => { await page.click('summary'); });
+  await go('recipe/r1', 'brew_sheet', async () => { await page.getByRole('button', { name: 'حضّر' }).first().click(); });
+  await go('recipe/r1', 'edit_sheet', async () => { await page.click('text=تعديل (يحفظ إصدارًا جديدًا)'); });
+  await go('home', 'tasting_sheet', async () => { await page.locator('.section-t', { hasText: 'كيف طلعت؟' }).locator('xpath=following-sibling::button[1]').click(); });
+  // footer of sheets must be visible without scrolling
+  await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(500);
+  await page.click('text=تعديل (يحفظ إصدارًا جديدًا)'); await page.waitForTimeout(300);
+  const fb = await page.locator('.sheet-foot').boundingBox();
+  if (!fb || fb.y + fb.height > 845) errors.push(`${W} sheet footer off-screen`);
+}
+// paste flow + duplicate-safe preview
+await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);
+await page.fill('textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، بدون انتظار');
+await page.waitForTimeout(300);
+if (!(await page.locator('text=سليمة').count())) errors.push(`${W} paste preview not valid`);
+await overflowCheck('paste_preview');
+await page.screenshot({ path: `${OUT}/${W}_paste_preview.png`, fullPage: true });
+if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} valid paste cannot be saved`);
+// a pasted link switches to link mode
+await page.fill('textarea', 'https://share-h5.xbloom.com/?id=MTIz'); await page.waitForTimeout(200);
+if (!(await page.locator('text=حوّلناه لحفظ الرابط').count())) errors.push(`${W} link paste not detected`);
+// 20 g rejected in the editor
+await page.click('text=كتابة يدوية'); await page.waitForTimeout(200);
+await page.locator('.field', { hasText: 'البن (غ)' }).locator('input').fill('20');
+await page.waitForTimeout(200);
+if (!(await page.locator('text=خارج المدى الموصى به').count())) errors.push(`${W} 20 g not rejected`);
+console.log(W, JSON.stringify(errors));
+await browser.close(); srv.close();

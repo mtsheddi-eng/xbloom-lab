@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useStore } from '../lib/store';
+import { Avatar, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { NumInput } from './RecipeEditor';
+import * as I from '../ui/icons';
+import { XbloomCard } from './XbloomSettings';
+import { SAFE } from '../domain/recipe';
+
+
+export function SettingsScreen() {
+  const d = useStore();
+  const toast = useToast();
+  const { busy, run } = useAction();
+  const [name, setName] = useState(d.me?.display_name ?? '');
+  const [dose, setDose] = useState(d.prefs.doseG);
+  const [water, setWater] = useState(d.prefs.brewWaterMl);
+  const [mode, setMode] = useState(d.prefs.mode);
+  const [mug, setMug] = useState(d.prefs.mugMl ?? 380);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const eq = d.equipment.find(e => e.is_default);
+  const [eqRev, setEqRev] = useState(eq?.revision ?? 0);
+  const [eqF, setEqF] = useState({ filter: eq?.filter ?? '', water: eq?.water ?? '', server: eq?.server ?? '' });
+  const full = d.members.length >= (d.household?.max_members ?? 2);
+
+  const saveProfile = (patch: { display_name?: string }) => run(async () => {
+    const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']);
+  }, 'تم الحفظ');
+  const savePrefs = () => run(async () => {
+    if (!(dose >= SAFE.doseG.min && dose <= SAFE.doseG.max)) throw new Error(`الجرعة ${SAFE.doseG.min}–${SAFE.doseG.max}`);
+    await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug });
+  }, 'تم حفظ إعداداتك — إعدادات الطرف الآخر لم تتغير', e => (e as Error).message.startsWith('الجرعة') ? `الجرعة يجب أن تكون ${SAFE.doseG.min}–${SAFE.doseG.max} غ` : 'تعذر الحفظ');
+  const makeInvite = () => run(async () => {
+    const { data, error } = await supabase.rpc('create_invite', { p_hours: 72 }); if (error) throw error;
+    const url = `${location.origin}${import.meta.env.BASE_URL}#/join/${data}`;
+    setInviteUrl(url);
+    const r = await shareOrCopy({ title: 'xBloom Lab', text: `انضمي لمنزلنا في xBloom Lab (الرابط صالح 3 أيام ولمرة واحدة)`, url });
+    if (r === 'copied') toast('تم نسخ رابط الدعوة');
+  });
+  const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites'); if (error) throw error; setInviteUrl(null); }, 'تم إلغاء الدعوة');
+  const saveEq = () => run(async () => {
+    if (!eq) return;
+    const { data, error } = await supabase.from('equipment_profiles').update({ filter: eqF.filter || null, water: eqF.water || null, server: eqF.server || null }).eq('id', eq.id).eq('revision', eqRev).select('id');
+    if (error) throw error; if (!data?.length) throw new Error('conflict');
+    setEqRev(eqRev + 1); await d.reload(['equipment']);
+  }, 'تم الحفظ');
+  const exportData = async () => {
+    const payload = {
+      exportedAt: new Date().toISOString(), app: 'xBloom Lab', schema: 1, household: d.household?.name,
+      members: d.profiles.map(p => ({ id: p.id, name: p.display_name })),
+      coffees: d.coffees, lots: d.lots, recipes: d.recipes, versions: d.versions, brews: d.brews, tastings: d.tastings,
+      myFavorites: d.favorites.filter(f => f.user_id === d.uid).map(f => f.recipe_id), equipment: d.equipment,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const file = new File([blob], `xbloom-lab-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'xBloom Lab export' }); return; } catch { /* fall through */ } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  return (<>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('home')}><I.Back /></button><h1 className="grow">الإعدادات</h1></div>
+
+    <div className="section-t">ملفي</div>
+    <div className="card stack">
+      <div className="row"><Avatar p={d.me} lg /><div className="grow"><b>{d.me?.display_name}</b><div className="muted small ltr" style={{ textAlign: 'right' }}>{d.session?.user.email}</div></div></div>
+      <Field label="اسمي"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
+      <button className="btn block" disabled={busy || !name.trim() || name === d.me?.display_name} onClick={() => saveProfile({ display_name: name.trim() })}>حفظ الاسم</button>
+    </div>
+
+    <div className="section-t">إعداداتي الافتراضية (لي فقط)</div>
+    <div className="card stack">
+      <Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} />
+      <div className="grid2">
+        <Field label={`البن (غ) ${SAFE.doseG.min}–${SAFE.doseG.max}`}><NumInput value={dose} onChange={setDose} /></Field>
+        <Field label="ماء التحضير (مل)"><NumInput value={water} onChange={setWater} /></Field>
+      </div>
+      <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
+      <Field label="سعة المق (مل)"><NumInput value={mug} onChange={setMug} /></Field>
+      <p className="muted small">الكمية في الكوب أقل من ماء التحضير لأن البن والفلتر يحتفظان بجزء منه.</p>
+      <button className="btn primary block" disabled={busy} onClick={savePrefs}>حفظ</button>
+    </div>
+
+    <div className="section-t">المنزل: {d.household?.name}</div>
+    <div className="card stack">
+      {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span><span className="tag">{m.role === 'owner' ? 'منشئ المنزل' : 'عضو'}</span></div>)}
+      {d.isOwner && !full && <>
+        <button className="btn primary block" disabled={busy} onClick={makeInvite}>إرسال رابط دعوة</button>
+        {inviteUrl && <div className="stack"><pre className="code">{inviteUrl}</pre>
+          <div className="row"><button className="btn sm grow" onClick={async () => { await copyText(inviteUrl); toast('تم النسخ'); }}>نسخ</button><button className="btn sm ghost grow" onClick={revoke}>إلغاء الدعوة</button></div></div>}
+        <p className="muted small" style={{ margin: 0 }}>الرابط لمرة وحدة، وينتهي بعد 3 أيام. إنشاء رابط جديد يلغي السابق.</p>
+      </>}
+      {full && <p className="muted small">المنزل مكتمل (عضوان).</p>}
+    </div>
+
+    <div className="section-t">الأدوات المنزلية (مشتركة)</div>
+    <div className="card stack">
+      <dl className="kv"><dt>الجهاز</dt><dd>xBloom Studio</dd><dt>القمع</dt><dd>Omni Dripper 2 (5–18 غ)</dd></dl>
+      <Field label="الفلتر (اختياري)"><input value={eqF.filter} onChange={e => setEqF(s => ({ ...s, filter: e.target.value }))} /></Field>
+      <Field label="الماء (اختياري)"><input value={eqF.water} onChange={e => setEqF(s => ({ ...s, water: e.target.value }))} /></Field>
+      <Field label="السيرفر (اختياري)"><input value={eqF.server} onChange={e => setEqF(s => ({ ...s, server: e.target.value }))} /></Field>
+      <button className="btn block" disabled={busy} onClick={saveEq}>حفظ الأدوات</button>
+    </div>
+
+    <div className="section-t">الربط والذكاء</div>
+    <div className="card stack">
+      <XbloomCard />
+      <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} />
+      <div className="row between"><b>المختبر الذكي</b><span className="tag">غير مفعّل</span></div>
+      <p className="muted small" style={{ margin: 0 }}>اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه. لما نفعّله: يقرأ صور الأكياس، يبتكر وصفات، ويفسر نتائج التذوق — بميزانية شهرية مشتركة واضحة.</p>
+    </div>
+
+    <div className="section-t">البيانات</div>
+    <div className="card stack">
+      <button className="btn block" onClick={exportData}><I.Share size={18} />تصدير نسخة من بياناتنا</button>
+      <button className="btn danger block" onClick={() => d.signOut()}>تسجيل الخروج</button>
+    </div>
+    <p className="center muted small">xBloom Lab — تطبيق شخصي غير رسمي، غير تابع لشركة xBloom.</p>
+  </>);
+}

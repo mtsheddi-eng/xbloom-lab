@@ -1,0 +1,186 @@
+import { useState } from 'react';
+import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
+import { useStore } from '../lib/store';
+import { activeLot, DESCRIPTORS, fmtG, lotLabel, relTime, VERDICT_AR } from '../lib/insights';
+import { arError } from '../lib/errors';
+import { recipeToText } from '../domain/format';
+import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
+import * as I from '../ui/icons';
+import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
+import { hasErrors, validate } from '../domain/recipe';
+
+/**
+ * Brew flow without a proven xBloom link: we never fake a send.
+ * The user brews from the official app (or by hand), then confirms here. Stock moves only on confirm.
+ */
+export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; version: Version; onClose: () => void }) {
+  const d = useStore();
+  const toast = useToast();
+  const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
+  const def = recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
+  const [lotId, setLotId] = useState(def?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const lot = lots.find(l => l.id === lotId);
+  const conn = activeConnection(d, d.uid);
+  const connected = conn?.status === 'connected';
+  const mapping = mappingFor(d, version.id, conn?.id);
+  const [sync, setSync] = useState<SyncResult | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncErr, setSyncErr] = useState<string | null>(null);
+  const invalid = hasErrors(validate(version.params));
+  const shown: SyncResult | null = sync ?? (mapping ? { status: mapping.verified ? 'synced_verified' : 'synced_unverified', share_url: mapping.share_url ?? undefined, share_verified: mapping.share_verified, diffs: mapping.diffs ?? [], reused: true } : null);
+  const send = async () => {
+    setSyncBusy(true); setSyncErr(null);
+    try { setSync(await xb<SyncResult>({ action: 'sync', recipe_version_id: version.id })); }
+    catch (e) { setSyncErr(xbMessage(e)); }
+    finally { setSyncBusy(false); d.reload(['xbloomMappings', 'xbloomJobs', 'xbloomConnections']); }
+  };
+  const low = lot?.remaining_g != null && lot.remaining_g < version.params.doseG;
+
+  const start = async () => {
+    if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('brew_sessions').insert({
+        household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
+        dose_g: version.params.doseG, equipment_snapshot: d.equipment.find(e => e.is_default) ?? null,
+      });
+      if (error) throw error;
+      await d.reload(['brews']);
+      toast('سجّلنا نية التحضير. بعد ما تخلص اضغط «تم التحضير».');
+      onClose(); go('home');
+    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
+  };
+
+  return (
+    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
+      footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Cup size={20} />بدأت التحضير</>}</button>}>
+      <div className="stack">
+        {!connected ? <>
+          <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>
+          <div className="grid2">
+            <button className="btn" onClick={() => { onClose(); go('settings'); }}><I.LinkI size={18} />{conn?.status === 'expired' ? 'إعادة الربط' : 'ربط xBloom'}</button>
+            <button className="btn" onClick={async () => { await copyText(recipeToText(version.params, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={18} />نسخ الإعدادات</button>
+          </div>
+        </> : <div className="card flat stack" style={{ marginBottom: 0 }}>
+          <div className="row between"><b>تطبيق xBloom</b><span className="small muted ltr">{conn?.account_hint}</span></div>
+          {!shown && !syncBusy && <button className="btn primary block" disabled={invalid} onClick={send}><I.Share size={18} />أرسل الوصفة إلى xBloom</button>}
+          {invalid && !shown && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
+          {syncBusy && <div className="issue okay"><span className="spinner" /><span>جارٍ الإرسال والتحقق…</span></div>}
+          {syncErr && <div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div>}
+          {syncErr && <button className="btn block" onClick={send}>حاول مرة ثانية</button>}
+          {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال لنفس الوصفة شغال الحين (يمكن من الجوال الثاني). انتظر ثواني ثم <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button>.</span></div>}
+          {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال، وما نعرف إذا وصلت. ما نعيد الإنشاء أعمى — <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button> وبنبحث عنها في حسابك أولًا.</span></div>}
+          {(shown?.status === 'synced_verified' || shown?.status === 'synced_unverified') && <>
+            <div className={`issue ${shown.status === 'synced_verified' ? 'okay' : 'warning'}`}>{shown.status === 'synced_verified' ? <I.Check size={18} /> : <I.Info size={18} />}
+              <span>{shown.status === 'synced_verified' ? (shown.reused ? 'الوصفة موجودة في حسابك وكل إعداداتها مطابقة.' : 'تمت المزامنة والتحقق: الوصفة في «وصفاتي» بتطبيق xBloom وكل الإعدادات مطابقة.') : 'تمت المزامنة دون تحقق كامل — بعض القيم مختلفة:'}</span></div>
+            {shown.status === 'synced_unverified' && shown.diffs && shown.diffs.length > 0 && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
+            {shown.share_url && <a className="btn block" href={shown.share_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />افتح الوصفة في xBloom</a>}
+            <p className="muted small" style={{ margin: 0 }}>{shown.share_verified ? 'الرابط يفتح نفس الوصفة. ' : ''}ابدأ التحضير من تطبيق xBloom، ثم ارجع واضغط «بدأت التحضير». الإرسال ما يشغّل الجهاز.</p>
+          </>}
+        </div>}
+        {recipe.source_url && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
+        {lots.length > 0 && <Field label="من أي عبوة؟">
+          <select value={lotId} onChange={e => setLotId(e.target.value)}>
+            {lots.map(l => <option key={l.id} value={l.id}>{lotLabel(l)}</option>)}
+            <option value="">بدون خصم من المخزون</option>
+          </select>
+        </Field>}
+        {low && <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{version.params.doseG}</span> غ. تقدر تكمل وتصحح المخزون بعدها.</span></div>}
+        <p className="muted small" style={{ margin: 0 }}>ما ينخصم البن الحين. الخصم مرة وحدة لما تضغط «تم التحضير».</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** "حضّرت؟" card: done / cancel / later. */
+export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed: (b: Brew) => void }) {
+  const d = useStore();
+  const toast = useToast();
+  const r = d.recipes.find(x => x.id === brew.recipe_id);
+  const [busy, setBusy] = useState(false);
+  const [shortfall, setShortfall] = useState<number | null>(null);
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+
+  const confirmBrew = async (allow = false) => {
+    if (!navigator.onLine) { toast('لا يوجد اتصال. لم يتم التأكيد.', 'err'); return; }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('confirm_brew', { p_session_id: brew.id, p_allow_shortfall: allow });
+      if (error) throw error;
+      if (data?.status === 'insufficient') { setShortfall(Number(data.remaining)); return; }
+      setShortfall(null);
+      await d.reload(['brews', 'lots']);
+      toast(data?.deducted ? `تم — خصمنا ${fmtG(data.deducted)} غ من العبوة` : 'تم التأكيد');
+      onConfirmed(brew); // parent owns the tasting sheet: this card unmounts once the brew is no longer pending
+    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
+  };
+  const cancel = async () => {
+    setBusy(true);
+    try { const { error } = await supabase.rpc('cancel_brew', { p_session_id: brew.id }); if (error) throw error; await d.reload(['brews']); toast('تم الإلغاء — بدون خصم'); }
+    catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
+  };
+
+  return (<>
+    {<div className="card" style={{ borderInlineStart: '4px solid var(--accent)' }}>
+      <div className="row between"><span className="row"><I.Clock size={18} style={{ color: 'var(--accent)' }} /><b>حضّرت؟</b></span><span className="small muted">{relTime(brew.created_at)}</span></div>
+      <div className="small muted" style={{ margin: '4px 0 10px' }}>{r?.title ?? 'وصفة'} · <span className="num">{brew.dose_g}g</span>{brew.created_by !== d.uid ? ` · بدأها ${d.profileOf(brew.created_by)?.display_name ?? ''}` : ''}</div>
+      {shortfall !== null ? <div className="stack">
+        <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(shortfall)}</span> غ فقط. نكمل ونصفّر العبوة؟</span></div>
+        <div className="row"><button className="btn primary grow" disabled={busy} onClick={() => confirmBrew(true)}>نعم، صفّرها</button><button className="btn grow" onClick={() => setShortfall(null)}>رجوع</button></div>
+      </div> : <div className="row">
+        <button className="btn primary grow" disabled={busy} onClick={() => confirmBrew()}>تم التحضير</button>
+        <button className="btn grow" disabled={busy} onClick={cancel}>إلغاء</button>
+        <button className="btn ghost" onClick={() => setHidden(true)}>لاحقًا</button>
+      </div>}
+    </div>}
+  </>);
+}
+
+/** Personal tasting for a brew. One per person per brew; editing changes only my own. */
+export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => void }) {
+  const d = useStore();
+  const toast = useToast();
+  const mine = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id === d.uid);
+  const other = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id !== d.uid);
+  const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? null);
+  const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
+  const [stars, setStars] = useState<number | null>(mine?.stars ?? null);
+  const [note, setNote] = useState(mine?.note ?? '');
+  const [busy, setBusy] = useState(false);
+  const r = d.recipes.find(x => x.id === brew.recipe_id);
+
+  const save = async () => {
+    if (!verdict) return;
+    setBusy(true);
+    try {
+      const row = { verdict, descriptors: desc, stars, note: note.trim() || null };
+      const { error } = mine
+        ? await supabase.from('tastings').update(row).eq('id', mine.id)
+        : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
+      if (error) throw error;
+      await d.reload(['tastings']); toast('تم حفظ تقييمك'); onClose();
+    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
+  };
+
+  return (
+    <Sheet open onClose={onClose} title="كيف طلعت القهوة؟"
+      footer={<div className="row"><button className="btn ghost" onClick={onClose}>لاحقًا</button><button className="btn primary" disabled={!verdict || busy} onClick={save}>{busy ? <span className="spinner" /> : mine ? 'تحديث تقييمي' : 'حفظ'}</button></div>}>
+      <div className="stack">
+        <div className="muted small">{r?.title}</div>
+        <div className="pill-verdict">{(['great', 'ok', 'needs_work'] as const).map(v =>
+          <button key={v} aria-pressed={verdict === v} onClick={() => setVerdict(v)}>{v === 'great' ? <I.Star size={20} filled /> : v === 'ok' ? <I.Check size={20} /> : <I.Pencil size={20} />}{VERDICT_AR[v]}</button>)}
+        </div>
+        <div className="chips" style={{ margin: 0 }}>{DESCRIPTORS.map(x =>
+          <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
+        </div>
+        <div className="row stars" aria-label="نجوم (اختياري)">{[1, 2, 3, 4, 5].map(n =>
+          <button key={n} className={stars && n <= stars ? 'on' : ''} aria-label={`${n} نجوم`} onClick={() => setStars(s => s === n ? null : n)}><I.Star size={26} filled={!!stars && n <= stars} /></button>)}
+          <span className="small muted">اختياري</span></div>
+        <Field label="ملاحظة (اختياري)"><textarea style={{ minHeight: 70 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} /></Field>
+        {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} /> قيّمها {d.profileOf(other.user_id)?.display_name}: {VERDICT_AR[other.verdict]} — تقييمك مستقل.</div>}
+      </div>
+    </Sheet>
+  );
+}

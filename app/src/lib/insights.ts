@@ -1,0 +1,105 @@
+// Code-only recommendations (no AI): suggested coffee, last success, ratings per person.
+import type { Data, Prefs } from './store';
+import type { Brew, Coffee, Lot, Recipe, Tasting } from './supabase';
+
+export const VERDICT_AR = { great: 'ممتازة', ok: 'مقبولة', needs_work: 'تحتاج تعديل' } as const;
+export const VERDICT_SCORE = { great: 3, ok: 2, needs_work: 1 } as const;
+export const DESCRIPTORS = ['حلوة', 'حامضة بزيادة', 'مرّة', 'جفاف', 'خفيفة', 'ثقيلة', 'نكهات ضعيفة', 'متوازنة', 'واضحة'];
+
+export const daysSince = (iso: string | null | undefined) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
+
+export function activeLot(d: Pick<Data, 'lots'>, coffeeId: string): Lot | undefined {
+  return d.lots
+    .filter(l => l.coffee_id === coffeeId && !l.archived_at)
+    .sort((a, b) => (b.roast_date ?? b.created_at).localeCompare(a.roast_date ?? a.created_at))[0];
+}
+
+export function lotLabel(l: Lot | undefined): string {
+  if (!l) return 'لا توجد عبوة';
+  const age = daysSince(l.roast_date);
+  const parts = [l.remaining_g == null ? 'الكمية غير معروفة' : `${fmtG(l.remaining_g)} غ متبقية`];
+  if (age != null) parts.push(age === 0 ? 'محمّص اليوم' : `محمّص قبل ${age} يوم`);
+  return parts.join(' · ');
+}
+export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
+
+export function tastingsForBrew(d: Pick<Data, 'tastings'>, brewId: string): Tasting[] {
+  return d.tastings.filter(t => t.brew_session_id === brewId);
+}
+export function brewsForRecipe(d: Pick<Data, 'brews'>, recipeId: string): Brew[] {
+  return d.brews.filter(b => b.recipe_id === recipeId && b.status === 'brewed');
+}
+/** Latest tasting per user for a recipe — shown separately, never averaged. */
+export function ratingsByUser(d: Pick<Data, 'brews' | 'tastings'>, recipeId: string): Record<string, Tasting> {
+  const ids = new Set(brewsForRecipe(d, recipeId).map(b => b.id));
+  const out: Record<string, Tasting> = {};
+  for (const t of [...d.tastings].sort((a, b) => a.created_at.localeCompare(b.created_at)))
+    if (ids.has(t.brew_session_id)) out[t.user_id] = t;
+  return out;
+}
+export const isSuccess = (t?: Tasting) => !!t && (t.verdict === 'great' || (t.stars ?? 0) >= 4);
+
+/** The last recipe that worked for *me* (my own tasting), for one-tap re-brew without AI. */
+export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew; tasting: Tasting } | null {
+  const mine = d.tastings.filter(t => t.user_id === uid && isSuccess(t)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  for (const t of mine) {
+    const brew = d.brews.find(b => b.id === t.brew_session_id);
+    const recipe = brew && d.recipes.find(r => r.id === brew.recipe_id && !r.archived_at);
+    if (brew && recipe) return { recipe, brew, tasting: t };
+  }
+  return null;
+}
+
+/** Best recipe for a coffee for me: my best-rated, then partner's, then newest. */
+export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string): { recipe: Recipe; why: string }[] {
+  const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at);
+  return rs.map(r => {
+    const by = ratingsByUser(d, r.id);
+    const mine = by[uid]; const other = Object.entries(by).find(([u]) => u !== uid)?.[1];
+    const score = (mine ? VERDICT_SCORE[mine.verdict] * 10 : 0) + (other ? VERDICT_SCORE[other.verdict] * 3 : 0) + (r.created_by === uid ? 1 : 0);
+    const why = mine ? `قيّمتها ${VERDICT_AR[mine.verdict]}` : other ? `جرّبها الطرف الآخر: ${VERDICT_AR[other.verdict]}` : 'لم تُجرّب بعد';
+    return { recipe: r, why, score };
+  }).sort((a, b) => b.score - a.score || b.recipe.updated_at.localeCompare(a.recipe.updated_at));
+}
+
+/** Today's coffee from actual stock + my own ratings (never from country of origin). */
+export function suggestCoffee(d: Data, uid: string, prefs: Prefs): { coffee: Coffee; reason: string } | null {
+  const scored = d.coffees.filter(c => !c.archived_at).map(c => {
+    const lot = activeLot(d, c.id);
+    if (!lot) return null;
+    if (lot.remaining_g != null && lot.remaining_g < prefs.doseG) return null;
+    const recipeIds = new Set(d.recipes.filter(r => r.coffee_id === c.id).map(r => r.id));
+    const brewIds = new Set(d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').map(b => b.id));
+    const mine = d.tastings.filter(t => t.user_id === uid && brewIds.has(t.brew_session_id));
+    const avg = mine.length ? mine.reduce((s, t) => s + VERDICT_SCORE[t.verdict], 0) / mine.length : null;
+    const age = daysSince(lot.roast_date);
+    const fresh = age == null ? 0 : age < 5 ? -1 : age <= 35 ? 1 : age <= 60 ? 0 : -1;
+    const lastBrew = d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    const restDays = daysSince(lastBrew?.created_at) ?? 99;
+    const score = (avg ?? 1.8) * 2 + fresh + Math.min(restDays, 3) * 0.3;
+    const reasons: string[] = [];
+    if (avg != null && avg >= 2.5) reasons.push('أعجبتك في تجاربك السابقة');
+    else if (avg == null) reasons.push('ما جرّبته بعد');
+    if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} يوم`);
+    if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
+    if (lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
+    return { coffee: c, reason: reasons.join(' · ') || 'متوفرة في البيت', score };
+  }).filter(Boolean) as { coffee: Coffee; reason: string; score: number }[];
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0] ?? null;
+}
+
+export function lowStock(d: Data, dose: number): { coffee: Coffee; lot: Lot }[] {
+  return d.coffees.filter(c => !c.archived_at).flatMap(c => {
+    const lot = activeLot(d, c.id);
+    return lot && lot.remaining_g != null && lot.remaining_g < dose ? [{ coffee: c, lot }] : [];
+  });
+}
+
+export function relTime(iso: string): string {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'الآن';
+  if (m < 60) return `قبل ${m} د`;
+  const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
+  const dd = Math.round(h / 24); return dd === 1 ? 'أمس' : `قبل ${dd} يوم`;
+}
