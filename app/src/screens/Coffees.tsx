@@ -8,6 +8,7 @@ import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffee
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
+import { coffeeHaystack, matches } from '../domain/search';
 import { RecipeCard } from './Recipes';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'sm' | 'xs' }) {
@@ -34,7 +35,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
   const archivedCount = d.coffees.filter(c => c.archived_at).length;
   const list = useMemo(() => d.coffees
     .filter(c => showArchived ? !!c.archived_at : !c.archived_at)
-    .filter(c => !q || [c.name, c.roaster, c.country, c.region, c.process, c.variety].some(x => x?.toLowerCase().includes(q.toLowerCase())))
+    .filter(c => !q.trim() || matches(q, coffeeHaystack(c)))
     .sort((a, b) => (activeLot(d, b.id) ? 1 : 0) - (activeLot(d, a.id) ? 1 : 0) || b.updated_at.localeCompare(a.updated_at)), [d, q, showArchived]);
 
   return (<>

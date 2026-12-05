@@ -12,6 +12,7 @@ import * as I from '../ui/icons';
 import { IssueList, NumInput, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm } from './Coffees';
+import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
@@ -91,7 +92,7 @@ export function RecipesScreen() {
 
   const allTags = useMemo(() => [...new Set(d.recipes.filter(r => !r.archived_at).flatMap(r => r.tags))].sort(), [d.recipes]);
   const list = useMemo(() => {
-    const ql = q.trim().toLowerCase();
+    const ql = q.trim();
     const lastUsed = (r: Recipe) => brewsForRecipe(d, r.id)[0]?.created_at ?? '';
     const myScore = (r: Recipe) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined; return t ? VERDICT_SCORE[t.verdict] : 0; };
     return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at)
@@ -103,7 +104,7 @@ export function RecipesScreen() {
       .filter(r => {
         if (!ql) return true;
         const c = d.coffees.find(x => x.id === r.coffee_id);
-        return [r.title, c?.name, c?.roaster, r.source_label, ...r.tags].some(s => s?.toLowerCase().includes(ql));
+        return matches(ql, haystack([r.title, r.source_label, r.notes, r.tags, d.profileOf(r.created_by)?.display_name, c ? coffeeHaystack(c).words : []]));
       })
       .sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, 'ar')
         : sort === 'used' ? lastUsed(b).localeCompare(lastUsed(a))

@@ -131,6 +131,14 @@ if (!EMPTY) {
   const fb = await page.locator('.sheet-foot').boundingBox();
   if (!fb || fb.y + fb.height > 845) errors.push(`${W} sheet footer off-screen`);
 }
+// forgiving search (coffees + recipes)
+if (!EMPTY) {
+  const searchCount = async (route, q) => { await page.goto(`http://localhost:${PORT}/#/${route}`); await page.reload(); await page.waitForTimeout(400);
+    await page.fill('input[type=search]', q); await page.waitForTimeout(150); return page.locator(route === 'coffees' ? '.coffee-row' : '.rcard').count(); };
+  for (const [route, q, want] of [['coffees', 'اثيوبيا', 1], ['coffees', 'ETHIOPIA', 1], ['coffees', 'برازيل', 0], ['coffees', 'كولمبيا', 1], ['coffees', 'tarrazu', 1], ['recipes', 'اثيوبيا', 1], ['recipes', 'فاكهيه', 1]]) {
+    const n = await searchCount(route, q); if (n !== want) errors.push(`${W} search ${route} «${q}» → ${n}, want ${want}`);
+  }
+}
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);
 await page.fill('textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، بدون انتظار');

@@ -59,7 +59,9 @@ export function norm(s: string): string {
   return s.toLowerCase()
     .normalize('NFKD').replace(/[̀-ͯ]/g, '')       // Latin accents
     .replace(/[ً-ٰٟـ]/g, '')             // Arabic diacritics + tatweel
-    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '')
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[گ]/g, 'ك').replace(/[چ]/g, 'ج').replace(/[پ]/g, 'ب').replace(/[ڤ]/g, 'ف')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -82,4 +84,10 @@ export function originOf(c: { country?: string | null; region?: string | null; n
     if (o) return o;
   }
   return hit(c.region ?? '') ?? hit(c.name ?? '') ?? hit(c.farm ?? '');
+}
+
+/** Every known spelling of this origin (Arabic + English + regions) — lets search match across languages. */
+export function originAliases(code: string): string[] {
+  const row = LIST.find(r => r[0] === code);
+  return row ? row.slice(1) as string[] : [];
 }
