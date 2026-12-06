@@ -68,13 +68,13 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
       <div className="top">
         <div className={`ic ${r.kind === 'link_only' ? 'link' : ''}`}><Icon size={22} /></div>
         <div className="grow">
-          <div className="row between"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={16} filled style={{ color: 'var(--accent)' }} aria-label="مفضلة" />}</div>
+          <div className="row between"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={16} filled className="fav-star" aria-label="مفضلة" />}</div>
           <div className="meta ellipsis">{[coffee?.name, coffee?.roaster].filter(Boolean).join(' · ') || 'بدون محصول'}</div>
           {v && c ? <div className="specs">
             <span className="spec"><span className="num">{v.params.doseG}</span> غ</span>
             <span className="spec"><span className="num">{v.params.brewWaterMl}</span> مل</span>
             <span className="spec num">1:{c.ratio}</span>
-            <span className="spec">{v.params.mode === 'iced' ? 'بارد' : 'حار'}</span>
+            <span className={`spec ${v.params.mode === 'iced' ? 'iced' : 'hot'}`}>{v.params.mode === 'iced' ? <><I.Snow size={12} /> بارد</> : <><I.Flame size={12} /> حار</>}</span>
           </div> : r.kind === 'link_only' && <div className="specs"><span className="tag warn">رابط فقط — الإعدادات غير مستوردة</span></div>}
         </div>
       </div>
@@ -98,22 +98,17 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
   );
 }
 
-type Taste = 'all' | 'both' | 'me' | 'partner' | 'fix' | 'untried';
-type Sort = 'new' | 'used' | 'rating' | 'name';
+type Taste = 'all' | 'fav' | 'both' | 'me' | 'partner' | 'fix' | 'untried';
 
 export function RecipesScreen() {
   const d = useStore();
   const [q, setQ] = useState('');
   const [taste, setTaste] = useState<Taste>('all');
   const [mode, setMode] = useState<'all' | 'hot' | 'iced'>('all');
-  const [onlyFav, setOnlyFav] = useState(false);
-  const [tag, setTag] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort>('rating');
   const [archived, setArchived] = useState(false);
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
   const partnerName = d.partner?.display_name;
 
-  const allTags = useMemo(() => [...new Set(d.recipes.filter(r => !r.archived_at).flatMap(r => r.tags))].sort(), [d.recipes]);
   const list = useMemo(() => {
     const ql = q.trim();
     const lastUsed = (r: Recipe) => brewsForRecipe(d, r.id)[0]?.created_at ?? '';
@@ -121,23 +116,20 @@ export function RecipesScreen() {
     return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at)
       .filter(r => {
         if (taste === 'all' || !d.uid) return true;
+        if (taste === 'fav') return d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
         const s = sharedTaste(d, r.id, d.uid, d.partner?.id);
         return taste === 'both' ? s === 'both' : taste === 'me' ? (s === 'both' || s === 'me') : taste === 'partner' ? (s === 'both' || s === 'partner') : s === taste;
       })
       .filter(r => mode === 'all' || r.mode === mode)
-      .filter(r => !onlyFav || d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid))
-      .filter(r => !tag || r.tags.includes(tag))
       .filter(r => {
         if (!ql) return true;
         const c = d.coffees.find(x => x.id === r.coffee_id);
         return matches(ql, haystack([r.title, r.source_label, r.notes, r.tags, d.profileOf(r.created_by)?.display_name, c ? coffeeHaystack(c).words : []]));
       })
-      .sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, 'ar')
-        : sort === 'used' ? lastUsed(b).localeCompare(lastUsed(a))
-        : sort === 'rating' ? (myScore(b) - myScore(a)) || b.created_at.localeCompare(a.created_at)
-        : b.created_at.localeCompare(a.created_at));
-  }, [d, q, taste, mode, onlyFav, tag, sort, archived]);
-  const filtered = taste !== 'all' || mode !== 'all' || onlyFav || !!tag || !!q;
+      // one natural order (no sort menu): what works for me first, then what we used lately, then the newest
+      .sort((a, b) => (myScore(b) - myScore(a)) || lastUsed(b).localeCompare(lastUsed(a)) || b.created_at.localeCompare(a.created_at));
+  }, [d, q, taste, mode, archived]);
+  const filtered = taste !== 'all' || mode !== 'all' || !!q;
 
   return (<>
     <div className="topbar">
@@ -149,21 +141,18 @@ export function RecipesScreen() {
     </div>
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <div className="chips taste" role="radiogroup" aria-label="حسب الذائقة">
-        {([['all', 'الكل'], ...(d.partner ? [['both', 'تعجبنا الاثنين']] : []), ['me', 'تعجبني'], ...(d.partner ? [['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
-          <button key={k} className="chip" role="radio" aria-checked={taste === k} aria-pressed={taste === k} onClick={() => setTaste(k)}>{l}</button>)}
+      <div className="chips scroll hscroll" role="radiogroup" aria-label="عرض">
+        {([['all', 'الكل'], ['fav', 'المفضلة'], ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
+          <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} role="radio" aria-checked={taste === k} aria-pressed={taste === k} onClick={() => setTaste(k)}>
+            {k === 'fav' && <I.Star size={16} filled={taste === 'fav'} />}{l}</button>)}
       </div>
-      <div className="chips">
-        <button className="chip" aria-pressed={mode === 'hot'} onClick={() => setMode(m => m === 'hot' ? 'all' : 'hot')}><I.Cup size={16} />حار</button>
-        <button className="chip" aria-pressed={mode === 'iced'} onClick={() => setMode(m => m === 'iced' ? 'all' : 'iced')}><I.Ice size={16} />بارد</button>
-        <button className="chip" aria-pressed={onlyFav} onClick={() => setOnlyFav(v => !v)}><I.Star size={16} filled={onlyFav} />المفضلة</button>
-        {allTags.map(t => <button key={t} className="chip" aria-pressed={tag === t} onClick={() => setTag(x => x === t ? null : t)}>{t}</button>)}
-      </div>
-      <div className="row between" style={{ margin: '6px 0 10px' }}>
-        <span className="muted small">{list.length} وصفة{filtered && <> · <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); setOnlyFav(false); setTag(null); }}>مسح الفلاتر</button></>}</span>
-        <select className="input" style={{ width: 'auto', minHeight: 38, padding: '4px 12px 4px 36px', fontSize: 16 }} value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="الترتيب">
-          <option value="rating">الأنجح عندي</option><option value="new">الأحدث</option><option value="used">آخر استخدام</option><option value="name">الاسم</option>
-        </select>
+      <div className="row between" style={{ margin: '10px 0 12px', gap: 10 }}>
+        <div className="temp-seg" role="radiogroup" aria-label="حار أو بارد">
+          <button role="radio" aria-checked={mode === 'all'} aria-pressed={mode === 'all'} onClick={() => setMode('all')}>الكل</button>
+          <button className="hot" role="radio" aria-checked={mode === 'hot'} aria-pressed={mode === 'hot'} onClick={() => setMode('hot')}><I.Flame size={16} />حار</button>
+          <button className="iced" role="radio" aria-checked={mode === 'iced'} aria-pressed={mode === 'iced'} onClick={() => setMode('iced')}><I.Snow size={16} />بارد</button>
+        </div>
+        <span className="muted small" style={{ textAlign: 'end' }}>{list.length} وصفة{filtered && <><br /><button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></>}</span>
       </div>
     </>}
     {list.length === 0
@@ -594,7 +583,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>
       <h1 className="grow ellipsis">{r.title}</h1>
-      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--accent)' : undefined }}><I.Star filled={fav} /></button></div>
+      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button></div>
 
     <div className="card stack">
       <div className="row wrap" style={{ gap: 6 }}>

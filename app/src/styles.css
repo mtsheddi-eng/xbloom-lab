@@ -266,3 +266,22 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .pick-row.on .dot { border-color: var(--primary); box-shadow: inset 0 0 0 4px var(--surface); background: var(--primary); }
 .sticky-cta { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 12px; }
 .src-seg .seg button { white-space: nowrap; font-size: 14px; padding-inline: 4px; }
+
+/* recipe filters: one scrolling «عرض» row + hot/cold switch with temperature colours */
+:root { --hot: #A8502F; --hot-bg: #F6E4DA; --cold: #3E6E97; --cold-bg: #E1ECF5; --gold: #B3852A; --gold-bg: #F5EBD4; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-block: 2px; scroll-snap-type: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chip.fav svg { color: var(--gold); }
+.chip.fav[aria-pressed="true"] { background: var(--gold-bg); border-color: #DDBF7A; color: #6E5214; }
+.chip.fav[aria-pressed="true"] svg { color: var(--gold); }
+.temp-seg { display: inline-flex; background: var(--sand-2); border-radius: 12px; padding: 3px; gap: 3px; }
+.temp-seg button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; font-size: 14px; color: var(--text-2); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.temp-seg button.hot svg { color: var(--hot); }
+.temp-seg button.iced svg { color: var(--cold); }
+.temp-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.temp-seg button.hot[aria-pressed="true"] { background: var(--hot-bg); color: var(--hot); }
+.temp-seg button.iced[aria-pressed="true"] { background: var(--cold-bg); color: var(--cold); }
+/* the same temperature colours on recipe cards */
+.spec.hot { background: var(--hot-bg); color: var(--hot); }
+.spec.iced { background: var(--cold-bg); color: var(--cold); }
+.rcard .fav-star { color: var(--gold); }

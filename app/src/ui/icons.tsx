@@ -25,6 +25,8 @@ export const Chevron = mk(<path d="M15 6l-6 6 6 6" />); // RTL: "forward/open" p
 export const Search = mk(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>);
 export const Star = ({ filled, ...p }: P & { filled?: boolean }) => <svg {...base(p.size ?? 22, p)} fill={filled ? 'currentColor' : 'none'}><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z" /></svg>;
 export const Cup = mk(<><path d="M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" /><path d="M16.5 10.5h1.3a2.3 2.3 0 0 1 0 4.6h-1.6" /><path d="M9 3.5c-.6.8.6 1.5 0 2.5M12.5 3.5c-.6.8.6 1.5 0 2.5" /></>);
+export const Flame = mk(<path d="M12 3c.5 3-1.8 4.6-3 6.4-1.1 1.6-1.6 3-1.6 4.4A4.6 4.6 0 0 0 12 18.5a4.6 4.6 0 0 0 4.6-4.7c0-2.2-1.1-3.4-1.9-4.5-.2 1.2-.8 2-1.7 2.4.4-2.9-.2-5.9-1-8.7z" />);
+export const Snow = mk(<><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" /><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2" /></>);
 export const Ice = mk(<><rect x="4.5" y="4.5" width="9" height="9" rx="2" /><rect x="11" y="11" width="8.5" height="8.5" rx="2" /><path d="M7.5 8h3" /></>);
 export const LinkI = mk(<><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>);
 export const Clipboard = mk(<><rect x="6" y="4.5" width="12" height="16" rx="2" /><path d="M9.5 3h5v3h-5z" /></>);

@@ -196,7 +196,7 @@ if (!EMPTY) {
   if (!(await page.locator('h1:has-text("وصفة جديدة")').count())) errors.push(`${W} recipes/new: title`);
   if (await page.locator('.seg button:has-text("وصفاتنا")').count()) errors.push(`${W} recipes/new: «وصفاتنا» should not show`);
   // recipe list: taste filters
-  await go('recipes', 'recipes_taste', async () => { await page.click('.chips.taste button:has-text("تعجبني")'); await page.waitForTimeout(200); });
+  await go('recipes', 'recipes_taste', async () => { await page.click('.chips.scroll button:has-text("تعجبني")'); await page.waitForTimeout(200); });
   if ((await page.locator('.rcard').count()) < 1) errors.push(`${W} taste filter «تعجبني» empty`);
 }
 // duplicate coffee is caught before saving
