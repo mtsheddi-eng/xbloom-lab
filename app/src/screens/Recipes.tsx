@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Recipe, type Version } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
@@ -14,6 +14,7 @@ import { BrewSheet } from './Brew';
 import { CoffeeForm } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
+import { GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -148,14 +149,16 @@ export function RecipesScreen() {
 }
 
 // ───────────────────────── add recipe ─────────────────────────
-type AddMode = 'paste' | 'link' | 'manual' | 'ai';
+type AddMode = 'paste' | 'link' | 'manual' | 'ref';
 
-export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
+export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffeeId?: string; initialMode?: string; initialGoal?: string }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
   const { busy, run } = useAction();
-  const [mode, setMode] = useState<AddMode>('paste');
+  const [mode, setMode] = useState<AddMode>(() => initialMode === 'ref' || (coffeeId && !initialMode) ? 'ref' : 'paste');
+  const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
+  const [autoTitle, setAutoTitle] = useState('');
   const [title, setTitle] = useState('');
   const [coffee, setCoffee] = useState(coffeeId ?? '');
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
@@ -230,12 +233,38 @@ export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
     const v = mm ? (params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
-  const ready = mode === 'manual' || (mode === 'paste' && !!parsed?.ok) || (mode === 'link' && !!imported);
-  const previewing = mode === 'paste' || (mode === 'link' && !!imported);
   const c = compute(params);
   const coffeeObj = coffees.find(x => x.id === coffee);
 
-  const saveStructured = (allowDuplicate = false) => create({
+  // reference-based suggestion: computed locally from what the house saved — instant, no network, no AI
+  const sug = useMemo(() => {
+    if (mode !== 'ref' || !coffeeObj) return null;
+    const vById = new Map(d.versions.map(v => [v.id, v]));
+    const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
+      id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
+      created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
+    const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
+    const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
+    return suggest({ target: coffeeObj, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG: d.prefs.doseG, goal });
+  }, [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, goal]);
+  // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
+  const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
+  useEffect(() => {
+    if (!sug || !coffeeObj) return;
+    setParams(sug.params); setParsed(null); setEditOpen(false); setDupe(null);
+    const t = `${coffeeObj.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} — ${goal === 'متوازنة' ? 'مقترح' : goal}`;
+    if (!title.trim() || title === autoTitle) { setTitle(t); setAutoTitle(t); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sugKey]);
+  const ready = mode === 'manual' || (mode === 'paste' && !!parsed?.ok) || (mode === 'link' && !!imported) || (mode === 'ref' && !!sug);
+  const previewing = mode === 'paste' || (mode === 'link' && !!imported) || mode === 'ref';
+
+  const saveStructured = (allowDuplicate = false) => mode === 'ref' && sug ? create({
+    title, source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'مقترح من المراجع',
+    params: canonical(params), mode: params.mode, goal, explanation: [sug.label, ...sug.notes].join('\n'),
+    equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
+    change_summary: allowDuplicate ? 'تجربة بنفس إعدادات وصفة موجودة' : null,
+  }) : create({
     title, source_type: imported && mode === 'link' ? 'xbloom_import' : mode === 'manual' ? 'manual' : parsed?.format === 'json' ? 'paste_json' : 'paste_text', params: canonical(params), mode: params.mode,
     ...(imported && mode === 'link' ? { source_url: imported.url, source_url_norm: normalizeUrl(imported.url), source_label: label || 'xBloom' } : {}),
     equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
@@ -248,7 +277,7 @@ export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
       <button className="tile" aria-pressed={mode === 'paste'} onClick={() => setMode('paste')}><I.Clipboard size={24} />لصق وصفة<small>من ChatGPT أو Claude</small></button>
       <button className="tile" aria-pressed={mode === 'link'} onClick={() => setMode('link')}><I.LinkI size={24} />حفظ رابط<small>xBloom أو أي مصدر</small></button>
       <button className="tile" aria-pressed={mode === 'manual'} onClick={() => setMode('manual')}><I.Pencil size={24} />كتابة يدوية<small>كل الإعدادات بنفسك</small></button>
-      <button className="tile" aria-pressed={mode === 'ai'} onClick={() => setMode('ai')}><I.Sparkle size={24} />ابتكار ذكي<small>قريبًا</small></button>
+      <button className="tile" aria-pressed={mode === 'ref'} onClick={() => setMode('ref')}><I.Flask size={24} />اقتراح من المراجع<small>وصفاتكم والمحامص</small></button>
     </div>
 
     <div className="card stack">
@@ -285,7 +314,10 @@ export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
           </div>
         </Field>
         <Field label="اسم مختصر *"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="مثلًا: وصفة إثيوبيا من Collective" /></Field>
-        <Field label="المصدر (اختياري)"><input value={label} onChange={e => setLabel(e.target.value)} placeholder="xBloom Collective، المحمصة…" /></Field>
+        <Field label="مصدر الوصفة (اختياري)">
+          <div className="chips" style={{ margin: '0 0 8px' }}>{SOURCE_CHOICES.map(x => <button key={x} type="button" className="chip" aria-pressed={label === x} onClick={() => setLabel(l => l === x ? '' : x)}>{x}</button>)}</div>
+          <input value={label} onChange={e => setLabel(e.target.value)} placeholder="أو اكتب: اسم المحمصة، الخبير…" />
+        </Field>
         {isXbloomShare(url) && !imported && <button className="btn primary block" disabled={importBusy} onClick={importFromXbloom}>{importBusy ? <span className="spinner" /> : <><I.Clipboard size={18} />استيراد الإعدادات من xBloom</>}</button>}
         {importErr && <div className="issue error"><I.Alert size={18} /><span>{importErr} تقدر تحفظه كرابط فقط.</span></div>}
         {imported && <div className="issue okay"><I.Check size={18} /><span>استوردنا الإعدادات الفعلية من xBloom. راجعها تحت ثم احفظ.</span></div>}
@@ -293,10 +325,23 @@ export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
         {!imported && <div className="banner info small"><I.Info size={18} /><span>{isXbloomShare(url) ? 'نقرأ إعدادات الوصفة من xBloom مباشرة (ما يحتاج ربط حساب). إذا تعذر، تقدر تحفظه كبطاقة «رابط فقط».' : 'يُحفظ الرابط كبطاقة تقدر تفتحها وتصنّفها وتشاركها.'} ما نخترع إعدادات ما انقرأت.</span></div>}
       </>}
 
-      {mode === 'ai' && <div className="stack">
-        <div className="row"><I.Sparkle size={22} style={{ color: 'var(--primary)' }} /><b>المختبر الذكي — قريبًا</b></div>
-        <p className="muted small" style={{ margin: 0 }}>بيصمم وصفة لمحصولك من خبرة المحامص والأبحاث وتقييماتكم. إلى ذلك الحين: انسخ الطلب، أرسله لمساعدك، والصق رده.</p>
-        <button className="btn" onClick={async () => { await copyText(tpl(coffee || undefined)); toast('تم نسخ الطلب'); setMode('paste'); }}><I.Copy size={18} />نسخ الطلب والانتقال للصق</button>
+      {mode === 'ref' && <div className="stack">
+        {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول فوق، ونبني لك وصفة من الوصفات المحفوظة له ولمحاصيل مشابهة، مع تقييماتكم.</span></div> : <>
+          <div>
+            <div className="muted small" style={{ marginBottom: 6 }}>الهدف</div>
+            <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
+          </div>
+          {sug && <>
+            <div className={`issue ${sug.basis === 'general' ? 'warning' : 'okay'}`}>{sug.basis === 'general' ? <I.Info size={18} /> : <I.Check size={18} />}<span>{sug.label}</span></div>
+            {sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
+              {sug.refs.map(x => <button key={x.recipe.id} className="row between card flat" style={{ textAlign: 'start', padding: '10px 12px' }} onClick={() => go(`recipe/${x.recipe.id}`)}>
+                <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><div className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</div></span><I.Chevron size={16} />
+              </button>)}
+            </div>}
+            {sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => <li key={n}>{n}</li>)}</ul>}
+            {sug.basis !== 'reference' && <p className="small muted" style={{ margin: 0 }}>إذا عندك وصفة المحمصة أو رابط xBloom لهذا المحصول، احفظه من «حفظ رابط» ويصير المرجع الأول تلقائيًا.</p>}
+          </>}
+        </>}
       </div>}
     </div>
 
@@ -323,7 +368,7 @@ export function AddRecipeScreen({ coffeeId }: { coffeeId?: string }) {
       {mode === 'manual' && <RecipeEditor value={params} onChange={setParams} />}
     </div>}
 
-    {mode !== 'ai' && (ready || mode === 'link') && <div className="card stack">
+    {(ready || mode === 'link') && <div className="card stack">
       <div>
         <div className="muted small" style={{ marginBottom: 6 }}>وسوم (اختياري)</div>
         <div className="chips" style={{ margin: 0 }}>{[...new Set([...TAG_SUGGESTIONS, ...tags])].map(t =>
@@ -433,7 +478,7 @@ export function RecipeDetail({ id }: { id: string }) {
     <div className="card stack">
       <div className="row wrap" style={{ gap: 6 }}>
         {r.mode && <span className="tag">{r.mode === 'iced' ? 'بارد' : 'حار'}</span>}
-        <span className="tag">{SOURCE_AR[r.source_type] ?? r.source_type}</span>
+        <span className="tag">{r.source_label === 'مقترح من المراجع' ? r.source_label : SOURCE_AR[r.source_type] ?? r.source_type}</span>
         {r.kind === 'link_only' && <span className="tag warn">رابط فقط — الإعدادات غير مستوردة</span>}
         {v && <span className="tag">الإصدار {v.version_no}</span>}
         {xmap && <span className={`tag ${xmap.verified ? 'ok' : 'warn'}`}><I.LinkI size={12} />{xmap.verified ? 'في xBloom' : 'في xBloom (دون تحقق كامل)'}</span>}
@@ -461,7 +506,7 @@ export function RecipeDetail({ id }: { id: string }) {
         <dl className="kv"><dt>الطحنة</dt><dd className="num">{v.params.grindSize}</dd><dt>سرعة المطحنة</dt><dd><span className="num">{v.params.grindRpm}</span> دورة/د</dd><dt>الزمن</dt><dd>~<span className="num">{Math.round((c?.estTimeS ?? 0) / 6) / 10}</span> د تقريبًا</dd></dl>
         <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار</th></tr></thead>
           <tbody>{v.params.pours.map((x, i) => <tr key={i}><td>{i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern]}</td><td><span className="num">{x.pauseAfterS}</span> ث</td></tr>)}</tbody></table></div>
-        {v.explanation && <p className="small muted">{v.explanation}</p>}
+        {v.explanation && <p className="small muted" style={{ whiteSpace: 'pre-line' }}>{v.explanation}</p>}
       </details>}
     </div>
 

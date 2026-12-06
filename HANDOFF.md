@@ -96,3 +96,14 @@
 
 **ما اختُبر فعليًا:** الوصول لخوادم xBloom من الخادم، رفض تسجيل دخول خاطئ من xBloom نفسه، رفض الاستيراد لمعرّف غير موجود، رفض الطلبات بلا جلسة، CORS، وواجهات الربط/الحالة/الإرسال/الاستيراد (22/22 حي في `tools/e2e.mjs`).
 **ما يحتاج حساب المالك الحقيقي:** الإعدادات ← «ربط حساب xBloom» ← «اختبار كامل». التقرير يُحفظ في `xbloom_connections.last_test` (جدول التوافق لكل حقل + الرابط). بعدها التأكد بالعين أن وصفة «xBloom Lab اختبار» ظهرت في تطبيق xBloom على الجوالين، وأن الرابط يفتحها.
+
+
+## Reference-based recipe suggestions (2026-12-06)
+- `app/src/domain/refEngine.ts` (+ tests): pure, local, no network/AI. References = the household's own saved structured recipes.
+  Priority: same coffee (roaster label/site first) → same coffee other sources → similar coffees (origin, process, roast, variety,
+  region, altitude, flavour families) → general rules. Ranked by match × reliability × the user's own ratings (partner's weigh less).
+  Adapts to dose (prefs), goal chips, the base recipe's last tasting descriptors, and clamps to machine ranges.
+- UI: «اقتراح من المراجع» tile in Add Recipe (default when opened from a coffee), button in Lab, source chips in «حفظ رابط».
+  Saved as `fork` (parent = base reference) or `manual`, `source_label='مقترح من المراجع'`, explanation stored on the version.
+- No automatic searching of xBloom Collective: xBloom's terms prohibit crawling/scraping, so references only enter via links the user saves.
+- `xbl-probe` edge function is a retired stub (returns 410); can be deleted from the dashboard.

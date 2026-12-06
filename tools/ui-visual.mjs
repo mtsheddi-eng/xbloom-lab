@@ -104,8 +104,8 @@ const go = async (route, name, after) => {
   await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
 };
 await go('home', 'home');
-await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` });
-await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });
+if (!EMPTY) { await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` }); }
+if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
 await go('lab', 'lab');
@@ -138,6 +138,18 @@ if (!EMPTY) {
   for (const [route, q, want] of [['coffees', 'اثيوبيا', 1], ['coffees', 'ETHIOPIA', 1], ['coffees', 'برازيل', 0], ['coffees', 'كولمبيا', 1], ['coffees', 'tarrazu', 1], ['recipes', 'اثيوبيا', 1], ['recipes', 'فاكهيه', 1]]) {
     const n = await searchCount(route, q); if (n !== want) errors.push(`${W} search ${route} «${q}» → ${n}, want ${want}`);
   }
+}
+// reference-based suggestion (no network)
+if (!EMPTY) {
+  await go('recipes/new?coffee=c1', 'ref_same');
+  if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} ref: same-coffee reference not used`);
+  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref suggestion cannot be saved`);
+  await go('recipes/new?coffee=c3&mode=ref&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
+  if (!(await page.locator('text=قاعدة عامة').count())) errors.push(`${W} ref: general fallback label missing`);
+  if (!(await page.locator('.chip[aria-pressed=true]', { hasText: 'قوام أعلى' }).count())) errors.push(`${W} ref: goal from link not applied`);
+  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref general cannot be saved`);
+  await go('recipes/new', 'ref_nocoffee', async () => { await page.click('text=اقتراح من المراجع'); });
+  if (!(await page.locator('text=اختر المحصول فوق').count())) errors.push(`${W} ref: no-coffee hint missing`);
 }
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);
