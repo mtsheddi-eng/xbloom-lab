@@ -103,3 +103,13 @@ export function relTime(iso: string): string {
   const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
   const dd = Math.round(h / 24); return dd === 1 ? 'أمس' : `قبل ${dd} يوم`;
 }
+
+/** The recipe «حضّر» uses for a coffee: best ranked recipe with a version, or null (then a reference suggestion is built). */
+export function brewTarget(d: Data, uid: string, coffeeId: string): { recipe: Recipe; why: string } | null {
+  return rankRecipesForCoffee(d, uid, coffeeId).find(x => x.recipe.current_version_id) ?? null;
+}
+/** Route for «حضّر»: brew the best recipe, or build one from references and brew right after saving. */
+export const brewRoute = (d: Data, uid: string, coffeeId: string) => {
+  const t = brewTarget(d, uid, coffeeId);
+  return t ? `recipe/${t.recipe.id}?brew=1` : `recipes/new?coffee=${coffeeId}&mode=ref&then=brew`;
+};

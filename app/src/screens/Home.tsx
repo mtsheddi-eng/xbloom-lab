@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { lastSuccess, lowStock, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
+import { brewRoute, lastSuccess, lowStock, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
 import { Avatar, Sheet, go } from '../ui/kit';
 import * as I from '../ui/icons';
 import { CoffeeListItem, CoffeeTile, Thumb } from './Coffees';
@@ -61,7 +61,12 @@ export function HomeScreen() {
           </button>
         : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
       {available.length
-        ? <button className="btn big block" onClick={() => setPicker(true)}><I.Cup size={22} />حضّر قهوة</button>
+        ? suggestion
+          ? <>
+              <button className="btn big block" onClick={() => go(brewRoute(d, uid, suggestion.coffee.id))}><I.Cup size={22} />حضّرها</button>
+              <button className="link-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 6, color: '#F8F5EF' }} onClick={() => setPicker(true)}>أو اختر محصول ثاني</button>
+            </>
+          : <button className="btn big block" onClick={() => setPicker(true)}><I.Cup size={22} />حضّر قهوة</button>
         : <button className="btn big block" onClick={() => go('coffees?add=1')}><I.Plus size={22} />أضف أول محصول</button>}
     </div>
 
@@ -118,7 +123,7 @@ export function HomeScreen() {
     </div>}
 
     <Sheet open={picker} onClose={() => setPicker(false)} title="اختر المحصول">
-      {available.map(c => <CoffeeListItem key={c.id} c={c} onClick={() => { setPicker(false); go(`coffee/${c.id}`); }} />)}
+      {available.map(c => <CoffeeListItem key={c.id} c={c} onClick={() => { setPicker(false); go(brewRoute(d, uid, c.id)); }} />)}
       <button className="link-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setPicker(false); go('recipes'); }}>أو اختر من الوصفات</button>
     </Sheet>
     {rebrew && last && lastVersion && <BrewSheet recipe={last.recipe} version={lastVersion} onClose={() => setRebrew(false)} />}

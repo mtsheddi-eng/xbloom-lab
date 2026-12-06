@@ -315,16 +315,11 @@ export function CoffeeDetail({ id }: { id: string }) {
       </details>
     </div>
 
-    <div className="grid2" style={{ marginTop: 12 }}>
-      {best ? <button className="btn primary big" onClick={() => setBrewing(true)}><I.Cup size={20} />حضّر</button>
-        : <button className="btn primary big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=ref`)}><I.Flask size={20} />اصنع وصفة</button>}
-      {best ? <button className="btn big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=ref`)}><I.Flask size={20} />وصفة جديدة</button>
-        : <button className="btn big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=link`)}><I.LinkI size={20} />رابط وصفة</button>}
-    </div>
-    {best && <p className="small muted center" style={{ margin: '6px 0 0' }}>«حضّر» يستخدم «{best.recipe.title}» — {bestR!.why}</p>}
+    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => best ? setBrewing(true) : go(`recipes/new?coffee=${c.id}&mode=ref&then=brew`)}><I.Cup size={22} />حضّر</button>
+    <p className="small muted center" style={{ margin: '6px 0 0' }}>{best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وحدة من المراجع وتحضّرها مباشرة.'}</p>
 
-    <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
-    {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد. أضف وصفة أو اطلبها من مساعدك والصقها.</div>
+    <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
+    {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
       : ranked.map(({ recipe, why }) => <RecipeCard key={recipe.id} r={recipe} hint={why} />)}
 
     <div className="section-t">العبوات <button className="link-btn" onClick={() => setLotSheet('add')}><I.Plus size={16} />عبوة جديدة</button></div>

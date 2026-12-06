@@ -170,6 +170,17 @@ if (!EMPTY) {
   await go('recipes/new', 'ref_nocoffee', async () => { await page.click('text=اقتراح من المراجع'); });
   if (!(await page.locator('text=اختر المحصول فوق').count())) errors.push(`${W} ref: no-coffee hint missing`);
 }
+// one brew path: coffee without recipe → build + «احفظ وحضّر»; with recipe → brew sheet opens
+if (!EMPTY) {
+  await go('coffee/c3', 'brew_norecipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
+  if (!(await page.locator('button:has-text("احفظ وحضّر")').count())) errors.push(`${W} coffee without recipe: no save-and-brew`);
+  await go('coffee/c1', 'brew_recipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
+  if (!(await page.locator('.sheet').count())) errors.push(`${W} coffee with recipe: brew sheet not opened`);
+  await page.goto(`http://localhost:${PORT}/#/recipe/r1?brew=1`); await page.reload(); await page.waitForTimeout(600);
+  if (!(await page.locator('.sheet').count())) errors.push(`${W} recipe ?brew=1: brew sheet not opened`);
+  await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/${W}_home_hero.png` });
+}
 // lab flow → suggestion with the chosen dose
 if (!EMPTY) {
   await go('lab', 'lab_flow', async () => { await page.click('.lab-coffee:has-text("شلشلي ضحى")'); await page.click('.lab-dose button[aria-label="أكثر"]'); await page.click('.lab-dose button[aria-label="أكثر"]'); });
