@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { XConnection, XJob, XMapping } from './xbloom';
+import { clearPhotoCache, syncPhotoCache } from './photos';
 import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
 export interface Prefs { doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string }
@@ -162,9 +163,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     uidRef.current = null; // stop any in-flight reload from writing the cache back
     await supabase.removeAllChannels();
     await supabase.auth.signOut().catch(() => {});
-    clearAllCaches();
+    clearAllCaches(); void clearPhotoCache();
     setData(EMPTY); setPrefs(DEFAULT_PREFS);
   }, []);
+
+  // keep every coffee photo on the device, fetched once in the background
+  const photoKey = data.coffees.flatMap(c => c.archived_at ? [] : c.photo_paths ?? []).join('|');
+  useEffect(() => {
+    if (!uid || !photoKey) return;
+    const t = setTimeout(() => { void syncPhotoCache(photoKey.split('|')); }, 800);
+    return () => clearTimeout(t);
+  }, [uid, photoKey]);
 
   const value = useMemo<Store>(() => {
     const profileOf = (id: string | null | undefined) => data.profiles.find(p => p.id === id);

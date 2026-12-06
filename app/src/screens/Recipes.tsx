@@ -24,16 +24,32 @@ export function useVersion(r?: Recipe): Version | undefined {
   return r?.current_version_id ? versions.find(v => v.id === r.current_version_id) : undefined;
 }
 
+/** Reference-based suggestion from what the house saved (local, instant). */
+export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal) {
+  const target = d.coffees.find(c => c.id === coffeeId); if (!target) return null;
+  const vById = new Map(d.versions.map(v => [v.id, v]));
+  const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
+    id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
+    created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
+  const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
+  const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
+  return suggest({ target, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG, goal });
+}
+
 /** Template context: selected coffee + my defaults + household tools. */
 export function useTemplate() {
   const d = useStore();
-  return (coffeeId?: string, goal?: string) => {
+  return (coffeeId?: string, goal?: string, dose?: number) => {
     const c = d.coffees.find(x => x.id === coffeeId);
+    const g = ((GOALS as readonly string[]).includes(goal ?? '') ? goal : 'متوازنة') as Goal;
+    const s = c ? suggestFor(d, c.id, dose ?? d.prefs.doseG, g) : null;
     const lot = c ? activeLot(d, c.id) : undefined;
     const eq = d.equipment.find(e => e.is_default);
     return requestTemplate({
       coffee: c ? { ...c, roastAgeDays: daysSince(lot?.roast_date) } : undefined,
-      doseG: d.prefs.doseG, brewWaterMl: d.prefs.brewWaterMl, mode: d.prefs.mode, goal, filter: eq?.filter, water: eq?.water,
+      doseG: s?.params.doseG ?? dose ?? d.prefs.doseG, brewWaterMl: s?.params.brewWaterMl ?? (dose ? Math.round(dose * d.prefs.brewWaterMl / d.prefs.doseG) : d.prefs.brewWaterMl),
+      mode: d.prefs.mode, goal, filter: eq?.filter, water: eq?.water,
+      reference: s && s.basis !== 'general' ? { label: s.label, params: s.params } : undefined,
     });
   };
 }
@@ -151,7 +167,7 @@ export function RecipesScreen() {
 // ───────────────────────── add recipe ─────────────────────────
 type AddMode = 'paste' | 'link' | 'manual' | 'ref';
 
-export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffeeId?: string; initialMode?: string; initialGoal?: string }) {
+export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDose }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
@@ -159,7 +175,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffee
   const [mode, setMode] = useState<AddMode>(() => initialMode === 'ref' || (coffeeId && !initialMode) ? 'ref' : 'paste');
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [autoTitle, setAutoTitle] = useState('');
-  const [refDose, setRefDose] = useState<number>(d.prefs.doseG);
+  const [refDose, setRefDose] = useState<number>(() => initialDose && Number.isFinite(initialDose) ? initialDose : d.prefs.doseG);
   const [title, setTitle] = useState('');
   const [coffee, setCoffee] = useState(coffeeId ?? '');
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
@@ -238,16 +254,10 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffee
   const coffeeObj = coffees.find(x => x.id === coffee);
 
   // reference-based suggestion: computed locally from what the house saved — instant, no network, no AI
-  const sug = useMemo(() => {
-    if (mode !== 'ref' || !coffeeObj) return null;
-    const vById = new Map(d.versions.map(v => [v.id, v]));
-    const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
-      id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
-      created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
-    const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
-    const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
-    return suggest({ target: coffeeObj, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG: refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal });
-  }, [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal]);
+  const sug = useMemo(() => mode === 'ref' && coffeeObj
+    ? suggestFor(d, coffeeObj.id, refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal) : null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal]);
   // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
   useEffect(() => {

@@ -168,7 +168,7 @@ try {
   await A.waitForTimeout(2500);
   await B.goto(coffeeUrl); await B.reload(); await B.waitForTimeout(3000);
   const bg = await B.locator('.thumb').first().evaluate(el => getComputedStyle(el).backgroundImage);
-  rec('photo uploaded and visible to partner', /token=/.test(bg), bg.slice(0, 60));
+  rec('photo uploaded and visible to partner', /blob:|token=/.test(bg), bg.slice(0, 60));
 
   // ── A05: my prefs don't change partner's
   await A.goto(APP + '/#/settings');

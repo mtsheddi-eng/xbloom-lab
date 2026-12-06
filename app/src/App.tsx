@@ -37,7 +37,7 @@ function Shell() {
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
-    case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} coffeeId={params.get('coffee') ?? undefined} initialMode={params.get('mode') ?? undefined} initialGoal={params.get('goal') ?? undefined} /> : <RecipesScreen />; break;
+    case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} coffeeId={params.get('coffee') ?? undefined} initialMode={params.get('mode') ?? undefined} initialGoal={params.get('goal') ?? undefined} initialDose={params.get('dose') ? Number(params.get('dose')) : undefined} /> : <RecipesScreen />; break;
     case 'recipe': screen = <RecipeDetail id={sub!} />; tab = 'recipes'; break;
     case 'lab': screen = <LabScreen />; break;
     case 'settings': screen = <SettingsScreen />; tab = 'home'; break;

@@ -199,7 +199,13 @@ export interface TemplateCoffee {
   process?: string | null; roast_level?: string | null; altitude?: string | null; flavor_notes?: string[]; roastAgeDays?: number | null;
 }
 /** Prompt the user copies to ChatGPT/Claude so the answer pastes back cleanly. Includes coffee + personal defaults. */
-export function requestTemplate(ctx?: { coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; mode?: BrewMode; goal?: string; filter?: string | null; water?: string | null }): string {
+function refLines(r: { label: string; params: RecipeParams }): string {
+  const p = r.params;
+  const pours = p.pours.map((x, i) => `${i + 1}) ${x.volumeMl} مل، ${x.temperatureC}°م، ${x.flowMlS} مل/ث، ${x.pattern}، انتظار ${x.pauseAfterS} ث`).join('\n');
+  return `نقطة البداية (${r.label}، من وصفاتنا المحفوظة): الطحنة ${p.grindSize}، سرعة المطحنة ${p.grindRpm}\n${pours}\nانطلق منها، وعدّل فقط إذا عندك سبب واضح للهدف المطلوب.\n\n`;
+}
+
+export function requestTemplate(ctx?: { coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; mode?: BrewMode; goal?: string; filter?: string | null; water?: string | null; reference?: { label: string; params: RecipeParams } }): string {
   const c = typeof ctx?.coffee === 'string' ? { name: ctx.coffee } as TemplateCoffee : ctx?.coffee;
   const coffeeLines = c ? [
     `المحصول: ${c.name}`,
@@ -219,7 +225,7 @@ ${coffeeLines}النوع: ${ctx?.mode === 'iced' ? 'بارد' : 'حار'}
 ماء التحضير: ${water} مل (النسبة 1:${Math.round(water / dose * 10) / 10})
 الهدف: ${ctx?.goal || 'متوازنة'}
 ${ctx?.filter ? `الفلتر: ${ctx.filter}\n` : ''}${ctx?.water ? `الماء: ${ctx.water}\n` : ''}
-القيود: الطحنة 40–120، سرعة المطحنة 60–120، الحرارة 40–95، التدفق 3.0–3.5 مل/ث، النمط spiral أو circular أو centered، الانتظار 0–255 ث. مجموع الصبات يساوي ماء التحضير بالضبط. في البارد لا تضف الثلج إلى الصبات.
+${ctx?.reference ? refLines(ctx.reference) : ''}القيود: الطحنة 40–120، سرعة المطحنة 60–120، الحرارة 40–95، التدفق 3.0–3.5 مل/ث، النمط spiral أو circular أو centered، الانتظار 0–255 ث. مجموع الصبات يساوي ماء التحضير بالضبط. في البارد لا تضف الثلج إلى الصبات.
 
 أعد الوصفة فقط بهذه الصيغة داخل كتلة كود، بدون أي شرح إضافي:
 \`\`\`json

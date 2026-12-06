@@ -2,20 +2,25 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { coffeeTemplate } from '../domain/coffeeParse';
 import { DESCRIPTORS, VERDICT_SCORE } from '../lib/insights';
-import { Avatar, Field, copyText, go, useToast } from '../ui/kit';
+import { Avatar, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { useTemplate } from './Recipes';
-import { GOALS } from '../domain/refEngine';
+import { Thumb } from './Coffees';
+import { GOALS, type Goal } from '../domain/refEngine';
+import { SAFE } from '../domain/recipe';
 
-
-/** Lab tab. Works fully without AI today; the smart lab (spec §8/§12) stays planned, not dropped. */
+/** Lab: one clear flow (coffee → amount → taste → recipe), everything else one tap away. */
 export function LabScreen() {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
   const coffees = d.coffees.filter(c => !c.archived_at);
   const [coffee, setCoffee] = useState(coffees[0]?.id ?? '');
-  const [goal, setGoal] = useState('متوازنة');
+  const [dose, setDose] = useState(d.prefs.doseG);
+  const [goal, setGoal] = useState<Goal>('متوازنة');
+  const [askOpen, setAskOpen] = useState(false);
+  const [bagOpen, setBagOpen] = useState(false);
+  const ratio = d.prefs.brewWaterMl / d.prefs.doseG;
 
   const findings = useMemo(() => {
     const out: { uid: string; text: string }[] = [];
@@ -37,58 +42,77 @@ export function LabScreen() {
     return out;
   }, [d]);
 
+  const okDose = dose >= SAFE.doseG.min && dose <= SAFE.doseG.max;
+  const step = (k: number) => setDose(x => Math.min(SAFE.doseG.max, Math.max(SAFE.doseG.min, Math.round((Number.isFinite(x) ? x : d.prefs.doseG) + k))));
+
   return (<>
     <div className="topbar"><h1>المختبر</h1></div>
 
-    <div className="card stack">
-      <div className="row"><I.Flask size={22} style={{ color: 'var(--primary)' }} /><h3 style={{ margin: 0 }}>وصفة جديدة لمحصولك</h3></div>
-      <Field label="المحصول">
-        <select value={coffee} onChange={e => setCoffee(e.target.value)}>
-          <option value="">بدون محصول محدد</option>
-          {coffees.map(c => <option key={c.id} value={c.id}>{c.name}{c.roaster ? ` — ${c.roaster}` : ''}</option>)}
-        </select>
-      </Field>
+    <div className="card stack lab-main">
       <div>
-        <div className="muted small" style={{ marginBottom: 6 }}>الهدف</div>
-        <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
+        <h3 style={{ margin: 0 }}>وصفة لمحصولك</h3>
+        <p className="small muted" style={{ margin: '4px 0 0' }}>من وصفات المحمصة المحفوظة وتجاربكم وتقييماتكم.</p>
       </div>
-      <button className="btn primary block" disabled={!coffee} onClick={() => go(`recipes/new?coffee=${coffee}&mode=ref&goal=${encodeURIComponent(goal)}`)}><I.Flask size={18} />اقتراح من المراجع</button>
-      <p className="small muted" style={{ margin: 0 }}>من وصفات المحمصة المحفوظة، ثم وصفاتكم لنفس المحصول ولمحاصيل مشابهة، مع تقييماتكم. فوري وبدون ذكاء اصطناعي.</p>
-      <div className="muted small" style={{ marginTop: 4 }}>أو اطلبها من مساعدك:</div>
-      <div className="steps">
-        <div className="step"><div className="grow"><b>انسخ الطلب</b><div className="small muted">فيه المحصول وهدفك وإعداداتك ({d.prefs.doseG} غ / {d.prefs.brewWaterMl} مل) وحدود الجهاز.</div></div></div>
-        <div className="step"><div className="grow"><b>أرسله لـ ChatGPT أو Claude</b></div></div>
-        <div className="step"><div className="grow"><b>الصق الرد في «إضافة وصفة»</b><div className="small muted">نتحقق من كل قيمة قبل الحفظ.</div></div></div>
+
+      <div className="lab-step"><span className="n">1</span><b>المحصول</b></div>
+      {coffees.length === 0
+        ? <button className="btn" onClick={() => go('coffees?add=1')}><I.Plus size={18} />أضف أول محصول</button>
+        : <div className="hscroll lab-coffees" role="radiogroup" aria-label="المحصول">
+            {coffees.map(c => <button key={c.id} role="radio" aria-checked={coffee === c.id} className="lab-coffee" onClick={() => setCoffee(c.id)}>
+              <Thumb c={c} size="xs" /><span className="ellipsis" dir="auto">{c.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()}</span>
+            </button>)}
+          </div>}
+
+      <div className="lab-step"><span className="n">2</span><b>كمية البن</b></div>
+      <div className="lab-dose">
+        <button type="button" className="icon-btn soft" aria-label="أقل" onClick={() => step(-1)}><I.Minus /></button>
+        <div className="center"><b className="num big">{Number.isFinite(dose) ? dose : '—'}</b><span className="small muted"> غ</span>
+          <div className="small muted">{okDose ? <>نحو <span className="num">{Math.round(dose * ratio)}</span> مل ماء</> : `بين ${SAFE.doseG.min} و${SAFE.doseG.max} غ`}</div></div>
+        <button type="button" className="icon-btn soft" aria-label="أكثر" onClick={() => step(1)}><I.Plus /></button>
       </div>
-      <div className="grid2">
-        <button className="btn" onClick={async () => { await copyText(tpl(coffee || undefined, goal)); toast('تم نسخ الطلب'); }}><I.Copy size={18} />نسخ الطلب</button>
-        <button className="btn" onClick={() => go(`recipes/new${coffee ? `?coffee=${coffee}` : ''}`)}><I.Clipboard size={18} />لصق الرد</button>
-      </div>
+
+      <div className="lab-step"><span className="n">3</span><b>الطعم</b></div>
+      <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
+
+      <button className="btn primary block big" disabled={!coffee || !okDose}
+        onClick={() => go(`recipes/new?coffee=${coffee}&mode=ref&dose=${dose}&goal=${encodeURIComponent(goal)}`)}>
+        <I.Flask size={20} />اصنع الوصفة
+      </button>
     </div>
 
-    <div className="card stack">
-      <div className="row"><I.Camera size={22} style={{ color: 'var(--primary)' }} /><h3 style={{ margin: 0 }}>قراءة كيس جديد</h3></div>
-      <p className="muted small" style={{ margin: 0 }}>انسخ طلب القراءة وأرسله مع صورة الكيس لمساعدك، ثم الصق الرد في «محصول جديد».</p>
-      <div className="grid2">
-        <button className="btn" onClick={async () => { await copyText(coffeeTemplate()); toast('تم نسخ طلب القراءة'); }}><I.Copy size={18} />نسخ طلب القراءة</button>
-        <button className="btn" onClick={() => go('coffees?add=1')}><I.Plus size={18} />محصول جديد</button>
-      </div>
+    <div className="tiles">
+      <button className="tile" onClick={() => setBagOpen(true)}><I.Camera size={22} />كيس جديد<small>اقرأ بياناته وأضفه</small></button>
+      <button className="tile" onClick={() => setAskOpen(true)}><I.Wand size={22} />اسأل مساعدك<small>ChatGPT أو Claude</small></button>
     </div>
 
     <div className="section-t">اكتشافاتنا</div>
     {findings.length === 0
-      ? <div className="card flat muted small">تظهر هنا الأنماط بعد ما تتكرر التجارب (3 تقييمات على الأقل لكل واحد). ما نطلع قاعدة من كوب واحد.</div>
+      ? <div className="card flat muted small">تظهر هنا الأنماط بعد ما تتكرر التجارب (3 تقييمات على الأقل لكل واحد).</div>
       : findings.map((f, i) => <div key={i} className="card flat row" style={{ gap: 10 }}><Avatar p={d.profileOf(f.uid)} /><span className="small grow">{f.text}</span></div>)}
 
-    <div className="section-t">المختبر الذكي</div>
-    <div className="card flat stack">
-      <div className="row between"><span className="row"><I.Sparkle size={20} style={{ color: 'var(--primary)' }} /><b>قيد التجهيز</b></span><span className="tag">غير مفعّل</span></div>
-      <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.9 }}>
-        <li>قراءة صورة الكيس مباشرة وتعبئة المحصول</li>
-                <li>تفسير نتيجة التذوق واقتراح تعديل متغير واحد</li>
-        <li>مقارنة وصفتين واكتشافات أعمق من تقييماتكم</li>
-      </ul>
-      <p className="small muted" style={{ margin: 0 }}>اختياري وبميزانية شهرية واضحة؛ كل شي ثاني يشتغل بدونه.</p>
-    </div>
+    <Sheet open={askOpen} onClose={() => setAskOpen(false)} title="اسأل مساعدك">
+      <div className="stack">
+        <p className="small muted" style={{ margin: 0 }}>الطلب فيه المحصول والكمية والطعم، ونقطة البداية من مراجعكم، وحدود الجهاز.</p>
+        <div className="steps">
+          <div className="step"><div className="grow"><b>انسخ الطلب</b></div></div>
+          <div className="step"><div className="grow"><b>أرسله لـ ChatGPT أو Claude</b></div></div>
+          <div className="step"><div className="grow"><b>الصق الرد في «إضافة وصفة»</b><div className="small muted">نتحقق من كل قيمة قبل الحفظ.</div></div></div>
+        </div>
+        <div className="grid2">
+          <button className="btn primary" onClick={async () => { await copyText(tpl(coffee || undefined, goal, okDose ? dose : undefined)); toast('تم نسخ الطلب'); }}><I.Copy size={18} />نسخ الطلب</button>
+          <button className="btn" onClick={() => go(`recipes/new?mode=paste${coffee ? `&coffee=${coffee}` : ''}`)}><I.Clipboard size={18} />لصق الرد</button>
+        </div>
+      </div>
+    </Sheet>
+
+    <Sheet open={bagOpen} onClose={() => setBagOpen(false)} title="كيس جديد">
+      <div className="stack">
+        <p className="small muted" style={{ margin: 0 }}>اكتب البيانات بنفسك، أو انسخ طلب القراءة وأرسله مع صورة الكيس لمساعدك ثم الصق الرد.</p>
+        <div className="grid2">
+          <button className="btn primary" onClick={() => go('coffees?add=1')}><I.Plus size={18} />محصول جديد</button>
+          <button className="btn" onClick={async () => { await copyText(coffeeTemplate()); toast('تم نسخ طلب القراءة'); }}><I.Copy size={18} />طلب القراءة</button>
+        </div>
+      </div>
+    </Sheet>
   </>);
 }

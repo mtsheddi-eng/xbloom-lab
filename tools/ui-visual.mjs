@@ -156,6 +156,17 @@ if (!EMPTY) {
   await go('recipes/new', 'ref_nocoffee', async () => { await page.click('text=اقتراح من المراجع'); });
   if (!(await page.locator('text=اختر المحصول فوق').count())) errors.push(`${W} ref: no-coffee hint missing`);
 }
+// lab flow → suggestion with the chosen dose
+if (!EMPTY) {
+  await go('lab', 'lab_flow', async () => { await page.click('.lab-coffee:has-text("شلشلي ضحى")'); await page.click('.lab-dose button[aria-label="أكثر"]'); await page.click('.lab-dose button[aria-label="أكثر"]'); });
+  await page.click('text=اصنع الوصفة'); await page.waitForTimeout(500);
+  const st = await page.locator('.stat .num').first().textContent();
+  if (st?.trim() !== '20') errors.push(`${W} lab → dose 20 not carried (${st})`);
+  if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} lab → reference not used`);
+  await page.goto(`http://localhost:${PORT}/#/lab`); await page.reload(); await page.waitForTimeout(400);
+  await page.click('text=اسأل مساعدك'); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${W}_lab_ask.png` });
+}
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);
 await page.fill('textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، بدون انتظار');
