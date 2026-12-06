@@ -183,12 +183,14 @@ describe('hot / iced and strength', () => {
 describe('duplicate coffees', () => {
   it('finds the same coffee across Arabic/Latin names and small slips', () => {
     expect(findSameCoffee({ name: 'Guji', roaster: 'Twelve Cups' }, coffees)?.id).toBe('guji');
-    expect(findSameCoffee({ name: 'قوجي', roaster: null }, coffees)?.id).toBe('guji');
+    expect(findSameCoffee({ name: 'قوجي (Guji)', roaster: 'Twelve Cups Coffee' }, coffees)?.id).toBe('guji');
     expect(findSameCoffee({ name: 'Mogianna', roaster: 'Twelve Cups' }, coffees)?.id).toBe('mogiana');
     expect(findSameCoffee({ name: 'لونيا جراندي (Lonya Grande)', roaster: 'twelve cups' }, coffees)?.id).toBe('lonya');
   });
   it('does not merge different coffees or other roasters', () => {
     expect(findSameCoffee({ name: 'Guji', roaster: 'Other Roastery' }, coffees)).toBeNull();
+    expect(findSameCoffee({ name: 'قوجي', roaster: 'بيت التحميص' }, coffees)).toBeNull(); // same coffee, another roaster
+    expect(findSameCoffee({ name: 'قوجي', roaster: null }, coffees)).toBeNull();           // roaster unknown → don't guess
     expect(findSameCoffee({ name: 'Hambela', roaster: 'Twelve Cups' }, coffees)).toBeNull();
     expect(findSameCoffee({ name: 'Sidamo', roaster: 'Twelve Cups' }, coffees)).toBeNull();
   });

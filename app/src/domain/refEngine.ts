@@ -381,14 +381,15 @@ const lev = (a: string, b: string) => {
   return dp[a.length][b.length];
 };
 const bare = (s: string) => s.replace(/\b(al|el)[ -]/g, '').replace(/(^| )ال/g, '$1').replace(/[^\p{L}\p{N}]+/gu, '');
-/** An existing coffee that is very likely the same one (same name in Arabic or Latin, small spelling slips, same or unknown roaster). */
+/** An existing coffee that is very likely the same one: same roaster AND same name (Arabic or Latin, small spelling slips). */
 export function findSameCoffee(c: Pick<RefCoffee, 'name' | 'roaster' | 'country'>, existing: RefCoffee[]): RefCoffee | null {
   const k = bare(key(c.name)); const r = key(c.roaster);
   const ar = bare(norm(c.name.replace(/\(.*?\)/g, '')));
   if (!k && !ar) return null;
   for (const e of existing) {
     const ek = bare(key(e.name)); const er = key(e.roaster); const ear = bare(norm(e.name.replace(/\(.*?\)/g, '')));
-    const roasterOk = !r || !er || r === er || r.includes(er) || er.includes(r);
+    // a coffee is the same only from the same roaster: Guji from two roasters = two coffees. Unknown roaster on one side → not a duplicate.
+    const roasterOk = (!r && !er) || (!!r && !!er && (r === er || (Math.min(r.length, er.length) >= 4 && (r.includes(er) || er.includes(r)))));
     if (!roasterOk) continue;
     const nameSame = (k && ek && (k === ek || (k.length >= 5 && lev(k, ek) <= 1))) || (ar && ear && (ar === ear || (ar.length >= 4 && lev(ar, ear) <= 1)));
     if (nameSame) return e;

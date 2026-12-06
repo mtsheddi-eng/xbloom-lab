@@ -203,11 +203,18 @@ if (!EMPTY) {
 if (!EMPTY) {
   await go('coffees?add=1', 'dup_coffee', async () => {
     await page.click('text=يدويًا'); await page.waitForTimeout(200);
-    await page.locator('.sheet input').first().fill('شلشلي ضحى'); await page.waitForTimeout(100);
+    await page.locator('.sheet input').first().fill('شلشلي ضحى'); await page.getByRole('textbox', { name: 'المحمصة', exact: true }).fill('محمصة تجريبية'); await page.waitForTimeout(100);
     await page.click('button:has-text("حفظ المحصول")'); await page.waitForTimeout(400);
   });
   if (!(await page.locator('text=عندكم هذا المحصول غالبًا').count())) errors.push(`${W} duplicate coffee not detected`);
   if (!(await page.locator('button:has-text("أضفه كعبوة جديدة")').count())) errors.push(`${W} duplicate coffee: no «add as bag»`);
+  // same coffee from another roaster is NOT a duplicate
+  await go('coffees?add=1', 'dup_coffee_other', async () => {
+    await page.click('text=يدويًا'); await page.waitForTimeout(200);
+    await page.locator('.sheet input').first().fill('شلشلي ضحى'); await page.getByRole('textbox', { name: 'المحمصة', exact: true }).fill('بيت التحميص'); await page.waitForTimeout(100);
+    await page.click('button:has-text("حفظ المحصول")'); await page.waitForTimeout(400);
+  });
+  if (await page.locator('text=عندكم هذا المحصول غالبًا').count()) errors.push(`${W} other roaster wrongly flagged as duplicate`);
 }
 // smart lab refine on top of the suggestion
 if (!EMPTY) {
