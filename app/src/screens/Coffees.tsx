@@ -82,7 +82,7 @@ type Method = 'photo' | 'paste' | 'manual';
 
 interface PendingPhoto { file: File; url: string }
 
-export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string }) {
+export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, initialPhotos, saveLabel }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string; initialPhotos?: File[]; saveLabel?: string }) {
   const [dupOf, setDupOf] = useState<Coffee | null>(null);
   const [dupOk, setDupOk] = useState(false);
   const d = useStore();
@@ -109,7 +109,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
+    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPhotos?.length ? 'photo' : initialPaste ? 'paste' : null); setPhotos((initialPhotos ?? []).slice(0, 2).map(file => ({ file, url: URL.createObjectURL(file) }))); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
   }
   useEffect(() => () => photos.forEach(p => URL.revokeObjectURL(p.url)), [photos]);
   const set = (k: string, v: string) => { setF(s => ({ ...s, [k]: v })); setSrcs(s => ({ ...s, [k]: 'user' })); };
@@ -229,7 +229,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
 
   return (
     <Sheet open={open} onClose={onClose} title={coffee ? 'تعديل المحصول' : 'محصول جديد'}
-      footer={(showForm || coffee) ? <button className="btn primary block big" disabled={busy || !f.name.trim()} onClick={() => save()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />حفظ المحصول</>}</button> : undefined}>
+      footer={(showForm || coffee) ? <button className="btn primary block big" disabled={busy || !f.name.trim()} onClick={() => save()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />{saveLabel ?? 'حفظ المحصول'}</>}</button> : undefined}>
       <div className="stack">
         {dupOf && <div className="banner info" style={{ display: 'block' }}>
           <b>عندكم هذا المحصول غالبًا: «{dupOf.name}»{dupOf.roaster ? ` — ${dupOf.roaster}` : ''}</b>

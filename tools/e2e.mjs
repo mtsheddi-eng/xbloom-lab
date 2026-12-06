@@ -214,6 +214,21 @@ try {
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
   rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
 
+  // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
+  await A.goto(APP + '/#/brew'); await A.reload(); await waitText(A, 'صوّر كيس البن');
+  await A.locator('.snap-bag input').setInputFiles('/home/claude/xbloom-lab/app/public/brand/xBloom_Lab_Icon.png');
+  await waitText(A, 'احفظ واقترح وصفة');
+  await A.waitForTimeout(500);
+  await A.locator('.sheet .spinner').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});
+  const nm = A.getByLabel('اسم المحصول *'); if (!(await nm.inputValue()).trim()) await nm.fill('كيس كاميرا');
+  const rs = A.getByLabel(/^المحمصة/); await rs.fill('محمصة الكاميرا');
+  await A.getByRole('button', { name: 'احفظ واقترح وصفة' }).click();
+  const dupBtn = A.getByRole('button', { name: 'لا، محصول مختلف' });
+  await dupBtn.waitFor({ timeout: 4000 }).then(() => dupBtn.click(), () => {});
+  await A.locator('.src-seg button[aria-pressed=true]', { hasText: 'وصفة مقترحة' }).waitFor({ timeout: 15000 }).then(() => true, () => false)
+    .then(ok => rec('snap bag on brew screen → coffee saved and suggested recipe shown', ok));
+  await A.locator('.lab-coffee[aria-checked=true]', { hasText: 'محمصة الكاميرا' }).count().then(n => rec('new coffee from photo is selected', n === 1));
+
   // ── delete a brewed recipe after confirmation; partner sees it disappear; stock unchanged
   let dialogText = '';
   A.once('dialog', dlg => { dialogText = dlg.message(); });

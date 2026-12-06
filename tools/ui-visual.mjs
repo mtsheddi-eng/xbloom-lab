@@ -79,6 +79,7 @@ await ctx.route(/supabase\.co/, async route => {
   if (url.pathname.endsWith('/functions/v1/lab') && !EMPTY) {
     const body = JSON.parse(route.request().postData() || '{}');
     if (body.action === 'status') return route.fulfill({ json: { ok: true, enabled: true } });
+    if (body.action === 'read_bag') return route.fulfill({ json: { ok: true, fields: { name: 'غوجي أوراكا', roaster: 'محمصة الاختبار', country: 'إثيوبيا', process: 'طبيعية', flavor_notes: ['توت', 'ياسمين'] } } });
     if (body.action === 'refine') return route.fulfill({ json: { ok: true, tweak: { grind: -2, temp: 1, ratio: 0, bloomPause: 0 }, reason: 'طحن أنعم قليلًا وحرارة أعلى لإبراز الحلاوة' } });
   }
   if (url.pathname.includes('/auth/v1/user')) return route.fulfill({ json: { id: A, email: 'a@test.local', aud: 'authenticated', role: 'authenticated' } });
@@ -123,6 +124,7 @@ if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
 await go('brew', 'brew');
+if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.snap-bag input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
 await go('settings', 'settings');
 await go('recipes/new', 'add_recipe');
 await go('coffees', 'coffee_add', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); });

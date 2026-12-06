@@ -196,6 +196,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const [refDose, setRefDose] = useState<number>(() => initialDose && Number.isFinite(initialDose) ? initialDose : d.prefs.doseG);
   const [title, setTitle] = useState('');
   const [coffee, setCoffee] = useState(startCoffee);
+  const [bagFiles, setBagFiles] = useState<File[] | null>(null);
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
@@ -334,6 +335,13 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
 
   return (<>
     <div className="topbar">{saveOnly && <button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>}<h1 className="grow">{saveOnly ? 'وصفة جديدة' : 'حضّر'}</h1></div>
+
+    <label className="snap-bag">
+      <span className="ico"><I.Camera size={24} /></span>
+      <span className="grow"><b>صوّر كيس البن</b><small>{labOn ? 'نقرأ بياناته ونقترح لك وصفة مباشرة' : 'نضيفه لمحاصيلكم ونقترح له وصفة'}</small></span>
+      <I.Chevron size={18} />
+      <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBagFiles(f); }} />
+    </label>
 
     <div className="card stack">
       <div className="hscroll lab-coffees" role="radiogroup" aria-label="المحصول">
@@ -501,6 +509,8 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
       {ready && !title.trim() && !hasErrors(issues) && <p className="muted small center" style={{ margin: 0 }}>اكتب اسم الوصفة.</p>}
     </div>}
 
+    <CoffeeForm open={!!bagFiles} onClose={() => setBagFiles(null)} initialPhotos={bagFiles ?? undefined} saveLabel={saveOnly ? 'حفظ المحصول' : 'احفظ واقترح وصفة'}
+      onCreated={id => { coffeeTouched.current = false; setCoffee(id); if (!saveOnly) setMode('ref'); }} />
     <CoffeeForm open={newCoffee !== false} onClose={() => setNewCoffee(false)} initialPaste={newCoffee || undefined}
       onCreated={id => { setCoffee(id); if (hint === 'coffee') { setText(''); setHint(null); } toast('تمت إضافة المحصول واختياره'); }} />
   </>);
