@@ -124,7 +124,7 @@ if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
 await go('brew', 'brew');
-if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.snap-bag input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
+if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.nav .snap input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
 await go('settings', 'settings');
 await go('recipes/new', 'add_recipe');
 await go('coffees', 'coffee_add', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); });
@@ -141,23 +141,25 @@ if (!EMPTY) {
   await go('recipe/r1', 'brew_sheet', async () => { await page.click('.sticky-cta button'); });
   // amount for this brew: grams ↔ water stay proportional; brew sheet shows the new amount; recipe unchanged
   await go('recipe/r1', 'recipe_amount', async () => {
-    await page.click('button[aria-label="بن أكثر"]'); await page.click('button[aria-label="بن أكثر"]'); await page.waitForTimeout(150);
+    await page.locator('.cup-amount .unit-seg button', { hasText: 'غ' }).click();
+    await page.click('.cup-amount button[aria-label="أكثر"]'); await page.click('.cup-amount button[aria-label="أكثر"]'); await page.waitForTimeout(150);
   });
-  { const w = await page.locator('input[aria-label="الماء بالملّي"]').inputValue(); if (w !== '320') errors.push(`${W} amount: 20 g → water ${w}, want 320`); }
+  { const w = await page.locator('.cup-amount .sub b').innerText(); if (w !== '320') errors.push(`${W} amount: 20 g → water ${w}, want 320`); }
+  await page.locator('.cup-amount .unit-seg button', { hasText: 'مل' }).click();
   await page.locator('input[aria-label="الماء بالملّي"]').fill('600'); await page.waitForTimeout(200);
-  { const g = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g !== '31') errors.push(`${W} amount: 600 ml → dose ${g}, want 31 (machine max)`); }
+  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '31') errors.push(`${W} amount: 600 ml → dose ${g}, want 31 (machine max)`); }
   await page.locator('input[aria-label="الماء بالملّي"]').fill('400'); await page.waitForTimeout(200);
-  { const g = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g !== '25') errors.push(`${W} amount: 400 ml → dose ${g}, want 25`); }
+  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} amount: 400 ml → dose ${g}, want 25`); }
   await page.click('.sticky-cta button'); await page.waitForTimeout(300);
   if (!(await page.locator('.sheet >> text=لهذا التحضير فقط — الوصفة الأصلية ما تتغير').count())) errors.push(`${W} brew sheet: scaled amount note missing`);
   await page.screenshot({ path: `${OUT}/${W}_recipe_amount_sheet.png` });
   // iced: switch on the recipe page → hot water + ice split, steps start with the ice; whole cup sets the grams
-  await go('recipe/r1', 'recipe_iced', async () => { await page.locator('.mode-seg button', { hasText: 'بارد' }).click(); await page.waitForTimeout(200); });
+  await go('recipe/r1', 'recipe_iced', async () => { await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(200); });
   { const ice = await page.locator('.split .ice b').innerText(); const hot = await page.locator('.split .hotw b').innerText();
     if (Number(ice) + Number(hot) !== 288) errors.push(`${W} iced split ${hot}+${ice} ≠ 288`);
     if (!(await page.locator('.split .ice small').innerText()).includes('السيرفر')) errors.push(`${W} ice must say it goes in the server`); }
   await page.locator('input[aria-label="إجمالي الماء والثلج"]').fill('400'); await page.waitForTimeout(200);
-  { const g = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g !== '25') errors.push(`${W} iced cup 400 → dose ${g}, want 25`); }
+  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} iced cup 400 → dose ${g}, want 25`); }
   await page.locator('.amount .chip', { hasText: '50/50' }).click(); await page.waitForTimeout(150);
   { const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 200) errors.push(`${W} iced 50% of 400 → ice ${ice}, want 200`); }
   await page.locator('.amount .chip', { hasText: 'مخصص' }).click(); await page.click('button[aria-label="ثلج أكثر"]'); await page.waitForTimeout(150);
@@ -199,7 +201,8 @@ if (!EMPTY) {
   if (!(await page.locator('.seg button[aria-pressed=true]', { hasText: 'وصفة مقترحة' }).count())) errors.push(`${W} brew: suggestion not default without recipes`);
   if (!(await page.locator('text=قاعدة عامة').count())) errors.push(`${W} ref: general fallback label missing`);
   if (!(await page.locator('.chip[aria-pressed=true]', { hasText: 'قوام أعلى' }).count())) errors.push(`${W} ref: goal from link not applied`);
-  await page.locator('input[aria-label="كمية البن"]').fill('21'); await page.waitForTimeout(250);
+  await page.locator('.cup-amount .unit-seg button', { hasText: 'غ' }).click();
+  await page.locator('input[aria-label="البن بالجرام"]').fill('21'); await page.waitForTimeout(250);
   const st = await page.locator('.stat .num').first().textContent();
   if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`);
   if (await page.locator('button.btn.primary.big:has-text("حضّر")').isDisabled()) errors.push(`${W} ref 21 g cannot be brewed`);
@@ -258,7 +261,7 @@ if (!EMPTY) {
 }
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.reload(); await page.waitForTimeout(400);
-await page.locator('.mode-seg button', { hasText: 'بارد' }).click(); await page.waitForTimeout(200);
+await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(200);
 await page.screenshot({ path: `${OUT}/${W}_ask_iced.png`, fullPage: true });
 if (!(await page.locator('text=ثلج').count())) errors.push(`${W} assistant iced amounts missing`);
 await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.reload(); await page.waitForTimeout(400);

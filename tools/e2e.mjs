@@ -232,8 +232,8 @@ try {
     rec('real iced xBloom link → iced, 135 ml hot, 153 g ice suggested (editable)', m.includes('بارد') && ice === '153' && hot === '135', `${m}/${hot}/${ice}`); }
 
   // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
-  await A.goto(APP + '/#/brew'); await A.reload(); await waitText(A, 'صوّر كيس البن');
-  await A.locator('.snap-bag input').setInputFiles('/home/claude/xbloom-lab/app/public/brand/xBloom_Lab_Icon.png');
+  await A.goto(APP + '/#/home'); await A.reload(); await A.waitForTimeout(800);
+  await A.locator('.nav .snap input').setInputFiles('/home/claude/xbloom-lab/app/public/brand/xBloom_Lab_Icon.png');
   await waitText(A, 'احفظ واقترح وصفة');
   await A.waitForTimeout(500);
   await A.locator('.sheet .spinner').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});

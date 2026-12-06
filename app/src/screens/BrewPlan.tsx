@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { brewRatio, cupMl, cupRatio, derive, ICE, ICE_PRESETS, icedWarnings, iceShareOf, steps, yieldMl, type BrewView } from '../domain/brew';
 import { SAFE, validate, type BrewMode, type RecipeParams } from '../domain/recipe';
-import { Seg } from '../ui/kit';
 import { IssueList, NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 
@@ -13,6 +12,35 @@ export function useBrewView(orig: RecipeParams | null | undefined, startMode?: B
   return { view, setView, P, changed, reset: () => setView({}) };
 }
 
+
+/** Hot / iced, as two drawn cups. */
+export function ModeSwitch({ value, onChange }: { value: BrewMode; onChange: (m: BrewMode) => void }) {
+  return <div className="mode-switch" role="radiogroup" aria-label="حار أو بارد">
+    <button type="button" role="radio" aria-checked={value === 'hot'} className="hot" onClick={() => onChange('hot')}><I.HotArt size={44} on={value === 'hot'} animate /><span>حار</span></button>
+    <button type="button" role="radio" aria-checked={value === 'iced'} className="iced" onClick={() => onChange('iced')}><I.IcedArt size={44} on={value === 'iced'} /><span>بارد</span></button>
+  </div>;
+}
+
+type Unit = 'ml' | 'g';
+const readUnit = (): Unit => { try { return localStorage.getItem('xbl-unit') === 'g' ? 'g' : 'ml'; } catch { return 'ml'; } };
+/** One amount: the cup in ml (hot water, or hot water + ice) or the coffee in grams — the other is worked out and shown under it. */
+export function CupAmount({ dose, cup, iced, onDose, onCup }: { dose: number; cup: number; iced: boolean; onDose: (g: number) => void; onCup: (ml: number) => void }) {
+  const [unit, setUnitRaw] = useState<Unit>(readUnit);
+  const setUnit = (u: Unit) => { setUnitRaw(u); try { localStorage.setItem('xbl-unit', u); } catch { /* private mode */ } };
+  const ml = unit === 'ml';
+  const label = ml ? (iced ? 'إجمالي الماء والثلج' : 'الماء بالملّي') : 'البن بالجرام';
+  const step = (d: number) => ml ? onCup(Math.round(cup / 10) * 10 + d * 10) : onDose(Math.round(dose) + d);
+  return <div className="cup-amount">
+    <div className="row between"><span className="lbl">{ml ? (iced ? 'الكوب (ماء + ثلج)' : 'الكوب') : 'البن'}</span>
+      <div className="unit-seg" role="group" aria-label="الوحدة"><button type="button" aria-pressed={ml} onClick={() => setUnit('ml')}>مل</button><button type="button" aria-pressed={!ml} onClick={() => setUnit('g')}>غ</button></div></div>
+    <div className="big-step">
+      <button type="button" className="icon-btn soft" aria-label="أقل" onClick={() => step(-1)}><I.Minus /></button>
+      <div className="val"><NumInput label={label} value={ml ? cup : dose} onChange={n => Number.isFinite(n) && (ml ? onCup(n) : onDose(n))} /><span>{ml ? 'مل' : 'غ'}</span></div>
+      <button type="button" className="icon-btn soft" aria-label="أكثر" onClick={() => step(1)}><I.Plus /></button>
+    </div>
+    <div className="sub small muted">{ml ? <>البن <b className="num">{dose}</b> غ</> : <>{iced ? 'الكوب' : 'الماء'} <b className="num">{cup}</b> مل</>} · بنفس النسبة</div>
+  </div>;
+}
 
 /**
  * Mode switch + amount steppers + what to do, for one brew. The saved recipe is never touched.
@@ -36,18 +64,8 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
   const warns = icedWarnings(P);
   return (
     <div className="amount">
-      <div className={`mode-seg ${iced ? 'is-iced' : 'is-hot'}`}>
-        <Seg value={P.mode} onChange={m => setView({ ...keepAmount, mode: m === orig.mode ? undefined : m })}
-          options={[['hot', 'حار'], ['iced', 'بارد']]} label="طريقة التحضير" />
-      </div>
-      <div className="amount-row"><span className="lbl">البن</span>
-        <button className="icon-btn soft" aria-label="بن أقل" onClick={() => set({ dose: Math.round(P.doseG) - 1 })}><I.Minus /></button>
-        <div className="val"><NumInput label="البن بالجرام" value={P.doseG} onChange={n => set({ dose: n })} /><span>غ</span></div>
-        <button className="icon-btn soft" aria-label="بن أكثر" onClick={() => set({ dose: Math.round(P.doseG) + 1 })}><I.Plus /></button></div>
-      <div className="amount-row"><span className="lbl">{iced ? <>الإجمالي<small>ماء + ثلج</small></> : 'الماء'}</span>
-        <button className="icon-btn soft" aria-label={iced ? 'إجمالي أقل' : 'ماء أقل'} onClick={() => set({ cup: Math.round(cup / 10) * 10 - 10 })}><I.Minus /></button>
-        <div className="val"><NumInput label={iced ? 'إجمالي الماء والثلج' : 'الماء بالملّي'} value={cup} onChange={n => set({ cup: n })} /><span>مل</span></div>
-        <button className="icon-btn soft" aria-label={iced ? 'إجمالي أكثر' : 'ماء أكثر'} onClick={() => set({ cup: Math.round(cup / 10) * 10 + 10 })}><I.Plus /></button></div>
+      <ModeSwitch value={P.mode} onChange={m => setView({ ...keepAmount, mode: m === orig.mode ? undefined : m })} />
+      <CupAmount dose={P.doseG} cup={cup} iced={iced} onDose={g => set({ dose: g })} onCup={ml => set({ cup: ml })} />
 
       {iced && <>
         <div className="split">

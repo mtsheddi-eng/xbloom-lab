@@ -64,3 +64,55 @@ export function BeanArt({ size = 40 }: { size?: number }) {
     </svg>
   );
 }
+
+// ── xBloom Lab's own set for the main navigation (same grid and stroke as the rest) ──
+/** Home: rounded roof, arched door. */
+export const House = mk(<><path d="M3.8 11.2 12 4.5l8.2 6.7" /><path d="M6 9.6v9.4a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.6" /><path d="M10 20v-3.6a2 2 0 0 1 4 0V20" /></>);
+/** Coffee bag with a folded top and a bean on the front. */
+export const BeanBag = mk(<>
+  <path d="M6.6 8h10.8l.9 11.6a1.3 1.3 0 0 1-1.3 1.4H7a1.3 1.3 0 0 1-1.3-1.4z" />
+  <path d="M7.4 8 8.3 3.6h7.4L16.6 8" /><path d="M9.6 5.8h4.8" />
+  <ellipse cx="12" cy="14.4" rx="2.1" ry="3" transform="rotate(28 12 14.4)" /><path d="M10.9 16.6c.9-.7 1-1.5 1.3-2.3.3-.8.9-1.4 1.9-2.1" />
+</>);
+/** Scan the bag: viewfinder corners around a bean. */
+export const ScanBean = mk(<>
+  <path d="M4 8.2V5.6A1.6 1.6 0 0 1 5.6 4h2.6M15.8 4h2.6A1.6 1.6 0 0 1 20 5.6v2.6M20 15.8v2.6a1.6 1.6 0 0 1-1.6 1.6h-2.6M8.2 20H5.6A1.6 1.6 0 0 1 4 18.4v-2.6" />
+  <ellipse cx="12" cy="12" rx="3" ry="4.3" transform="rotate(32 12 12)" /><path d="M10.2 15.1c1.2-.9 1.4-2 1.8-3.1.4-1.1 1.2-1.9 2.6-2.9" />
+</>);
+/** Recipe card: a drop and the lines of a recipe. */
+export const RecipeCard = mk(<>
+  <rect x="5" y="3.5" width="14" height="17" rx="2.4" />
+  <path d="M12 7c1.5 1.9 2.4 3.1 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.2.9-2.4 2.4-4.3z" /><path d="M9 16.3h6" />
+</>);
+/** Pour-over dripper over a cup (the xBloom brew). */
+export const Dripper = mk(<>
+  <path d="M4 4.5h16" /><path d="M5.4 4.5 9.7 12h4.6l4.3-7.5" /><path d="M10 7.3l1 2.6M14 7.3l-1 2.6" /><path d="M9.2 12.9h5.6" />
+  <path d="M7 15.2h10l-.7 3.9a1.7 1.7 0 0 1-1.7 1.4H9.4a1.7 1.7 0 0 1-1.7-1.4z" />
+</>);
+
+/** Hot cup illustration (mode switch). Colours come from the theme. */
+export function HotArt({ size = 56, on = false, animate = false }: { size?: number; on?: boolean; animate?: boolean }) {
+  return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
+    <g fill="none" stroke={on ? 'var(--hot)' : 'var(--text-3, #9a8f83)'} strokeWidth="2.6" strokeLinecap="round" opacity={on ? 1 : .55}>
+      <path d="M24 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s1' : ''} /><path d="M32 4c-2.6 3 2.6 5.6 0 9.4" className={on && animate ? 'steam s2' : ''} /><path d="M40 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s3' : ''} />
+    </g>
+    <path d="M14 22h36v16a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill={on ? 'var(--hot-bg)' : 'var(--surface)'} stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M17 27h30v10a11 11 0 0 1-11 11h-8a11 11 0 0 1-11-11z" fill={on ? '#6b3f26' : '#b9a99a'} opacity={on ? .92 : .5} />
+    <path d="M50 27h3.5a6 6 0 0 1 0 12H49" fill="none" stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M10 56h44" stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinecap="round" opacity=".5" />
+  </svg>;
+}
+/** Iced glass illustration: coffee over ice cubes. */
+export function IcedArt({ size = 56, on = false }: { size?: number; on?: boolean }) {
+  const ice = on ? 'var(--cold)' : 'var(--text-2)';
+  return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
+    <path d="M16 8h32l-3.6 46.4a3 3 0 0 1-3 2.6H22.6a3 3 0 0 1-3-2.6z" fill={on ? 'var(--cold-bg)' : 'var(--surface)'} stroke={ice} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M18.4 24h27.2l-2.5 30H20.9z" fill={on ? '#6b3f26' : '#b9a99a'} opacity={on ? .9 : .5} />
+    <g fill={on ? '#eaf3fa' : '#efe9e1'} stroke={ice} strokeWidth="2" strokeLinejoin="round" opacity={on ? 1 : .7}>
+      <rect x="22" y="17" width="11" height="11" rx="2.4" transform="rotate(-12 27.5 22.5)" />
+      <rect x="32" y="25" width="10" height="10" rx="2.2" transform="rotate(14 37 30)" />
+      <rect x="24" y="33" width="9" height="9" rx="2" transform="rotate(-6 28.5 37.5)" />
+    </g>
+    <path d="M38 4l-4 16" stroke={ice} strokeWidth="2.6" strokeLinecap="round" />
+  </svg>;
+}

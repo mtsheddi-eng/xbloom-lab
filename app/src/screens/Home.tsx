@@ -79,10 +79,10 @@ export function HomeScreen() {
       {available.length
         ? suggestion
           ? <>
-              <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Cup size={22} />{d.prefs.mode === 'iced' ? 'حضّرها باردة' : 'حضّرها'}</button>
+              <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Dripper size={22} />{d.prefs.mode === 'iced' ? 'حضّرها باردة' : 'حضّرها'}</button>
               <button className="link-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 6, color: '#F8F5EF' }} onClick={() => go('brew')}>أو اختر محصول ثاني</button>
             </>
-          : <button className="btn big block" onClick={() => go('brew')}><I.Cup size={22} />حضّر قهوة</button>
+          : <button className="btn big block" onClick={() => go('brew')}><I.Dripper size={22} />حضّر قهوة</button>
         : <button className="btn big block" onClick={() => go('coffees?add=1')}><I.Plus size={22} />أضف أول محصول</button>}
     </div>
 
@@ -93,7 +93,7 @@ export function HomeScreen() {
         <div className="step"><div className="grow"><b>جهّز وصفة</b><div className="small muted">نقترح لك وحدة من بيانات المحصول، أو الصق رابط xBloom أو رد مساعدك.</div></div></div>
         <div className="step"><div className="grow"><b>حضّر وقيّم</b><div className="small muted">كل واحد يقيّم بذائقته، والتطبيق يتعلّم منكم.</div></div></div>
       </div>
-      <button className="btn block" onClick={() => go('brew')}><I.Cup size={18} />جهّز أول وصفة</button>
+      <button className="btn block" onClick={() => go('brew')}><I.Dripper size={18} />جهّز أول وصفة</button>
     </div>}
 
     {d.isOwner && d.members.length < 2 && <button className="list-item" onClick={() => go('settings')}>

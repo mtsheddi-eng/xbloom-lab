@@ -4,7 +4,7 @@ import { ToastProvider, useRoute, go } from './ui/kit';
 import { AuthScreen } from './screens/Auth';
 import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
-import { CoffeeDetail, CoffeesScreen } from './screens/Coffees';
+import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import * as I from './ui/icons';
 import { SettingsScreen } from './screens/Settings';
@@ -19,6 +19,7 @@ function Shell() {
   const d = useStore();
   const [route] = useRoute();
   const [update, setUpdate] = useState(false);
+  const [bag, setBag] = useState<File[] | null>(null); // centre camera: snap the bag → coffee saved → suggested recipe
   useEffect(() => { const on = () => setUpdate(true); window.addEventListener('xbl-update', on); return () => window.removeEventListener('xbl-update', on); }, []);
 
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
@@ -55,9 +56,14 @@ function Shell() {
       {screen}
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className="nav-in">
-      {([['home', I.Home, 'الرئيسية'], ['coffees', I.Bean, 'محاصيلنا'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Cup, 'حضّر']] as const).map(([k, Ic, l]) =>
-        <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span>{l}</button>)}
+      {([['home', I.House, 'الرئيسية'], ['coffees', I.BeanBag, 'محاصيلنا'], ['snap', I.ScanBean, 'صوّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر']] as const).map(([k, Ic, l]) =>
+        k === 'snap'
+          ? <label key={k} className="snap" aria-label="صوّر كيس البن"><span className="fab"><Ic size={26} strokeWidth={2} /></span><span>{l}</span>
+              <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBag(f); }} /></label>
+          : <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span>{l}</button>)}
     </div></nav>
+    <CoffeeForm open={!!bag} onClose={() => setBag(null)} initialPhotos={bag ?? undefined} saveLabel="احفظ واقترح وصفة"
+      onCreated={id => { setBag(null); go(`brew?coffee=${id}&src=ref`); }} />
   </>);
 }
 
