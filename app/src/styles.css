@@ -394,3 +394,20 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .strength-seg { display: inline-grid; grid-template-columns: repeat(3, 1fr); background: var(--sand-2, #efe6da); border-radius: 12px; padding: 3px; gap: 3px; min-width: 210px; }
 .strength-seg button { border: 0; background: transparent; min-height: 38px; border-radius: 9px; font-size: 15px; color: var(--text-2); cursor: pointer; }
 .strength-seg button[aria-checked="true"] { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: var(--shadow); }
+.avatar:has(> .avatar-art) { background: none; border: 0; overflow: visible; }
+.avatar .avatar-art { display: block; box-shadow: 0 0 0 1.5px var(--surface); border-radius: 50%; }
+.avatar-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.avatar-pick button { border: 2px solid transparent; background: none; border-radius: 50%; padding: 2px; cursor: pointer; display: flex; justify-content: center; }
+.avatar-pick button[aria-checked="true"] { border-color: var(--primary); }
+.avatar-pick button svg { width: 100%; height: auto; max-width: 52px; }
+.rcard .foot { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; justify-content: space-between; }
+.rcard .foot .tastes { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.taste { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: 13px; background: var(--bg); color: var(--text-2); line-height: 1.2; }
+.taste b { font-weight: 600; color: var(--text); }
+.taste.great { background: var(--ok-bg, #e4efdf); color: var(--ok, #3f6b35); }
+.taste.ok { background: var(--gold-bg); color: #7a5a17; }
+.taste.needs_work { background: var(--warn-bg); color: var(--warn); }
+.taste.none { padding: 4px 10px; }
+.taste .pair { display: inline-flex; }
+.taste .pair .avatar + .avatar { margin-inline-start: -8px; }
+.rcard .foot .added { margin-inline-start: auto; }

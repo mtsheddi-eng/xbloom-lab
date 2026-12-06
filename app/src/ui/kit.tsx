@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { arError } from '../lib/errors';
 import type { Profile } from '../lib/supabase';
 import * as I from './icons';
+import { AvatarArt, isAvatarKey, type AvatarKey } from './avatars';
+import { useStore } from '../lib/store';
 
 // ───────── router (hash based: works in an installed iOS PWA without server rewrites) ─────────
 export function useRoute(): [string[], (path: string) => void] {
@@ -53,8 +55,14 @@ export const initials = (name?: string | null) => {
   if (!w.length) return '؟';
   return (w.length > 1 ? w[0][0] + w[1][0] : w[0][0]).toUpperCase();
 };
+/** A person's drawn avatar: the one they picked, else the owner gets the hot cup and the partner the iced glass. */
+export function avatarKeyOf(p: Profile | null | undefined, role?: string): AvatarKey {
+  return isAvatarKey(p?.avatar) ? p!.avatar as AvatarKey : role === 'owner' ? 'hot' : 'iced';
+}
 export function Avatar({ p, lg }: { p?: Profile | null; lg?: boolean }) {
-  return <span className={`avatar ${lg ? 'lg' : ''}`} aria-hidden title={p?.display_name}>{initials(p?.display_name)}</span>;
+  const d = useStore();
+  const role = d.members.find(m => m.user_id === p?.id)?.role;
+  return <span className={`avatar ${lg ? 'lg' : ''}`} aria-hidden title={p?.display_name}><AvatarArt k={avatarKeyOf(p, role)} size={lg ? 42 : 24} /></span>;
 }
 export function Who({ p, prefix }: { p?: Profile | null; prefix?: string }) {
   return <span className="who"><Avatar p={p} /><span className="ellipsis">{prefix}{p?.display_name || '—'}</span></span>;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
+import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, sharedTaste, rankRecipesForCoffee, suggestCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
@@ -71,6 +71,27 @@ export function useTemplate() {
 const blankLike = (dose: number, water: number): RecipeParams => ({ schemaVersion: 1, mode: 'hot', device: 'xbloom_studio', dripper: 'omni_dripper_2', doseG: dose, brewWaterMl: water, iceG: 0, postBrewWaterMl: 0, grindSize: 60, grindRpm: 80,
   pours: [{ volumeMl: Math.round(dose * 2.5), temperatureC: 93, flowMlS: 3, pattern: 'spiral', pauseAfterS: 35 }, { volumeMl: water - Math.round(dose * 2.5), temperatureC: 93, flowMlS: 3.2, pattern: 'spiral', pauseAfterS: 0 }] });
 
+/** Who added it, and how it sits with each of us — each name once, in a fixed order (me, then partner). */
+function RecipeFoot({ r, by }: { r: Recipe; by: Record<string, Tasting> }) {
+  const d = useStore();
+  const people = [d.me, d.partner].filter(Boolean) as Profile[];
+  const adder = d.profileOf(r.created_by);
+  const added = r.created_by === d.uid ? 'أضفتها أنت' : `أضافها ${adder?.display_name ?? '—'}`;
+  const tried = people.filter(p => by[p.id]);
+  const allLike = people.length > 1 && people.every(p => isSuccess(by[p.id]));
+  const word = (t?: Tasting) => !t ? 'لم تُجرّب' : VERDICT_AR[t.verdict];
+  return <div className="foot">
+    <div className="tastes">
+      {r.kind !== 'structured' ? null
+        : allLike ? <span className="taste great"><span className="pair">{people.map(p => <Avatar key={p.id} p={p} />)}</span>تعجبكم الاثنين</span>
+        : tried.length === 0 ? <span className="taste none">ما جرّبتوها</span>
+        : people.map(p => <span key={p.id} className={`taste ${by[p.id]?.verdict ?? 'none'}`} title={p.display_name}>
+            <Avatar p={p} /><b>{p.id === d.uid ? 'أنت' : p.display_name}</b><span>{word(by[p.id])}</span></span>)}
+    </div>
+    <span className="added small muted">{added}</span>
+  </div>;
+}
+
 export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
   const d = useStore();
   const v = useVersion(r);
@@ -97,18 +118,7 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
           </div> : r.kind === 'link_only' && <div className="specs"><span className="tag warn">رابط فقط — الإعدادات غير مستوردة</span></div>}
         </div>
       </div>
-      <div className="foot">
-        <Who p={d.profileOf(r.created_by)} />
-        <span className="grow" />
-        {Object.entries(by).map(([u, t]) => <span key={u} className="rating"><Avatar p={d.profileOf(u)} /><i className={`dot ${t.verdict}`} />{VERDICT_AR[t.verdict]}</span>)}
-        {Object.keys(by).length === 0 && r.kind === 'structured' && <span className="rating">لم تُجرّب</span>}
-      </div>
-      {d.uid && d.partner && Object.keys(by).length > 0 && (() => {
-        const s = sharedTaste(d, r.id, d.uid, d.partner?.id);
-        const pn = d.partner?.display_name ?? 'الطرف الآخر';
-        const txt = { both: 'تعجبكم الاثنين', me: by[d.partner!.id] ? `تعجبك، و${pn} تبيها بشكل ثاني` : `تعجبك — ما جربها ${pn}`, partner: by[d.uid] ? `تعجب ${pn}، وأنت تبيها بشكل ثاني` : `تعجب ${pn} — ما جربتها`, fix: 'تحتاج تعديل', mixed: 'مقبولة', untried: '' }[s];
-        return txt ? <div className={`shared ${s}`}>{s === 'both' && <I.Check size={14} />}{txt}</div> : null;
-      })()}
+      <RecipeFoot r={r} by={by} />
       {(hint || r.tags.length > 0) && <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
         {r.tags.slice(0, 4).map(t => <span key={t} className="tag">{t}</span>)}
         {hint && <span className="small muted">{hint}</span>}
@@ -695,7 +705,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
       {Object.keys(by).length === 0 ? <span className="muted small">ما أحد قيّمها بعد{brews.length ? '' : '، وما انحضّرت'}.</span> :
         Object.entries(by).map(([u, t]) => (
           <div key={u} className="row" style={{ marginBottom: 10, alignItems: 'flex-start' }}>
-            <span className="avatar lg" aria-hidden>{(d.profileOf(u)?.display_name ?? '؟')[0]}</span>
+            <Avatar p={d.profileOf(u)} lg />
             <div className="grow">
               <div className="row"><b>{d.profileOf(u)?.display_name}</b><span className={`tag ${isSuccess(t) ? 'ok' : t.verdict === 'needs_work' ? 'warn' : ''}`}>{VERDICT_AR[t.verdict]}</span>
                 {t.stars && <span className="row" style={{ gap: 0, color: 'var(--accent)' }}>{Array.from({ length: t.stars }, (_, i) => <I.Star key={i} size={13} filled />)}</span>}</div>

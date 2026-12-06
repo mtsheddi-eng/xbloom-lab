@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
-import { Avatar, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, avatarKeyOf, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
 import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
+import { AVATARS, AVATAR_AR, AvatarArt } from '../ui/avatars';
 import { SAFE } from '../domain/recipe';
 import { ICE, ICE_PRESETS } from '../domain/brew';
 
@@ -36,9 +37,10 @@ export function SettingsScreen() {
   const eq = d.equipment.find(e => e.is_default);
   const [eqRev, setEqRev] = useState(eq?.revision ?? 0);
   const [eqF, setEqF] = useState({ filter: eq?.filter ?? '', water: eq?.water ?? '', server: eq?.server ?? '' });
+  const myRole = d.members.find(m => m.user_id === d.uid)?.role;
   const full = d.members.length >= (d.household?.max_members ?? 2);
 
-  const saveProfile = (patch: { display_name?: string }) => run(async () => {
+  const saveProfile = (patch: { display_name?: string; avatar?: string }) => run(async () => {
     const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']);
   }, 'تم الحفظ');
   const savePrefs = () => run(async () => {
@@ -78,6 +80,13 @@ export function SettingsScreen() {
     <div className="section-t">ملفي</div>
     <div className="card stack">
       <div className="row"><Avatar p={d.me} lg /><div className="grow"><b>{d.me?.display_name}</b><div className="muted small ltr" style={{ textAlign: 'right' }}>{d.session?.user.email}</div></div></div>
+      <div>
+        <div className="muted small" style={{ marginBottom: 8 }}>صورتي</div>
+        <div className="avatar-pick" role="radiogroup" aria-label="صورتي">
+          {AVATARS.map(k => <button key={k} type="button" role="radio" aria-checked={avatarKeyOf(d.me, myRole) === k} aria-label={AVATAR_AR[k]} disabled={busy}
+            onClick={() => saveProfile({ avatar: k })}><AvatarArt k={k} size={48} /></button>)}
+        </div>
+      </div>
       <Field label="اسمي"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
       <button className="btn block" disabled={busy || !name.trim() || name === d.me?.display_name} onClick={() => saveProfile({ display_name: name.trim() })}>حفظ الاسم</button>
     </div>
