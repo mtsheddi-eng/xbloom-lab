@@ -169,11 +169,11 @@ if (!EMPTY) {
   await page.click('.sticky-cta button'); await page.waitForTimeout(300);
   if (!(await page.locator('.sheet .brew-steps li').first().innerText()).includes('200 غ ثلج')) errors.push(`${W} brew sheet iced steps`);
   await page.screenshot({ path: `${OUT}/${W}_recipe_iced_sheet.png` });
-  await go('recipe/r1', 'edit_sheet', async () => { await page.click('button:has-text("تعديل الوصفة")'); });
-  await go('home', 'tasting_sheet', async () => { await page.locator('.section-t', { hasText: 'كيف طلعت؟' }).locator('xpath=following-sibling::button[1]').click(); });
+  await go('recipe/r1', 'edit_sheet', async () => { await page.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await page.click('button:has-text("تعديل الوصفة")'); });
+  await go('home', 'tasting_sheet', async () => { await page.locator('.list-card .row-item').first().click(); });
   // footer of sheets must be visible without scrolling
   await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(500);
-  await page.click('button:has-text("تعديل الوصفة")'); await page.waitForTimeout(300);
+  await page.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await page.click('button:has-text("تعديل الوصفة")'); await page.waitForTimeout(300);
   const fb = await page.locator('.sheet-foot').boundingBox();
   if (!fb || fb.y + fb.height > 845) errors.push(`${W} sheet footer off-screen`);
 }
@@ -198,20 +198,20 @@ if (!EMPTY) {
   if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} ref: same-coffee reference not used`);
   // coffee without recipes → «وصفة مقترحة» by default, general rule, dose 21, brew button
   await go('brew?coffee=c3&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
-  if (!(await page.locator('.seg button[aria-pressed=true]', { hasText: 'وصفة مقترحة' }).count())) errors.push(`${W} brew: suggestion not default without recipes`);
+  if (!(await page.locator('.seg button[aria-pressed=true]', { hasText: 'مقترحة' }).count())) errors.push(`${W} brew: suggestion not default without recipes`);
   if (!(await page.locator('text=قاعدة عامة').count())) errors.push(`${W} ref: general fallback label missing`);
   if (!(await page.locator('.chip[aria-pressed=true]', { hasText: 'قوام أعلى' }).count())) errors.push(`${W} ref: goal from link not applied`);
   await page.locator('.cup-amount .unit-seg button', { hasText: 'غ' }).click();
   await page.locator('input[aria-label="البن بالجرام"]').fill('21'); await page.waitForTimeout(250);
-  const st = await page.locator('.stat .num').first().textContent();
+  const st = await page.locator('input[aria-label="البن بالجرام"]').inputValue();
   if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`);
   if (await page.locator('button.btn.primary.big:has-text("حضّر")').isDisabled()) errors.push(`${W} ref 21 g cannot be brewed`);
-  if (!(await page.locator('button:has-text("احفظ فقط")').count())) errors.push(`${W} brew: no «احفظ فقط»`);
+  if (!(await page.locator('button:has-text("احفظها بدون تحضير")').count())) errors.push(`${W} brew: no save-only`);
   await page.screenshot({ path: `${OUT}/${W}_ref_21g.png`, fullPage: true });
   // the four sources switch in place
-  await page.click('.seg button:has-text("رابط")'); await page.waitForTimeout(150);
+  await page.click('.seg button:has-text("رابط أو مساعد")'); await page.waitForTimeout(150);
   if (!(await page.locator('input[inputmode=url]').count())) errors.push(`${W} brew: link source missing`);
-  await page.click('.seg button:has-text("مساعد")'); await page.waitForTimeout(150);
+  await page.click('.sub-seg button:has-text("رد مساعد")'); await page.waitForTimeout(150);
   if (!(await page.locator('textarea').count())) errors.push(`${W} brew: assistant source missing`);
   await page.screenshot({ path: `${OUT}/${W}_brew_assistant.png`, fullPage: true });
   // coffee page and home lead here
@@ -252,9 +252,10 @@ if (!EMPTY) {
 // smart lab refine on top of the suggestion
 if (!EMPTY) {
   await go('brew?coffee=c1&src=ref', 'smart', async () => {
-    const g0 = await page.locator('.row.wrap.small.muted').first().textContent();
-    await page.click('text=تحسين ذكي'); await page.waitForTimeout(500);
-    const g1 = await page.locator('.row.wrap.small.muted').first().textContent();
+    const g0 = await page.locator('.result-line').first().textContent();
+    await page.locator('details.fold > summary', { hasText: 'التفاصيل' }).click();
+    await page.click('button:has-text("تحسين")'); await page.waitForTimeout(500);
+    const g1 = await page.locator('.result-line').first().textContent();
     if (!(await page.locator('text=تعديل ذكي:').count())) errors.push(`${W} smart: reason not shown`);
     if (g0 === g1) errors.push(`${W} smart: tweak not applied`);
   });

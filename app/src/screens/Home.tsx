@@ -101,21 +101,15 @@ export function HomeScreen() {
       <div className="grow"><b style={{ display: 'block' }}>ادعُ الطرف الثاني</b><div className="small muted">أرسل رابط دعوة من الإعدادات عشان تشاركون المحاصيل والوصفات.</div></div>
       <I.Chevron size={18} className="go" /></button>}
 
-    {toRate.length > 0 && <>
-      <div className="section-t">كيف طلعت؟</div>
+    {(toRate.length > 0 || (last && lastVersion)) && <div className="list-card">
       {toRate.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); return (
-        <button key={b.id} className="list-item" onClick={() => setRate(b)}><span className="avatar lg" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}><I.Note size={20} /></span>
-          <div className="grow"><b className="ellipsis" style={{ display: 'block' }}>{r?.title}</b><div className="small muted">حُضّرت {relTime(b.confirmed_at ?? b.created_at)} — قيّمها</div></div><I.Chevron size={18} className="go" /></button>); })}
-    </>}
-
-    {last && lastVersion && <>
-      <div className="section-t">آخر وصفة نجحت معك</div>
-      <div className="card row" style={{ gap: 12 }}>
-        <div className="grow"><b className="ellipsis" style={{ display: 'block' }}>{last.recipe.title}</b>
-          <div className="small muted">{VERDICT_AR[last.tasting.verdict]} · {relTime(last.tasting.created_at)} · <span className="num">{lastVersion.params.doseG}</span> غ</div></div>
-        <button className="btn primary sm" onClick={() => setRebrew(true)}><I.Undo size={16} />أعدها</button>
-      </div>
-    </>}
+        <button key={b.id} className="row-item" onClick={() => setRate(b)}><span className="ri-ic warn"><I.Note size={18} /></span>
+          <span className="grow"><b className="ellipsis">قيّم «{r?.title}»</b><small>حُضّرت {relTime(b.confirmed_at ?? b.created_at)}</small></span><I.Chevron size={16} className="go" /></button>); })}
+      {last && lastVersion && <div className="row-item">
+        <span className="ri-ic ok"><I.Check size={18} /></span>
+        <span className="grow"><b className="ellipsis">{last.recipe.title}</b><small>آخر وصفة نجحت معك · {VERDICT_AR[last.tasting.verdict]} · {relTime(last.tasting.created_at)}</small></span>
+        <button className="btn primary sm" onClick={() => setRebrew(true)}><I.Undo size={16} />أعدها</button></div>}
+    </div>}
 
     {available.length > 0 && <>
       <div className="section-t">محاصيلنا <button className="link-btn" onClick={() => go('coffees')}>الكل<I.Chevron size={16} /></button></div>

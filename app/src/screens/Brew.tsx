@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
-import { activeLot, DESCRIPTORS, fmtG, lotLabel, relTime, VERDICT_AR } from '../lib/insights';
+import { activeLot, DESCRIPTORS, fmtG, relTime, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
 import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
@@ -71,17 +71,14 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {params ? <div className="stack" style={{ gap: 6 }}>
-          <div className="row wrap small" style={{ gap: 8 }}><span className={`spec ${P.mode === 'iced' ? 'iced' : 'hot'}`}>{P.mode === 'iced' ? <><I.Snow size={12} /> بارد</> : <><I.Flame size={12} /> حار</>}</span><span className="spec"><span className="num">{P.doseG}</span> غ</span><span className="spec"><span className="num">{P.brewWaterMl}</span> مل ماء حار</span>{P.iceG > 0 && <span className="spec iced"><span className="num">{P.iceG}</span> غ ثلج</span>}</div>
           <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div> : plan.P && <BrewPlan orig={version.params} {...plan} P={plan.P} showSteps />}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
-          <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>
-          <div className="grid2">
-            <button className="btn" onClick={() => { onClose(); go('settings'); }}><I.LinkI size={18} />{conn?.status === 'expired' ? 'إعادة الربط' : 'ربط xBloom'}</button>
-            <button className="btn" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={18} />نسخ الإعدادات</button>
-          </div>
+          <div className="xb-line"><I.LinkI size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
+            <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
+            <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>
         </> : <div className="card flat stack" style={{ marginBottom: 0 }}>
           <div className="row between"><b>تطبيق xBloom</b><span className="small muted ltr">{conn?.account_hint}</span></div>
           {!shown && !syncBusy && <button className="btn primary block" disabled={invalid} onClick={send}><I.Share size={18} />أرسل الوصفة إلى xBloom</button>}
@@ -100,14 +97,13 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
           </>}
         </div>}
         {recipe.source_url && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
-        {lots.length > 0 && <Field label="من أي عبوة؟">
-          <select value={lotId} onChange={e => setLotId(e.target.value)}>
-            {lots.map(l => <option key={l.id} value={l.id}>{lotLabel(l)}</option>)}
-            <option value="">بدون خصم من المخزون</option>
-          </select>
-        </Field>}
-        {low && <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ. تقدر تكمل وتصحح المخزون بعدها.</span></div>}
-        <p className="muted small" style={{ margin: 0 }}>ما ينخصم البن الحين. الخصم مرة وحدة لما تضغط «تم التحضير».</p>
+        {lots.length > 0 && <div className="lot-pick"><span className="muted small">من أي عبوة؟</span>
+          <div className="chips" role="radiogroup" aria-label="من أي عبوة؟" style={{ margin: 0 }}>
+            {lots.map(l => <button key={l.id} type="button" role="radio" className="chip sm" aria-checked={lotId === l.id} aria-pressed={lotId === l.id} onClick={() => setLotId(l.id)}>{l.remaining_g == null ? 'عبوة' : <><span className="num">{fmtG(l.remaining_g)}</span> غ</>}</button>)}
+            <button type="button" role="radio" className="chip sm" aria-checked={!lotId} aria-pressed={!lotId} onClick={() => setLotId('')}>بدون خصم</button>
+          </div></div>}
+        {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ.</span></div>}
+        <p className="muted small" style={{ margin: 0 }}>البن ينخصم لما تضغط «تم التحضير».</p>
       </div>
     </Sheet>
   );

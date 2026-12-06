@@ -30,7 +30,7 @@ export function SettingsScreen() {
     const ic = prefFor(d.prefs, 'iced');
     setDose(d.prefs.doseG); setWater(d.prefs.brewWaterMl); setMode(d.prefs.mode); setMug(d.prefs.mugMl ?? 380);
     setIDose(ic.doseG); setICup(ic.cupMl); setIShare(ic.iceShare);
-  }, [d.prefs]);
+  }, [JSON.stringify(d.prefs)]); // eslint-disable-line react-hooks/exhaustive-deps
   const iHot = Math.round(iCup * (1 - iShare)), iIce = iCup - Math.round(iCup * (1 - iShare));
   const [mug, setMug] = useState(d.prefs.mugMl ?? 380);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);

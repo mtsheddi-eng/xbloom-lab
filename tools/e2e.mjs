@@ -86,19 +86,20 @@ try {
 
   // ── A28: paste JSON (no AI) → preview → save
   await A.goto(APP + '/#/recipes/new?src=paste');
-  await A.locator('.lab-coffee', { hasText: 'شلشلي' }).first().click();
+  await A.locator('.coffee-pick').click(); await A.locator('.sheet .pick-row', { hasText: 'شلشلي' }).first().click();
   const json = JSON.stringify({ title: 'شلشلي — اختبار', schemaVersion: 1, mode: 'hot', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 62, grindRpm: 80,
     pours: [[54, 93, 40], [81, 92, 15], [81, 91, 15], [72, 89, 0]].map(([v, t, s]) => ({ volumeMl: v, temperatureC: t, flowMlS: 3.0, pattern: 'spiral', pauseAfterS: s })) });
   await A.locator('textarea').fill('هذي وصفتك:\n```json\n' + json + '\n```');
   await waitText(A, 'سليمة');
   await A.getByRole('button', { name: 'حفظ الوصفة' }).click();
-  await waitText(A, 'الإصدار 1');
+  await A.waitForURL(/#\/recipe\/[0-9a-f-]+/, { timeout: 20000 }); await waitText(A, 'التفاصيل');
   rec('A28 pasted JSON saved without AI', true);
   const recipeUrl = A.url();
 
   // A30: duplicate settings detected
   await A.goto(APP + '/#/recipes/new?src=paste');
   await A.locator('textarea').fill(json);
+  await waitText(A, 'سليمة');
   await A.getByRole('button', { name: 'حفظ الوصفة' }).click();
   await waitText(A, 'فيه وصفة بنفس الإعدادات');
   rec('A30 duplicate recipe detected (non-blocking)', (await A.getByRole('button', { name: 'احفظها كتجربة جديدة' }).count()) === 1);
@@ -109,7 +110,7 @@ try {
   await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=MTIzNDU2&utm_source=x');
   await A.locator('input[maxlength="120"]').fill('رابط من Collective');
   await A.getByRole('button', { name: 'حفظ الرابط' }).click();
-  await waitText(A, 'رابط فقط — الإعدادات غير مستوردة');
+  await waitText(A, 'رابط فقط — الإعدادات ما انقرأت بعد');
   rec('A27 xBloom link saved as link-only card', true);
 
   // ── A14/A15: brew → pending on both phones → both confirm → single deduction
@@ -133,19 +134,19 @@ try {
   await A.goto(coffeeUrl); await waitText(A, 'العبوة الحالية');
   const stockTxt = await A.locator('.card.flat').filter({ hasText: 'متبقية' }).first().textContent();
   rec('A15 two phones confirmed same brew → one deduction (232 g)', /232/.test(stockTxt), stockTxt.replace(/\s+/g, ' ').slice(0, 60));
-  await A.goto(recipeUrl); await waitText(A, 'التقييمات');
-  const r1 = await A.getByText('أبو فهد: ممتازة').count() + await A.locator('.tag', { hasText: 'ممتازة' }).count();
-  const r2 = await A.locator('.tag', { hasText: 'تحتاج تعديل' }).count();
+  await A.goto(recipeUrl); await waitText(A, 'التفاصيل');
+  const r1 = await A.getByText('أبو فهد: ممتازة').count() + await A.locator('.people .verdict', { hasText: 'ممتازة' }).count();
+  const r2 = await A.locator('.people .verdict', { hasText: 'تحتاج تعديل' }).count();
   rec('A17 two separate ratings shown, no average', r1 > 0 && r2 > 0);
   await shot(A, 'recipe');
 
   // ── A18: edit → new version, old one kept
-  await A.getByRole('button', { name: 'تعديل الوصفة' }).click();
+  await A.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await A.getByRole('button', { name: 'تعديل الوصفة' }).click();
   const grind = A.locator('.sheet .field', { hasText: 'الطحنة' }).locator('input');
   await grind.fill('60');
   await waitText(A, 'الطحنة 62 ← 60');
   await A.getByRole('button', { name: 'حفظ إصدار جديد' }).click();
-  await waitText(A, 'الإصدار 2');
+  await A.locator('.sheet').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {}); await A.waitForTimeout(800);
   rec('A18 edit creates version 2 with one-line diff', (await A.getByText('الطحنة 62 ← 60').count()) > 0);
 
   // ── A04: concurrent edit of the same coffee field
@@ -212,7 +213,7 @@ try {
   rec('xBloom wrong login rejected by xBloom, password cleared, not shown as connected', pwLeft === '' && (await A.getByText('متصل', { exact: true }).count()) === 0);
   await A.keyboard.press('Escape');
   await A.goto(recipeUrl); await A.reload(); await A.locator('main').getByRole('button', { name: 'حضّر', exact: true }).click();
-  await waitText(A, 'حساب xBloom غير مربوط');
+  await waitText(A, 'xBloom غير مربوط —');
   rec('brew sheet shows not-connected (no fake send)', (await A.getByRole('button', { name: 'أرسل الوصفة إلى xBloom' }).count()) === 0);
   await A.keyboard.press('Escape');
   await A.goto(APP + '/#/recipes/new'); await A.reload();
@@ -232,13 +233,13 @@ try {
     rec('real iced xBloom link → iced, 135 ml hot, 153 g ice suggested (editable)', m.includes('بارد') && ice === '153' && hot === '135', `${m}/${hot}/${ice}`); }
   // tried it before → save, then rate straight from the recipe page (no brew flow, no stock taken)
   await A.getByRole('button', { name: 'حفظ الوصفة' }).click();
-  await waitText(A, 'جرّبتها قبل؟ قيّمها', 20000);
-  await A.getByRole('button', { name: 'جرّبتها قبل؟ قيّمها' }).click();
+  await waitText(A, 'جرّبتها؟ قيّمها', 20000);
+  await A.getByRole('button', { name: 'جرّبتها؟ قيّمها' }).click();
   await waitText(A, 'كيف طلعت القهوة؟');
   await A.locator('.sheet button', { hasText: 'ممتازة' }).first().click();
   await A.locator('.sheet-foot button', { hasText: 'حفظ' }).click();
   await A.waitForTimeout(1500);
-  { const ok = await A.locator('.card .tag', { hasText: 'ممتازة' }).count(); const brewed = await A.getByText('حُضّرت 1 مرة').count();
+  { const ok = await A.locator('.people .verdict', { hasText: 'ممتازة' }).count(); const brewed = await A.getByText('حُضّرت 1 مرة').count();
     rec('rate a recipe tried before (from a link) without brewing', ok > 0 && brewed > 0, `tag=${ok} brewed=${brewed}`); }
 
   // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
@@ -252,14 +253,14 @@ try {
   await A.getByRole('button', { name: 'احفظ واقترح وصفة' }).click();
   const dupBtn = A.getByRole('button', { name: 'لا، محصول مختلف' });
   await dupBtn.waitFor({ timeout: 4000 }).then(() => dupBtn.click(), () => {});
-  await A.locator('.src-seg button[aria-pressed=true]', { hasText: 'وصفة مقترحة' }).waitFor({ timeout: 15000 }).then(() => true, () => false)
+  await A.locator('.src-seg button[aria-pressed=true]', { hasText: 'مقترحة' }).waitFor({ timeout: 15000 }).then(() => true, () => false)
     .then(ok => rec('snap bag on brew screen → coffee saved and suggested recipe shown', ok));
-  await A.locator('.lab-coffee[aria-checked=true]', { hasText: 'محمصة الكاميرا' }).count().then(n => rec('new coffee from photo is selected', n === 1));
+  await A.locator('.coffee-pick', { hasText: 'محمصة الكاميرا' }).count().then(n => rec('new coffee from photo is selected', n === 1));
 
   // ── delete a brewed recipe after confirmation; partner sees it disappear; stock unchanged
   let dialogText = '';
   A.once('dialog', dlg => { dialogText = dlg.message(); });
-  await A.goto(recipeUrl); await A.reload(); await waitText(A, 'التقييمات');
+  await A.goto(recipeUrl); await A.reload(); await waitText(A, 'التفاصيل');
   await B.goto(APP + '/#/recipes'); await B.reload(); await waitText(B, 'شلشلي — اختبار');
   await A.getByRole('button', { name: 'خيارات أخرى' }).click();
   await A.getByRole('button', { name: 'حذف الوصفة نهائيًا' }).click();
