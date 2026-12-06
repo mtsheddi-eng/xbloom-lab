@@ -52,6 +52,7 @@ const MSG: Record<string, string> = {
   xbloom_recipe_not_found: 'ما لقينا الوصفة في xBloom — يمكن الرابط قديم أو انحذفت.',
   nothing_to_delete: 'ما فيه وصفة اختبار نحذفها.',
   server_not_configured: 'الخادم غير مهيأ. راجع الإعدادات.',
+  not_a_scale: 'الكمية المعدّلة ما تطابق الوصفة. ارجع للأصل وجرّب مرة ثانية.',
 };
 export const xbMessage = (e: unknown) => {
   const code = e instanceof XbError ? e.code : (e as Error)?.message ?? '';

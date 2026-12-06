@@ -8,13 +8,16 @@ import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
-import { hasErrors, validate } from '../domain/recipe';
+import { hasErrors, validate, type RecipeParams } from '../domain/recipe';
 
 /**
  * Brew flow without a proven xBloom link: we never fake a send.
  * The user brews from the official app (or by hand), then confirms here. Stock moves only on confirm.
  */
-export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; version: Version; onClose: () => void }) {
+/** `params`: the recipe scaled to another amount (same recipe, different grams/water). Sent to xBloom as-is; the saved recipe stays unchanged. */
+export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe; version: Version; params?: RecipeParams; onClose: () => void }) {
+  const P = params ?? version.params;
+  const scaled = P.doseG !== version.params.doseG || P.brewWaterMl !== version.params.brewWaterMl;
   const d = useStore();
   const toast = useToast();
   const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
@@ -25,19 +28,19 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
   const lot = lots.find(l => l.id === lotId);
   const conn = activeConnection(d, d.uid);
   const connected = conn?.status === 'connected';
-  const mapping = mappingFor(d, version.id, conn?.id);
+  const mapping = scaled ? undefined : mappingFor(d, version.id, conn?.id);
   const [sync, setSync] = useState<SyncResult | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncErr, setSyncErr] = useState<string | null>(null);
-  const invalid = hasErrors(validate(version.params));
+  const invalid = hasErrors(validate(P));
   const shown: SyncResult | null = sync ?? (mapping ? { status: mapping.verified ? 'synced_verified' : 'synced_unverified', share_url: mapping.share_url ?? undefined, share_verified: mapping.share_verified, diffs: mapping.diffs ?? [], reused: true } : null);
   const send = async () => {
     setSyncBusy(true); setSyncErr(null);
-    try { setSync(await xb<SyncResult>({ action: 'sync', recipe_version_id: version.id })); }
+    try { setSync(await xb<SyncResult>({ action: 'sync', recipe_version_id: version.id, ...(scaled ? { params: P } : {}) })); }
     catch (e) { setSyncErr(xbMessage(e)); }
     finally { setSyncBusy(false); d.reload(['xbloomMappings', 'xbloomJobs', 'xbloomConnections']); }
   };
-  const low = lot?.remaining_g != null && lot.remaining_g < version.params.doseG;
+  const low = lot?.remaining_g != null && lot.remaining_g < P.doseG;
 
   const start = async () => {
     if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
@@ -45,7 +48,7 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
     try {
       const { error } = await supabase.from('brew_sessions').insert({
         household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
-        dose_g: version.params.doseG, equipment_snapshot: d.equipment.find(e => e.is_default) ?? null,
+        dose_g: P.doseG, equipment_snapshot: d.equipment.find(e => e.is_default) ?? null,
       });
       if (error) throw error;
       await d.reload(['brews']);
@@ -59,12 +62,13 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
       footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Cup size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
+        <div className="row wrap small" style={{ gap: 8 }}><span className="spec"><span className="num">{P.doseG}</span> غ</span><span className="spec"><span className="num">{P.brewWaterMl}</span> مل</span>{P.iceG > 0 && <span className="spec"><span className="num">{P.iceG}</span> غ ثلج</span>}{scaled && <span className="muted">كمية معدّلة لهذا التحضير — الوصفة الأصلية ما تتغير</span>}</div>
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>
           <div className="grid2">
             <button className="btn" onClick={() => { onClose(); go('settings'); }}><I.LinkI size={18} />{conn?.status === 'expired' ? 'إعادة الربط' : 'ربط xBloom'}</button>
-            <button className="btn" onClick={async () => { await copyText(recipeToText(version.params, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={18} />نسخ الإعدادات</button>
+            <button className="btn" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={18} />نسخ الإعدادات</button>
           </div>
         </> : <div className="card flat stack" style={{ marginBottom: 0 }}>
           <div className="row between"><b>تطبيق xBloom</b><span className="small muted ltr">{conn?.account_hint}</span></div>
@@ -90,7 +94,7 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
             <option value="">بدون خصم من المخزون</option>
           </select>
         </Field>}
-        {low && <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{version.params.doseG}</span> غ. تقدر تكمل وتصحح المخزون بعدها.</span></div>}
+        {low && <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ. تقدر تكمل وتصحح المخزون بعدها.</span></div>}
         <p className="muted small" style={{ margin: 0 }}>ما ينخصم البن الحين. الخصم مرة وحدة لما تضغط «تم التحضير».</p>
       </div>
     </Sheet>

@@ -48,6 +48,7 @@ export const Image = mk(<><rect x="3.5" y="4.5" width="17" height="15" rx="2" />
 export const Wand = mk(<><path d="m4 20 11-11M14 4v2M19 9h-2M17.5 5.5 16 7M9 4l.5 1.5L11 6l-1.5.5L9 8l-.5-1.5L7 6l1.5-.5z" /></>);
 export const Users = mk(<><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M15.5 5.5a3.2 3.2 0 0 1 0 6.1M17 13.6A5.5 5.5 0 0 1 20.5 19" /></>);
 export const Trash = mk(<><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1L17.5 7" /></>);
+export const More = mk(<><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>);
 export const Undo = mk(<><path d="M9 14 4.5 9.5 9 5" /><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3" /></>);
 export const Drop = mk(<path d="M12 3.5c3.5 4.4 5.8 7.6 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3 2.3-6.2 5.8-10.6z" />);
 

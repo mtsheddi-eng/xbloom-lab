@@ -517,8 +517,9 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   const [tagRev, setTagRev] = useState(0);
   const [brewing, setBrewing] = useState(false);
   const [autoDone, setAutoDone] = useState(false);
-  const [scaleOpen, setScaleOpen] = useState(false);
-  const [newDose, setNewDose] = useState<number>(15);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dose, setDose] = useState<number | null>(null);   // amount for this brew only (recipe stays as saved)
+  const [water, setWater] = useState<number | null>(null);
   const [tagEdit, setTagEdit] = useState<string[] | null>(null);
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -531,6 +532,16 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   const by = ratingsByUser(d, r.id);
   const myLast = d.uid ? by[d.uid] : undefined;
   const notMine = !!d.uid && r.created_by !== d.uid;
+  // amount for this brew: grams ↔ water move together at the recipe's ratio; everything else scales with them
+  const ratio = v ? v.params.brewWaterMl / v.params.doseG : 16;
+  const targetDose = dose ?? (water != null ? Math.round((water / ratio) * 10) / 10 : null);
+  const P: RecipeParams | null = v ? (targetDose != null && targetDose > 0 && targetDose !== v.params.doseG ? scaleToDose(v.params, targetDose) : v.params) : null;
+  const changed = !!v && !!P && P !== v.params;
+  const amountIssues = changed && P ? validate(P).filter(x => x.severity === 'error' || x.field === 'doseG') : [];
+  const setAmount = (a: { dose?: number; water?: number }) => {
+    if (a.dose != null) { setDose(Math.max(SAFE.doseG.min, Math.min(SAFE.doseG.max, Math.round(a.dose * 10) / 10))); setWater(null); }
+    else if (a.water != null) { const w = Math.max(Math.round(SAFE.doseG.min * ratio), Math.min(Math.round(SAFE.doseG.max * ratio), a.water)); setWater(w); setDose(null); }
+  };
   const myCopyTitle = `${r.title.replace(/ — نسخة .+$/, '')} — نسخة ${d.me?.display_name ?? 'ثانية'}`.slice(0, 120);
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
   const brews = brewsForRecipe(d, r.id);
@@ -586,12 +597,14 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
 
   return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>
-      <h1 className="grow ellipsis">{r.title}</h1>
-      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button></div>
+      <h1 className="grow title2" dir="auto">{r.title}</h1>
+      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button>
+      <button className="icon-btn" aria-label="مشاركة" onClick={share}><I.Share /></button>
+      <button className="icon-btn" aria-label="خيارات أخرى" onClick={() => setMenuOpen(true)}><I.More /></button></div>
 
     <div className="card stack">
       <div className="row wrap" style={{ gap: 6 }}>
-        {r.mode && <span className="tag">{r.mode === 'iced' ? 'بارد' : 'حار'}</span>}
+        {r.mode && <span className={`spec ${r.mode === 'iced' ? 'iced' : 'hot'}`}>{r.mode === 'iced' ? <><I.Snow size={12} /> بارد</> : <><I.Flame size={12} /> حار</>}</span>}
         <span className="tag">{r.source_label === 'مقترح من المراجع' || r.source_label === 'وصفة مقترحة' ? 'وصفة مقترحة' : SOURCE_AR[r.source_type] ?? r.source_type}</span>
         {r.kind === 'link_only' && <span className="tag warn">رابط فقط — الإعدادات غير مستوردة</span>}
         {v && <span className="tag">الإصدار {v.version_no}</span>}
@@ -600,28 +613,42 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
       {coffee ? <button className="list-item" style={{ boxShadow: 'none', background: 'var(--bg)', marginBottom: 0, padding: 8 }} onClick={() => go(`coffee/${coffee.id}`)}>
         <OriginLine c={coffee} size={16} /><span className="grow" dir="auto" style={{ minWidth: 0, lineHeight: 1.4 }}>{coffee.name}{coffee.roaster ? <span className="muted"> — {coffee.roaster}</span> : null}</span><I.Chevron size={16} className="go" /></button>
         : <span className="muted small">بدون محصول</span>}
+      <div className="row wrap" style={{ gap: 6 }}>
+        {r.tags.map(t => <span key={t} className="tag">{t}</span>)}
+        <button className="chip sm" onClick={() => { setTagRev(r.revision); setTagEdit(r.tags); }}><I.Plus size={14} />{r.tags.length ? 'وسوم' : 'وسم'}</button>
+      </div>
       <Who p={d.profileOf(r.created_by)} prefix="أضافها " />
       {parent && <span className="small muted">مطوّرة من <a href={`#/recipe/${parent.id}`}>{parent.title}</a></span>}
       {r.source_url && <a className="btn ghost sm" href={r.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={16} />فتح الرابط الأصلي{r.source_label ? ` (${r.source_label})` : ''}</a>}
 
-      {v && c && <div className="grid3">
-        <div className="stat"><b className="num">{v.params.doseG}</b><span>غ بن</span></div>
-        <div className="stat"><b className="num">{v.params.brewWaterMl}</b><span>مل ماء</span></div>
-        <div className="stat"><b className="num">1:{c.ratio}</b><span>النسبة</span></div>
+      {v && c && P && <div className="amount">
+        <div className="amount-row"><span className="lbl">البن</span>
+          <button className="icon-btn soft" aria-label="بن أقل" onClick={() => setAmount({ dose: Math.max(SAFE.doseG.min, Math.round(P.doseG) - 1) })}><I.Minus /></button>
+          <div className="val"><NumInput label="البن بالجرام" value={P.doseG} onChange={n => Number.isFinite(n) && setAmount({ dose: n })} /><span>غ</span></div>
+          <button className="icon-btn soft" aria-label="بن أكثر" onClick={() => setAmount({ dose: Math.min(SAFE.doseG.max, Math.round(P.doseG) + 1) })}><I.Plus /></button></div>
+        <div className="amount-row"><span className="lbl">الماء</span>
+          <button className="icon-btn soft" aria-label="ماء أقل" onClick={() => setAmount({ water: Math.round(P.brewWaterMl / 10) * 10 - 10 })}><I.Minus /></button>
+          <div className="val"><NumInput label="الماء بالملّي" value={P.brewWaterMl} onChange={n => Number.isFinite(n) && setAmount({ water: n })} /><span>مل</span></div>
+          <button className="icon-btn soft" aria-label="ماء أكثر" onClick={() => setAmount({ water: Math.round(P.brewWaterMl / 10) * 10 + 10 })}><I.Plus /></button></div>
+        <div className="row between small muted"><span>النسبة ثابتة <span className="num">1:{c.ratio}</span></span>
+          {changed && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => { setDose(null); setWater(null); }}><I.Undo size={14} />الأصل</button>}</div>
+        {changed && <div className="small" style={{ color: 'var(--primary)' }}>لهذا التحضير فقط — الوصفة المحفوظة ما تتغير.</div>}
+        {amountIssues.length > 0 && <IssueList issues={amountIssues} />}
       </div>}
-      {v?.params.mode === 'iced' && <div className="banner info small"><I.Ice size={18} /><span>أضف بنفسك: ثلج <span className="num">{v.params.iceG}</span> غ{v.params.postBrewWaterMl ? <> + ماء <span className="num">{v.params.postBrewWaterMl}</span> مل</> : null}. المجموع المستهدف ≈ <span className="num">{c?.finalBeverageTargetMl}</span></span></div>}
+      {P && P.mode === 'iced' && <div className="banner info small"><I.Ice size={18} /><span>أضف بنفسك: ثلج <span className="num">{P.iceG}</span> غ{P.postBrewWaterMl ? <> + ماء <span className="num">{P.postBrewWaterMl}</span> مل</> : null}.</span></div>}
 
       {v
-        ? <button className="btn primary big block" onClick={() => setBrewing(true)}><I.Cup size={22} />حضّر</button>
+        ? null
         : <>{r.source_url && isXbloomShare(r.source_url) && <button className="btn primary block" disabled={importBusy} onClick={importSettings}>{importBusy ? <span className="spinner" /> : <><I.Clipboard size={18} />استيراد الإعدادات من xBloom</>}</button>}
           <button className={`btn block ${r.source_url && isXbloomShare(r.source_url) ? '' : 'primary'}`} onClick={() => setEditing(blankRecipe(d.prefs))}><I.Pencil size={18} />أضف الإعدادات يدويًا</button></>}
 
-      {v && <details className="more"><summary><I.Chevron size={18} />الصبات والطحن</summary>
+      {v && <details className="more"><summary><I.Chevron size={18} />الطحنة والصبات<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>طحنة <span className="num">{v.params.grindSize}</span> · {v.params.pours.length} صبات</span></summary>
         <dl className="kv"><dt>الطحنة</dt><dd className="num">{v.params.grindSize}</dd><dt>سرعة المطحنة</dt><dd><span className="num">{v.params.grindRpm}</span> دورة/د</dd><dt>الزمن</dt><dd>~<span className="num">{Math.round((c?.estTimeS ?? 0) / 6) / 10}</span> د تقريبًا</dd></dl>
         <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار</th></tr></thead>
           <tbody>{v.params.pours.map((x, i) => <tr key={i}><td>{i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern]}</td><td><span className="num">{x.pauseAfterS}</span> ث</td></tr>)}</tbody></table></div>
         {v.explanation && <p className="small muted" style={{ whiteSpace: 'pre-line' }}>{v.explanation}</p>}
       </details>}
+      {v && <button className="btn block" onClick={() => setEditing(v.params)}><I.Pencil size={18} />تعديل الوصفة</button>}
     </div>
 
     <div className="section-t">التقييمات</div>
@@ -652,38 +679,19 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
       </div>;
     })()}
 
-    <div className="section-t">خيارات</div>
-    <div className="card" style={{ paddingBlock: 4 }}>
-      {v && action(<I.Pencil size={20} />, 'تعديل (يحفظ إصدارًا جديدًا)', () => setEditing(v.params))}
-      {v && action(<I.Branch size={20} />, 'نسخة باسمي', () => fork(v.params, myCopyTitle), busy)}
-      {v && action(<I.Scale size={20} />, 'تكييف لكمية أخرى', () => { setNewDose(v.params.doseG === 18 ? 15 : 18); setScaleOpen(true); })}
-      {action(<I.Share size={20} />, 'مشاركة', share)}
-      {v && action(<I.Copy size={20} />, 'نسخها لمساعد ذكي', async () => { await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); })}
-      {action(<I.Tag size={20} />, r.tags.length ? `الوسوم: ${r.tags.join('، ')}` : 'إضافة وسوم', () => { setTagRev(r.revision); setTagEdit(r.tags); })}
-    </div>
-
-    {versions.length > 1 && <>
-      <div className="section-t">الإصدارات</div>
-      <div className="card" style={{ paddingBlock: 4 }}>{versions.map(x => (
+    {versions.length > 1 && <details className="card more" style={{ marginTop: 14 }}>
+      <summary><I.Chevron size={18} />الإصدارات ({versions.length})</summary>
+      <div style={{ paddingBlock: 4 }}>{versions.map(x => (
         <button key={x.id} className="list-item" style={{ boxShadow: 'none', marginBottom: 0, borderRadius: 0, padding: '10px 2px', borderBottom: 'var(--line)' }} onClick={() => setViewVersion(x)}>
           <span className="tag">{x.version_no}</span>
           <span className="grow small">{x.change_summary || 'الإصدار الأول'}<br /><span className="who"><Avatar p={d.profileOf(x.created_by)} />{relTime(x.created_at)}</span></span>
           {x.id === r.current_version_id && <span className="tag ok">الحالي</span>}
         </button>))}
       </div>
-    </>}
+    </details>}
 
-    <div className="center stack" style={{ marginTop: 14 }}>
-      {!r.archived_at
-        ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
-        : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
-      {canDelete
-        ? <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => confirm(deleteWarning()) && run(async () => {
-            const { error } = await supabase.rpc('delete_recipe', { p_recipe_id: r.id }); if (error) throw error;
-            await d.reload(['recipes', 'versions', 'favorites', 'xbloomMappings']); go('recipes');
-          }, 'حُذفت الوصفة')}><I.Trash size={16} />حذف الوصفة نهائيًا</button>
-        : <p className="small muted" style={{ margin: 0 }}>الحذف لصاحب الوصفة أو منشئ المنزل.</p>}
-    </div>
+    {v && P && <div className="sticky-cta"><button className="btn primary block big" disabled={amountIssues.some(x => x.severity === 'error')} onClick={() => setBrewing(true)}><I.Cup size={22} />حضّر{changed ? <span style={{ fontWeight: 500 }}> · <span className="num">{P.doseG}</span> غ · <span className="num">{P.brewWaterMl}</span> مل</span> : null}</button></div>}
+    {v && <div style={{ height: 76 }} aria-hidden />}
 
     <Sheet open={!!editing} onClose={() => setEditingRaw(null)} title={v ? 'تعديل الوصفة' : 'إضافة الإعدادات'}
       footer={editing && <div className="stack">
@@ -706,19 +714,24 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
       </div>}
     </Sheet>
 
-    <Sheet open={scaleOpen} onClose={() => setScaleOpen(false)} title="تكييف لكمية أخرى"
-      footer={v && newDose > 0 && <button className="btn primary block big" disabled={busy || hasErrors(validate(scaleToDose(v.params, newDose)))} onClick={() => { setScaleOpen(false); fork(scaleToDose(v.params, newDose), `${r.title} (${newDose} غ)`); }}>إنشاء النسخة</button>}>
-      {v && <div className="stack">
-        <p className="muted small" style={{ margin: 0 }}>ننشئ وصفة جديدة بنفس النسبة. الأصلية ما تتغير.</p>
-        <Field label="البن الجديد (غ)"><NumInput value={newDose} onChange={setNewDose} /></Field>
-        {(() => {
-          if (!(newDose > 0)) return null;
-          const s = scaleToDose(v.params, newDose);
-          return <><p className="small" style={{ margin: 0 }}>الماء <span className="num">{s.brewWaterMl}</span> مل · الصبات <span className="num">{s.pours.map(x => x.volumeMl).join(' + ')}</span></p>
-            <IssueList issues={validate(s)} />
-            <p className="small muted" style={{ margin: 0 }}>الطحنة والحرارة ما تغيّرت — قد تحتاج تعديل بعد التذوق.</p></>;
-        })()}
-      </div>}
+    <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="خيارات">
+      <div className="card" style={{ paddingBlock: 4, boxShadow: 'none' }}>
+        {v && action(<I.Branch size={20} />, 'نسخة باسمي', () => { setMenuOpen(false); fork(v.params, myCopyTitle); }, busy)}
+        {v && action(<I.Copy size={20} />, 'نسخها لمساعد ذكي', async () => { setMenuOpen(false); await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); })}
+        {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(r.tags); })}
+      </div>
+    <div className="center stack" style={{ marginTop: 14 }}>
+      {!r.archived_at
+        ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
+        : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
+      {canDelete
+        ? <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => confirm(deleteWarning()) && run(async () => {
+            const { error } = await supabase.rpc('delete_recipe', { p_recipe_id: r.id }); if (error) throw error;
+            await d.reload(['recipes', 'versions', 'favorites', 'xbloomMappings']); go('recipes');
+          }, 'حُذفت الوصفة')}><I.Trash size={16} />حذف الوصفة نهائيًا</button>
+        : <p className="small muted" style={{ margin: 0 }}>الحذف لصاحب الوصفة أو منشئ المنزل.</p>}
+    </div>
+
     </Sheet>
 
     <Sheet open={tagEdit !== null} onClose={() => setTagEdit(null)} title="الوسوم"
@@ -735,7 +748,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
       {viewVersion && <pre className="code" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontSize: 14 }}>{recipeToText(viewVersion.params)}</pre>}
     </Sheet>
 
-    {brewing && v && <BrewSheet recipe={r} version={v} onClose={() => setBrewing(false)} />}
+    {brewing && v && <BrewSheet recipe={r} version={v} params={changed && P ? P : undefined} onClose={() => setBrewing(false)} />}
   </>);
 }
 

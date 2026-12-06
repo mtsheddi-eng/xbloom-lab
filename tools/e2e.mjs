@@ -140,7 +140,7 @@ try {
   await shot(A, 'recipe');
 
   // ── A18: edit → new version, old one kept
-  await A.getByRole('button', { name: /تعديل \(يحفظ إصدارًا جديدًا\)/ }).click();
+  await A.getByRole('button', { name: 'تعديل الوصفة' }).click();
   const grind = A.locator('.sheet .field', { hasText: 'الطحنة' }).locator('input');
   await grind.fill('60');
   await waitText(A, 'الطحنة 62 ← 60');
@@ -219,6 +219,7 @@ try {
   A.once('dialog', dlg => { dialogText = dlg.message(); });
   await A.goto(recipeUrl); await A.reload(); await waitText(A, 'التقييمات');
   await B.goto(APP + '/#/recipes'); await B.reload(); await waitText(B, 'شلشلي — اختبار');
+  await A.getByRole('button', { name: 'خيارات أخرى' }).click();
   await A.getByRole('button', { name: 'حذف الوصفة نهائيًا' }).click();
   await waitText(A, 'حُذفت الوصفة');
   rec('delete asks for confirmation incl. partner ratings', /تحضير/.test(dialogText) && /نورة/.test(dialogText), dialogText.split('\n')[1] ?? '');

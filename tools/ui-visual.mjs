@@ -136,12 +136,24 @@ await go('coffees', 'coffee_add_paste', async () => {
 if (!EMPTY) {
   await go('coffee/c1', 'coffee');
   await go('recipe/r1', 'recipe', async () => { await page.click('summary'); });
-  await go('recipe/r1', 'brew_sheet', async () => { await page.getByRole('button', { name: 'حضّر' }).first().click(); });
-  await go('recipe/r1', 'edit_sheet', async () => { await page.click('text=تعديل (يحفظ إصدارًا جديدًا)'); });
+  await go('recipe/r1', 'brew_sheet', async () => { await page.click('.sticky-cta button'); });
+  // amount for this brew: grams ↔ water stay proportional; brew sheet shows the new amount; recipe unchanged
+  await go('recipe/r1', 'recipe_amount', async () => {
+    await page.click('button[aria-label="بن أكثر"]'); await page.click('button[aria-label="بن أكثر"]'); await page.waitForTimeout(150);
+  });
+  { const w = await page.locator('input[aria-label="الماء بالملّي"]').inputValue(); if (w !== '320') errors.push(`${W} amount: 20 g → water ${w}, want 320`); }
+  await page.locator('input[aria-label="الماء بالملّي"]').fill('600'); await page.waitForTimeout(200);
+  { const g = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g !== '31') errors.push(`${W} amount: 600 ml → dose ${g}, want 31 (machine max)`); }
+  await page.locator('input[aria-label="الماء بالملّي"]').fill('400'); await page.waitForTimeout(200);
+  { const g = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g !== '25') errors.push(`${W} amount: 400 ml → dose ${g}, want 25`); }
+  await page.click('.sticky-cta button'); await page.waitForTimeout(300);
+  if (!(await page.locator('text=لهذا التحضير — الوصفة الأصلية ما تتغير').count())) errors.push(`${W} brew sheet: scaled amount note missing`);
+  await page.screenshot({ path: `${OUT}/${W}_recipe_amount_sheet.png` });
+  await go('recipe/r1', 'edit_sheet', async () => { await page.click('button:has-text("تعديل الوصفة")'); });
   await go('home', 'tasting_sheet', async () => { await page.locator('.section-t', { hasText: 'كيف طلعت؟' }).locator('xpath=following-sibling::button[1]').click(); });
   // footer of sheets must be visible without scrolling
   await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(500);
-  await page.click('text=تعديل (يحفظ إصدارًا جديدًا)'); await page.waitForTimeout(300);
+  await page.click('button:has-text("تعديل الوصفة")'); await page.waitForTimeout(300);
   const fb = await page.locator('.sheet-foot').boundingBox();
   if (!fb || fb.y + fb.height > 845) errors.push(`${W} sheet footer off-screen`);
 }

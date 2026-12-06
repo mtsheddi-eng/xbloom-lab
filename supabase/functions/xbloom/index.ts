@@ -125,6 +125,17 @@ function check(p: Params): string[] {
   return [...new Set(e)];
 }
 
+/** `b` is `a` resized to another amount: everything identical except volumes, which scale together. */
+function isScaleOf(b: Params, a: Params): boolean {
+  if (!b || !Array.isArray(b.pours) || b.pours.length !== a.pours.length || b.mode !== a.mode) return false;
+  if (b.grindSize !== a.grindSize || b.grindRpm !== a.grindRpm) return false;
+  const k = b.brewWaterMl / a.brewWaterMl;
+  if (!(k > 0) || Math.abs(b.brewWaterMl / b.doseG - a.brewWaterMl / a.doseG) > 0.15) return false;
+  if (Math.abs((b.iceG ?? 0) - (a.iceG ?? 0) * k) > 3) return false;
+  return b.pours.every((x, i) => { const y = a.pours[i];
+    return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && Math.abs(x.volumeMl - y.volumeMl * k) <= 2; });
+}
+
 const ratioOf = (p: Params) => Math.round((p.brewWaterMl / p.doseG) * 100) / 100;
 const pourList = (p: Params) => p.pours.map((x, i) => ({
   theName: i === 0 ? "Bloom" : `Pour ${i + 1}`, volume: x.volumeMl, temperature: x.temperatureC, flowRate: x.flowMlS,
@@ -327,15 +338,20 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const { data: rec } = await svc.from("recipes").select("title").eq("id", v.recipe_id).single();
   const conn = await findConn(ctx);
   if (!conn || conn.status !== "connected") throw new Fail("not_connected", 409);
-  const p = v.params as Params;
+  // optional: the same recipe resized to another amount (not saved in the app; sent to xBloom under its own name)
+  const override = body.params as Params | undefined;
+  const scaled = !!override && (override.doseG !== (v.params as Params).doseG || override.brewWaterMl !== (v.params as Params).brewWaterMl);
+  if (scaled && !isScaleOf(override!, v.params as Params)) throw new Fail("not_a_scale", 422);
+  const p = (scaled ? override : v.params) as Params;
+  const sendName = scaled ? `${rec?.title ?? "xBloom Lab"} · ${p.doseG}g` : (rec?.title ?? "xBloom Lab");
   const errs = check(p);
   if (errs.length) throw new Fail("invalid_recipe:" + errs.join(","), 422);
   const session = await sessionFor(conn);
-  const key = `${v.id}:${conn.id}`;
+  const key = scaled ? `${v.id}:${conn.id}:${p.doseG}:${p.brewWaterMl}` : `${v.id}:${conn.id}`;
   const now = () => new Date().toISOString();
 
   // already in the account? (no duplicates; re-use if it still exists)
-  const { data: map } = await svc.from("external_recipe_mappings").select("*").eq("recipe_version_id", v.id).eq("connection_id", conn.id).maybeSingle();
+  const { data: map } = scaled ? { data: null } : await svc.from("external_recipe_mappings").select("*").eq("recipe_version_id", v.id).eq("connection_id", conn.id).maybeSingle();
   let list: Record<string, unknown>[];
   try { list = await listRecipes(session); } catch (e) {
     if (e instanceof Fail && e.code === "xbloom_session_expired") { await markExpired(conn); throw e; }
@@ -351,14 +367,16 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const { data: job } = await svc.from("sync_jobs").select("*").eq("idempotency_key", key).maybeSingle();
   if (job?.status === "sending" && Date.now() - new Date(job.updated_at).getTime() < 90_000) return { status: "sending" };
   const stamp = Date.now();
-  const payload = createPayload(session, rec?.title ?? "xBloom Lab", p, stamp);
+  const payload = createPayload(session, sendName, p, stamp);
 
   // unknown outcome from a previous try → reconcile by looking for an identical recipe before creating again
   const twin = list.find(r => r.theName === payload.theName && Number(r.dose) === p.doseG && Number(r.grinderSize) === p.grindSize
     && ((r.pourList as unknown[] | undefined)?.length ?? -1) === p.pours.length && !map);
   if (job && job.status === "unknown" && twin) {
-    return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, rec?.title ?? "", list, "reconciled");
+    return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, "reconciled", !scaled);
   }
+  // the same amount was sent before → reuse that xBloom recipe instead of creating a duplicate
+  if (scaled && twin) return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, "reused", false);
 
   if (job) {
     const { data: locked } = await svc.from("sync_jobs").update({ status: "sending", attempts: (job.attempts ?? 0) + 1, error: null, updated_at: now(), requested_by: ctx.uid })
@@ -383,10 +401,10 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   }
   let after: Record<string, unknown>[] = [];
   try { after = await listRecipes(session); } catch { /* read-back failed → unverified */ }
-  return await finish(ctx, conn, v.id, key, Number(r.tableId), p, rec?.title ?? "", after, "created");
+  return await finish(ctx, conn, v.id, key, Number(r.tableId), p, sendName, after, "created", !scaled);
 }
 
-async function finish(ctx: Ctx, conn: Conn, versionId: string, key: string, tableId: number, p: Params, title: string, list: Record<string, unknown>[], how: string) {
+async function finish(ctx: Ctx, conn: Conn, versionId: string, key: string, tableId: number, p: Params, title: string, list: Record<string, unknown>[], how: string, keepMapping = true) {
   const stored = list.find(x => Number(x.tableId) === tableId);
   const cmp = stored ? compare(p, title, stored) : null;
   const share = shareFor(stored, tableId);
@@ -394,11 +412,14 @@ async function finish(ctx: Ctx, conn: Conn, versionId: string, key: string, tabl
   const verified = !!cmp?.allMatch;
   const status = verified ? "synced_verified" : "synced_unverified";
   const diffs = cmp ? cmp.rows.filter(r => !r.ok) : [{ field: "readback", sent: "recipe", stored: "not_found", ok: false }];
-  await svc.from("external_recipe_mappings").upsert({ household_id: ctx.householdId, recipe_version_id: versionId, connection_id: conn.id, external_recipe_id: String(tableId),
+  if (keepMapping) await svc.from("external_recipe_mappings").upsert({ household_id: ctx.householdId, recipe_version_id: versionId, connection_id: conn.id, external_recipe_id: String(tableId),
     share_url: share, verified, share_verified: shareOk, diffs, created_by: ctx.uid, updated_at: new Date().toISOString() }, { onConflict: "recipe_version_id,connection_id" });
   await svc.from("sync_jobs").update({ status, external_recipe_id: String(tableId), share_url: share, report: { how, rows: cmp?.rows ?? null, share_verified: shareOk }, error: null, updated_at: new Date().toISOString() }).eq("idempotency_key", key);
+  if (!(await svc.from("sync_jobs").select("id").eq("idempotency_key", key).maybeSingle()).data) {
+    await svc.from("sync_jobs").insert({ household_id: ctx.householdId, recipe_version_id: versionId, connection_id: conn.id, idempotency_key: key, status, external_recipe_id: String(tableId), share_url: share, attempts: 0, requested_by: ctx.uid, report: { how } });
+  }
   log("sync.done", { status, how, share_verified: shareOk });
-  return { status, share_url: share, share_verified: shareOk, diffs };
+  return { status, share_url: share, share_verified: shareOk, diffs, reused: how === "reused" };
 }
 
 /** Live end-to-end test: list → create a clearly-named test recipe → read back → compare → resolve its share link. */
