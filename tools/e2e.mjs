@@ -230,6 +230,16 @@ try {
   { const m = await A.locator('.card .mode-seg button[aria-pressed=true]').innerText(); const ice = await A.locator('input[aria-label="الثلج بالجرام"]').inputValue();
     const hot = await A.locator('.stat.hotw b').innerText();
     rec('real iced xBloom link → iced, 135 ml hot, 153 g ice suggested (editable)', m.includes('بارد') && ice === '153' && hot === '135', `${m}/${hot}/${ice}`); }
+  // tried it before → save, then rate straight from the recipe page (no brew flow, no stock taken)
+  await A.getByRole('button', { name: 'حفظ الوصفة' }).click();
+  await waitText(A, 'جرّبتها قبل؟ قيّمها', 20000);
+  await A.getByRole('button', { name: 'جرّبتها قبل؟ قيّمها' }).click();
+  await waitText(A, 'كيف طلعت القهوة؟');
+  await A.locator('.sheet button', { hasText: 'ممتازة' }).first().click();
+  await A.locator('.sheet-foot button', { hasText: 'حفظ' }).click();
+  await A.waitForTimeout(1500);
+  { const ok = await A.locator('.card .tag', { hasText: 'ممتازة' }).count(); const brewed = await A.getByText('حُضّرت 1 مرة').count();
+    rec('rate a recipe tried before (from a link) without brewing', ok > 0 && brewed > 0, `tag=${ok} brewed=${brewed}`); }
 
   // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
   await A.goto(APP + '/#/home'); await A.reload(); await A.waitForTimeout(800);

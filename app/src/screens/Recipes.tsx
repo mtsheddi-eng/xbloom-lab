@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { supabase, type Recipe, type Version } from '../lib/supabase';
+import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, sharedTaste, rankRecipesForCoffee, suggestCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
@@ -10,7 +10,7 @@ import { recipeToJson, recipeToText } from '../domain/format';
 import { Avatar, Empty, Field, Seg, Sheet, Who, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { IssueList, NumInput, RecipeEditor } from './RecipeEditor';
-import { BrewSheet } from './Brew';
+import { BrewSheet, TastingSheet } from './Brew';
 import { BrewPlan, CupAmount, ModeSwitch, useBrewView } from './BrewPlan';
 import { cupMl, cupRatio, derive } from '../domain/brew';
 import { OriginLine } from '../ui/Origin';
@@ -566,6 +566,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   const [tagEdit, setTagEdit] = useState<string[] | null>(null);
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [rateBrew, setRateBrew] = useState<Brew | null>(null);
   const setEditing = (p: RecipeParams | null) => { if (p && !editing && r) setEditRev(r.revision); setEditingRaw(p); };
   if (!r) return <Empty icon={<I.Search size={28} />} title="الوصفة غير موجودة"><button className="btn" onClick={() => go('recipes')}>رجوع</button></Empty>;
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
@@ -603,6 +604,19 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
     } catch (e) { toast(xbMessage(e), 'err'); } finally { setImportBusy(false); }
   };
 
+  /** Tried it before (e.g. from an xBloom link)? Log that past brew — no stock taken — and rate it straight away. */
+  const ratePast = () => run(async () => {
+    if (!v) return false;
+    const eq = d.equipment.find(e => e.is_default) ?? null;
+    const { data, error } = await supabase.from('brew_sessions').insert({ household_id: r.household_id, recipe_id: r.id, recipe_version_id: v.id, lot_id: null, dose_g: v.params.doseG,
+      equipment_snapshot: { ...(eq ?? {}), brewed: { mode: v.params.mode, doseG: v.params.doseG, brewWaterMl: v.params.brewWaterMl, iceG: v.params.iceG, grindSize: v.params.grindSize, derived: false, past: true } } }).select('*').single();
+    if (error) throw error;
+    const { error: ce } = await supabase.rpc('confirm_brew', { p_session_id: data.id, p_allow_shortfall: true });
+    if (ce) throw ce;
+    await d.reload(['brews']);
+    setRateBrew({ ...(data as Brew), status: 'brewed' });
+    return false;
+  });
   const toggleFav = () => run(async () => {
     const { error } = fav ? await supabase.from('favorites').delete().eq('recipe_id', r.id).eq('user_id', d.uid!)
       : await supabase.from('favorites').insert({ user_id: d.uid, recipe_id: r.id, household_id: r.household_id });
@@ -689,6 +703,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
             </div>
           </div>))}
       {brews.length > 0 && <div className="small muted">حُضّرت {brews.length} مرة · آخرها {relTime(brews[0].created_at)}</div>}
+      {v && !myLast && <button className="btn block" style={{ marginTop: 10 }} disabled={busy} onClick={ratePast}><I.Star size={18} />جرّبتها قبل؟ قيّمها</button>}
     </div>
 
     {v && myLast && (() => {
@@ -718,6 +733,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
     {v && P && <div className="sticky-cta"><button className="btn primary block big" disabled={amountIssues.some(x => x.severity === 'error')} onClick={() => setBrewing(true)}><I.Dripper size={22} />حضّر{changed ? <span style={{ fontWeight: 500 }}>{P.mode !== v.params.mode ? (P.mode === 'iced' ? ' بارد' : ' حار') : ''} · <span className="num">{P.doseG}</span> غ</span> : null}</button></div>}
     {v && <div style={{ height: 104 }} aria-hidden />}
 
+    {rateBrew && <TastingSheet brew={rateBrew} onClose={() => setRateBrew(null)} />}
     <Sheet open={!!editing} onClose={() => setEditingRaw(null)} title={v ? 'تعديل الوصفة' : 'إضافة الإعدادات'}
       footer={editing && <div className="stack">
         {v && <div className="small"><b>ما تغيّر:</b> {diffSummary(v.params, editing)}</div>}
