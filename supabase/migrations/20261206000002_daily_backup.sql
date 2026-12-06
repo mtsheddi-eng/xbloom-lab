@@ -1,5 +1,5 @@
 -- Daily in-database snapshot of household data (no secrets). Keeps the last 14 automatic copies.
--- NOTE: pending approval — not yet applied to the live project.
+-- Applied 2026-12-06. Runs daily at 00:17 UTC (03:17 Riyadh).
 create extension if not exists pg_cron;
 create schema if not exists backup;
 revoke all on schema backup from public, anon, authenticated;
