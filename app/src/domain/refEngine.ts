@@ -292,7 +292,7 @@ export function suggest(input: {
     const refRoast = used.map(x => classifyRoast(x.coffee?.roast_level)).filter((v): v is number => v != null);
     if (tp.roast != null && refRoast.length) {
       const d = Math.round(refRoast.reduce((a, b) => a + b, 0) / refRoast.length - tp.roast);
-      if (d) { tMean += d; notes.push(`تحميص محصولك ${d > 0 ? 'أفتح' : 'أغمق'} من المراجع: الحرارة ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
+      if (d) { tMean += d; notes.push(`تحميص محصولك ${d > 0 ? 'أفتح' : 'أغمق'} من الوصفات المشابهة: الحرارة ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
     }
     const shift = tMean - meanTemp(base);
     const hotBase: RecipeParams = base.mode === 'iced'

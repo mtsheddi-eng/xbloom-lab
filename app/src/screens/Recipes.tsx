@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Recipe, type Version } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, sharedTaste, rankRecipesForCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, sharedTaste, rankRecipesForCoffee, suggestCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, scaleToDose, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe, requestTemplate, type ParseResult } from '../domain/parse';
@@ -185,9 +185,11 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const tpl = useTemplate();
   const { busy, run } = useAction();
   const oursFor = (cid: string) => cid && d.uid ? rankRecipesForCoffee(d, d.uid, cid).filter(x => x.recipe.current_version_id) : [];
+  // the brew tab opens on today's suggested coffee (fresh, in stock, liked), else the first one
+  const [startCoffee] = useState(() => coffeeId ?? (saveOnly ? '' : (d.uid ? suggestCoffee(d, d.uid, d.prefs)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? ''));
   const [mode, setMode] = useState<AddMode>(() => {
     if ((['ours', 'paste', 'link', 'manual', 'ref'] as string[]).includes(initialMode ?? '')) return initialMode as AddMode;
-    return !saveOnly && coffeeId && oursFor(coffeeId).length ? 'ours' : 'ref';
+    return !saveOnly && startCoffee && oursFor(startCoffee).length ? 'ours' : 'ref';
   });
   const [pick, setPick] = useState<string | null>(null);
   const [brewing, setBrewing] = useState(false);
@@ -203,7 +205,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const [smartErr, setSmartErr] = useState<string | null>(null);
   const [refDose, setRefDose] = useState<number>(() => initialDose && Number.isFinite(initialDose) ? initialDose : d.prefs.doseG);
   const [title, setTitle] = useState('');
-  const [coffee, setCoffee] = useState(() => coffeeId ?? (saveOnly ? '' : d.coffees.find(c => !c.archived_at)?.id ?? ''));
+  const [coffee, setCoffee] = useState(startCoffee);
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
@@ -320,7 +322,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const previewing = mode === 'paste' || (mode === 'link' && !!imported) || mode === 'ref';
 
   const saveStructured = (allowDuplicate = false, brewAfter = false) => mode === 'ref' && sug ? create({
-    title, source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'مقترح من المراجع',
+    title, source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'وصفة مقترحة',
     params: canonical(params), mode: params.mode, goal, explanation: [smart ? `${sug.label} + تعديل ذكي` : sug.label, ...sug.notes, ...(smart?.reason ? [`تعديل ذكي: ${smart.reason}`] : [])].join('\n'),
     equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
     change_summary: allowDuplicate ? 'تجربة بنفس إعدادات وصفة موجودة' : null,
@@ -393,7 +395,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
       </>}
 
       {mode === 'ref' && <div className="stack">
-        {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول فوق، ونجهّز لك وصفة من وصفات المحمصة ووصفاتكم وتقييماتكم.</span></div> : <>
+        {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>{coffees.length ? 'اختر المحصول فوق، ونجهّز لك وصفة من وصفات المحمصة ووصفاتكم وتقييماتكم.' : 'أضف محصولك من «محصول جديد» فوق، ونجهّز لك وصفته.'}</span></div> : <>
           <Field label="كمية البن (غ)">
             <div className="row">
               <button type="button" className="icon-btn soft" aria-label="أقل" onClick={() => setRefDose(x => Math.max(SAFE.doseG.min, Math.round((Number.isFinite(x) ? x : d.prefs.doseG) - 1)))}><I.Minus /></button>
@@ -579,7 +581,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
     <div className="card stack">
       <div className="row wrap" style={{ gap: 6 }}>
         {r.mode && <span className="tag">{r.mode === 'iced' ? 'بارد' : 'حار'}</span>}
-        <span className="tag">{r.source_label === 'مقترح من المراجع' ? r.source_label : SOURCE_AR[r.source_type] ?? r.source_type}</span>
+        <span className="tag">{r.source_label === 'مقترح من المراجع' || r.source_label === 'وصفة مقترحة' ? 'وصفة مقترحة' : SOURCE_AR[r.source_type] ?? r.source_type}</span>
         {r.kind === 'link_only' && <span className="tag warn">رابط فقط — الإعدادات غير مستوردة</span>}
         {v && <span className="tag">الإصدار {v.version_no}</span>}
         {xmap && <span className={`tag ${xmap.verified ? 'ok' : 'warn'}`}><I.LinkI size={12} />{xmap.verified ? 'في xBloom' : 'في xBloom (دون تحقق كامل)'}</span>}

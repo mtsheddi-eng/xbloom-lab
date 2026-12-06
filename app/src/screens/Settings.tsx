@@ -4,11 +4,13 @@ import { useStore } from '../lib/store';
 import { Avatar, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
 import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
+import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
 import { SAFE } from '../domain/recipe';
 
 
 export function SettingsScreen() {
+  const labOn = useLabEnabled();
   const d = useStore();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -105,8 +107,8 @@ export function SettingsScreen() {
     <div className="card stack">
       <XbloomCard />
       <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} />
-      <div className="row between"><b>المختبر الذكي</b><span className="tag">غير مفعّل</span></div>
-      <p className="muted small" style={{ margin: 0 }}>اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه. لما نفعّله: يقرأ صور الأكياس، يبتكر وصفات، ويفسر نتائج التذوق — بميزانية شهرية مشتركة واضحة.</p>
+      <div className="row between"><b>المختبر الذكي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'مفعّل' : 'غير مفعّل'}</span></div>
+      <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة بزر «تحسين ذكي». اختياري — كل شيء ثاني يشتغل بدونه.' : 'اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه.'}</p>
     </div>
 
     <div className="section-t">البيانات</div>

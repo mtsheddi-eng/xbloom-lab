@@ -90,7 +90,7 @@ export function HomeScreen() {
       <h3 style={{ margin: 0 }}>نبدأ؟</h3>
       <div className="steps">
         <div className="step"><div className="grow"><b>أضف محصول</b><div className="small muted">صوّر الكيس، أو الصق بياناته من مساعدك، أو اكتبها.</div></div></div>
-        <div className="step"><div className="grow"><b>أضف وصفة</b><div className="small muted">اطلبها من ChatGPT أو Claude والصقها، أو احفظ رابط xBloom.</div></div></div>
+        <div className="step"><div className="grow"><b>جهّز وصفة</b><div className="small muted">نقترح لك وحدة من بيانات المحصول، أو الصق رابط xBloom أو رد مساعدك.</div></div></div>
         <div className="step"><div className="grow"><b>حضّر وقيّم</b><div className="small muted">كل واحد يقيّم بذائقته، والتطبيق يتعلّم منكم.</div></div></div>
       </div>
       <button className="btn block" onClick={() => go('brew')}><I.Cup size={18} />جهّز أول وصفة</button>

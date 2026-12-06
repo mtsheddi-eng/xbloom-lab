@@ -147,7 +147,7 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
   const other = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id !== d.uid);
   const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? null);
   const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
-  const [stars, setStars] = useState<number | null>(mine?.stars ?? null);
+  const stars = mine?.stars ?? null; // stars kept for older tastings; verdict + descriptors are enough
   const [note, setNote] = useState(mine?.note ?? '');
   const [busy, setBusy] = useState(false);
   const r = d.recipes.find(x => x.id === brew.recipe_id);
@@ -171,14 +171,14 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
       <div className="stack">
         <div className="muted small">{r?.title}</div>
         <div className="pill-verdict">{(['great', 'ok', 'needs_work'] as const).map(v =>
-          <button key={v} aria-pressed={verdict === v} onClick={() => setVerdict(v)}>{v === 'great' ? <I.Star size={20} filled /> : v === 'ok' ? <I.Check size={20} /> : <I.Pencil size={20} />}{VERDICT_AR[v]}</button>)}
+          <button key={v} aria-pressed={verdict === v} onClick={() => { setVerdict(v); const keep = v === 'great' ? ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'] : DESCRIPTORS.filter(x => !['متوازنة', 'واضحة'].includes(x)); setDesc(ds => ds.filter(x => keep.includes(x))); }}>{v === 'great' ? <I.Star size={20} filled /> : v === 'ok' ? <I.Check size={20} /> : <I.Pencil size={20} />}{VERDICT_AR[v]}</button>)}
         </div>
-        <div className="chips" style={{ margin: 0 }}>{DESCRIPTORS.map(x =>
-          <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
-        </div>
-        <div className="row stars" aria-label="نجوم (اختياري)">{[1, 2, 3, 4, 5].map(n =>
-          <button key={n} className={stars && n <= stars ? 'on' : ''} aria-label={`${n} نجوم`} onClick={() => setStars(s => s === n ? null : n)}><I.Star size={26} filled={!!stars && n <= stars} /></button>)}
-          <span className="small muted">اختياري</span></div>
+        {verdict && <div>
+          <div className="muted small" style={{ marginBottom: 6 }}>{verdict === 'great' ? 'وش عجبك؟ (اختياري)' : 'وش لاحظت؟ يساعدنا نعدّلها لك'}</div>
+          <div className="chips" style={{ margin: 0 }}>{(verdict === 'great' ? ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'] : DESCRIPTORS.filter(x => !['متوازنة', 'واضحة'].includes(x))).map(x =>
+            <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
+          </div>
+        </div>}
         <Field label="ملاحظة (اختياري)"><textarea style={{ minHeight: 70 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} /></Field>
         {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} /> قيّمها {d.profileOf(other.user_id)?.display_name}: {VERDICT_AR[other.verdict]} — تقييمك مستقل.</div>}
       </div>

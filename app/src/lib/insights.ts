@@ -23,9 +23,6 @@ export function lotLabel(l: Lot | undefined): string {
 }
 export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
 
-export function tastingsForBrew(d: Pick<Data, 'tastings'>, brewId: string): Tasting[] {
-  return d.tastings.filter(t => t.brew_session_id === brewId);
-}
 export function brewsForRecipe(d: Pick<Data, 'brews'>, recipeId: string): Brew[] {
   return d.brews.filter(b => b.recipe_id === recipeId && b.status === 'brewed');
 }
@@ -108,11 +105,6 @@ export function relTime(iso: string): string {
 export function brewTarget(d: Data, uid: string, coffeeId: string): { recipe: Recipe; why: string } | null {
   return rankRecipesForCoffee(d, uid, coffeeId).find(x => x.recipe.current_version_id) ?? null;
 }
-/** Route for «حضّر»: brew the best recipe, or build one from references and brew right after saving. */
-export const brewRoute = (d: Data, uid: string, coffeeId: string) => {
-  const t = brewTarget(d, uid, coffeeId);
-  return t ? `recipe/${t.recipe.id}?brew=1` : `brew?coffee=${coffeeId}`;
-};
 
 /** How a recipe sits with the two of us, in one short phrase (from each person's latest tasting). */
 export type Shared = 'both' | 'me' | 'partner' | 'fix' | 'untried' | 'mixed';
