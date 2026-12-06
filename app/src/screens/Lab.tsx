@@ -8,6 +8,7 @@ import { useTemplate } from './Recipes';
 import { Thumb } from './Coffees';
 import { GOALS, type Goal } from '../domain/refEngine';
 import { SAFE } from '../domain/recipe';
+import { useLabEnabled } from '../lib/lab';
 
 /** Lab: one clear flow (coffee → amount → taste → recipe), everything else one tap away. */
 export function LabScreen() {
@@ -18,6 +19,7 @@ export function LabScreen() {
   const [coffee, setCoffee] = useState(coffees[0]?.id ?? '');
   const [dose, setDose] = useState(d.prefs.doseG);
   const [goal, setGoal] = useState<Goal>('متوازنة');
+  const labOn = useLabEnabled();
   const [askOpen, setAskOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const ratio = d.prefs.brewWaterMl / d.prefs.doseG;
@@ -50,7 +52,7 @@ export function LabScreen() {
 
     <div className="card stack lab-main">
       <div>
-        <h3 style={{ margin: 0 }}>وصفة لمحصولك</h3>
+        <div className="row between"><h3 style={{ margin: 0 }}>وصفة لمحصولك</h3>{labOn && <span className="tag ok"><I.Sparkle size={14} />المختبر الذكي</span>}</div>
         <p className="small muted" style={{ margin: '4px 0 0' }}>من وصفات المحمصة المحفوظة وتجاربكم وتقييماتكم.</p>
       </div>
 
@@ -107,7 +109,7 @@ export function LabScreen() {
 
     <Sheet open={bagOpen} onClose={() => setBagOpen(false)} title="كيس جديد">
       <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>اكتب البيانات بنفسك، أو انسخ طلب القراءة وأرسله مع صورة الكيس لمساعدك ثم الصق الرد.</p>
+        <p className="small muted" style={{ margin: 0 }}>{labOn ? 'صوّر الكيس من «محصول جديد» ونعبّي البيانات تلقائيًا، أو اكتبها بنفسك.' : 'اكتب البيانات بنفسك، أو انسخ طلب القراءة وأرسله مع صورة الكيس لمساعدك ثم الصق الرد.'}</p>
         <div className="grid2">
           <button className="btn primary" onClick={() => go('coffees?add=1')}><I.Plus size={18} />محصول جديد</button>
           <button className="btn" onClick={async () => { await copyText(coffeeTemplate()); toast('تم نسخ طلب القراءة'); }}><I.Copy size={18} />طلب القراءة</button>

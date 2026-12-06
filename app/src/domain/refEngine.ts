@@ -327,3 +327,13 @@ function describeShared(r: RankedRef, tp: Profile): string {
   if (r.shared.includes('roast') && tp.roast != null) out.push(`تحميص ${ROAST_AR[tp.roast]}`);
   return out.slice(0, 3).join(' · ');
 }
+
+/** Apply a small, already-bounded adjustment (e.g. from the smart lab) on top of a suggestion; result stays machine-valid. */
+export interface SmartTweak { grind: number; temp: number; ratio: number; bloomPause: number }
+export function applyTweak(p: RecipeParams, t: SmartTweak): RecipeParams {
+  const grind = clamp(Math.round(t.grind) || 0, -4, 4), temp = clamp(Math.round(t.temp) || 0, -3, 3);
+  const ratio = clamp(t.ratio || 0, -1.5, 1.5), bloom = clamp(Math.round(t.bloomPause) || 0, -15, 15);
+  let q = ratio ? resize(p, p.doseG, p.brewWaterMl / p.doseG + ratio) : p;
+  q = { ...q, grindSize: q.grindSize + grind, pours: q.pours.map((x, i) => ({ ...x, temperatureC: x.temperatureC + temp, pauseAfterS: i === 0 ? x.pauseAfterS + bloom : x.pauseAfterS })) };
+  return fit(q);
+}

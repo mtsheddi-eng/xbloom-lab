@@ -68,6 +68,11 @@ await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [`sb-${REF}-auth
 await ctx.route(/supabase\.co/, async route => {
   const url = new URL(route.request().url());
   const m = url.pathname.match(/\/rest\/v1\/(\w+)/);
+  if (url.pathname.endsWith('/functions/v1/lab') && !EMPTY) {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (body.action === 'status') return route.fulfill({ json: { ok: true, enabled: true } });
+    if (body.action === 'refine') return route.fulfill({ json: { ok: true, tweak: { grind: -2, temp: 1, ratio: 0, bloomPause: 0 }, reason: 'طحن أنعم قليلًا وحرارة أعلى لإبراز الحلاوة' } });
+  }
   if (url.pathname.includes('/auth/v1/user')) return route.fulfill({ json: { id: A, email: 'a@test.local', aud: 'authenticated', role: 'authenticated' } });
   if (m) {
     let t = T[m[1]];
@@ -166,6 +171,17 @@ if (!EMPTY) {
   await page.goto(`http://localhost:${PORT}/#/lab`); await page.reload(); await page.waitForTimeout(400);
   await page.click('text=اسأل مساعدك'); await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${W}_lab_ask.png` });
+}
+// smart lab refine on top of the reference suggestion
+if (!EMPTY) {
+  await go('recipes/new?coffee=c1&mode=ref', 'smart', async () => {
+    const g0 = await page.locator('.row.wrap.small.muted').first().textContent();
+    await page.click('text=تحسين ذكي'); await page.waitForTimeout(500);
+    const g1 = await page.locator('.row.wrap.small.muted').first().textContent();
+    if (!(await page.locator('text=تعديل ذكي:').count())) errors.push(`${W} smart: reason not shown`);
+    if (g0 === g1) errors.push(`${W} smart: tweak not applied`);
+    if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} smart: cannot save`);
+  });
 }
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);

@@ -14,7 +14,8 @@ import { BrewSheet } from './Brew';
 import { CoffeeForm } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { applyTweak, GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting, type SmartTweak } from '../domain/refEngine';
+import { lab, labMessage, useLabEnabled } from '../lib/lab';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -175,6 +176,11 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const [mode, setMode] = useState<AddMode>(() => initialMode === 'ref' || (coffeeId && !initialMode) ? 'ref' : 'paste');
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [autoTitle, setAutoTitle] = useState('');
+  const labOn = useLabEnabled();
+  const [smart, setSmart] = useState<{ tweak: SmartTweak; reason: string } | null>(null);
+  const [smartNote, setSmartNote] = useState('');
+  const [smartBusy, setSmartBusy] = useState(false);
+  const [smartErr, setSmartErr] = useState<string | null>(null);
   const [refDose, setRefDose] = useState<number>(() => initialDose && Number.isFinite(initialDose) ? initialDose : d.prefs.doseG);
   const [title, setTitle] = useState('');
   const [coffee, setCoffee] = useState(coffeeId ?? '');
@@ -259,10 +265,25 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal]);
   // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
-  const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
+  const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}|${JSON.stringify(smart)}` : '';
+  useEffect(() => { setSmart(null); setSmartErr(null); }, [coffeeObj?.id, goal]);
+  const runSmart = async () => {
+    if (!sug || !coffeeObj) return;
+    setSmartBusy(true); setSmartErr(null);
+    try {
+      const ids = new Map(sug.refs.map(x => [x.recipe.id, x.recipe.title]));
+      const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
+      const feedback = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); const title = rid && ids.get(rid);
+        return title ? [{ recipe: title, by: t.user_id === d.uid ? 'me' : 'partner', verdict: t.verdict, descriptors: t.descriptors, note: t.note }] : []; }).slice(-12);
+      const c = coffeeObj;
+      const r = await lab<{ tweak: SmartTweak; reason: string }>({ action: 'refine', goal, doseG: sug.params.doseG, params: sug.params, basis: sug.label, note: smartNote.trim() || undefined, feedback,
+        coffee: { name: c.name, roaster: c.roaster, country: c.country, region: c.region, variety: c.variety, process: c.process, roast_level: c.roast_level, altitude: c.altitude, flavor_notes: c.flavor_notes } });
+      setSmart({ tweak: r.tweak, reason: r.reason });
+    } catch (e) { setSmartErr(labMessage(e)); } finally { setSmartBusy(false); }
+  };
   useEffect(() => {
     if (!sug || !coffeeObj) return;
-    setParams(sug.params); setParsed(null); setEditOpen(false); setDupe(null);
+    setParams(smart ? applyTweak(sug.params, smart.tweak) : sug.params); setParsed(null); setEditOpen(false); setDupe(null);
     const t = `${coffeeObj.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} — ${goal === 'متوازنة' ? 'مقترح' : goal}`;
     if (!title.trim() || title === autoTitle) { setTitle(t); setAutoTitle(t); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,7 +293,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
 
   const saveStructured = (allowDuplicate = false) => mode === 'ref' && sug ? create({
     title, source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'مقترح من المراجع',
-    params: canonical(params), mode: params.mode, goal, explanation: [sug.label, ...sug.notes].join('\n'),
+    params: canonical(params), mode: params.mode, goal, explanation: [smart ? `${sug.label} + تعديل ذكي` : sug.label, ...sug.notes, ...(smart?.reason ? [`تعديل ذكي: ${smart.reason}`] : [])].join('\n'),
     equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
     change_summary: allowDuplicate ? 'تجربة بنفس إعدادات وصفة موجودة' : null,
   }) : create({
@@ -358,6 +379,15 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
               </button>)}
             </div>}
             {sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => <li key={n}>{n}</li>)}</ul>}
+            {labOn && <div className="smart stack" style={{ gap: 8 }}>
+              {smart
+                ? <div className="issue okay"><I.Sparkle size={18} /><span className="grow">تعديل ذكي: {smart.reason || 'أبقاها كما هي'}</span><button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setSmart(null)}>تراجع</button></div>
+                : <>
+                  <input dir="auto" value={smartNote} onChange={e => setSmartNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمختبر الذكي (اختياري): حسيتها مسطحة…" />
+                  <button className="btn block" disabled={smartBusy} onClick={runSmart}>{smartBusy ? <span className="spinner" /> : <><I.Sparkle size={18} />تحسين ذكي</>}</button>
+                </>}
+              {smartErr && <div className="issue error"><I.Alert size={18} /><span>{smartErr}</span></div>}
+            </div>}
             {sug.basis !== 'reference' && <p className="small muted" style={{ margin: 0 }}>إذا عندك وصفة المحمصة أو رابط xBloom لهذا المحصول، احفظه من «حفظ رابط» ويصير المرجع الأول تلقائيًا.</p>}
           </>}
         </>}

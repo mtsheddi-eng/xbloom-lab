@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyProcess, classifyRoast, kindOf, profileOf, rankReferences, similarity, suggest, type RefCoffee, type RefRecipe, type RefTasting } from './refEngine';
+import { applyTweak, classifyProcess, classifyRoast, kindOf, profileOf, rankReferences, similarity, suggest, type RefCoffee, type RefRecipe, type RefTasting } from './refEngine';
 import { hasErrors, validate, type RecipeParams } from './recipe';
 
 // the household's real coffees (shape as stored)
@@ -139,5 +139,17 @@ describe('suggest', () => {
       expect(s.params.doseG).toBe(31);
       expect(hasErrors(validate(s.params))).toBe(false);
     }
+  });
+});
+
+describe('smart tweak stays bounded and valid', () => {
+  it('clamps out-of-range adjustments and keeps the recipe valid', () => {
+    const base = suggest({ target: C.guji, coffees, recipes: [], tastings: [], uid: 'u1', doseG: 18 }).params;
+    const q = applyTweak(base, { grind: 40, temp: 30, ratio: 9, bloomPause: 999 });
+    expect(q.grindSize - base.grindSize).toBe(4);
+    expect(q.pours[0].temperatureC).toBeLessThanOrEqual(95);
+    expect(q.brewWaterMl).toBe(Math.round(18 * (base.brewWaterMl / 18 + 1.5)));
+    expect(hasErrors(validate(q))).toBe(false);
+    expect(applyTweak(base, { grind: 0, temp: 0, ratio: 0, bloomPause: 0 })).toEqual(base);
   });
 });

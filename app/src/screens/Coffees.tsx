@@ -3,6 +3,7 @@ import { supabase, type Coffee, type Lot } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { activeLot, daysSince, fmtG, rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
+import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { arError } from '../lib/errors';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
@@ -94,6 +95,9 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const [kept, setKept] = useState<string[]>(coffee?.photo_paths ?? []); // existing photos still attached
   const [paste, setPaste] = useState('');
+  const labOn = useLabEnabled();
+  const [readInfo, setReadInfo] = useState<{ busy?: boolean; msg?: string; err?: boolean } | null>(null);
+  const [readFor, setReadFor] = useState('');
   const [pasteInfo, setPasteInfo] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Coffee | null>(null);
   // the version this form was opened on — realtime updates must not silently become our base (A04)
@@ -101,7 +105,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
+    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
   }
   useEffect(() => () => photos.forEach(p => URL.revokeObjectURL(p.url)), [photos]);
   const set = (k: string, v: string) => { setF(s => ({ ...s, [k]: v })); setSrcs(s => ({ ...s, [k]: 'user' })); };
@@ -112,6 +116,34 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
     const next = [...(list ?? [])].filter(x => x.type.startsWith('image/')).slice(0, Math.max(0, room)).map(file => ({ file, url: URL.createObjectURL(file) }));
     setPhotos(p => [...p, ...next]);
   };
+  const fillFields = (fields: CoffeeFields, found: string[], src: string, onlyEmpty = false) => {
+    const keep = (k: string) => !onlyEmpty || !f[k]?.trim();
+    const pick = (k: string, v: unknown) => (v != null && v !== '' && keep(k) ? { [k]: String(v) } : {});
+    setF(s => ({
+      ...s,
+      ...Object.assign({}, ...ALL.map(([k]) => pick(k as string, fields[k as keyof CoffeeFields]))),
+      ...pick('name', fields.name),
+      ...(fields.flavor_notes && keep('notes') ? { notes: fields.flavor_notes.join('، ') } : {}),
+      ...pick('source_url', fields.source_url), ...pick('roast_date', fields.roast_date), ...pick('bag_weight_g', fields.bag_weight_g),
+    }));
+    setSrcs(s => ({ ...s, ...Object.fromEntries(found.filter(k => keep(k === 'flavor_notes' ? 'notes' : k)).map(k => [k === 'flavor_notes' ? 'notes' : k, src])) }));
+  };
+  // smart lab: read the bag photo automatically as soon as it is added (fields stay editable; nothing is saved until «حفظ»)
+  const photoSig = photos.map(p => p.url).join('|');
+  useEffect(() => {
+    if (!labOn || method !== 'photo' || !photos.length || coffee || photoSig === readFor) return;
+    setReadFor(photoSig); setReadInfo({ busy: true });
+    (async () => {
+      try {
+        const images = await Promise.all(photos.map(p => toBase64Jpeg(p.file)));
+        const r = await lab<{ fields: CoffeeFields }>({ action: 'read_bag', images });
+        const found = Object.keys(r.fields);
+        fillFields(r.fields, found, 'bag', true);
+        setReadInfo({ msg: found.length ? `قرأت ${found.length} معلومة من الكيس. راجعها قبل الحفظ.` : 'ما لقيت بيانات واضحة في الصورة. اكتبها تحت.' });
+      } catch (e) { setReadInfo({ msg: labMessage(e), err: true }); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labOn, method, photoSig]);
   const applyPaste = (text: string) => {
     setPaste(text);
     const r = parseCoffee(text);
@@ -207,7 +239,9 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
             <div key={p.url} className="photo" style={{ backgroundImage: `url(${p.url})` }}><button aria-label="إزالة الصورة" onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))}><I.Close size={16} /></button></div>)}</div>}
           {photos.length + kept.length < 2 && <label className="drop"><I.Camera size={28} />{photos.length + kept.length ? 'أضف صورة ثانية' : 'صوّر الكيس أو اختر صورة'}<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
-          {method === 'photo' && <div className="banner info small"><I.Info size={18} /><span>القراءة التلقائية للكيس تأتي مع المختبر الذكي. الحين: اكتب الاسم تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}
+          {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'أقرأ الكيس…' : readInfo.msg}</span></div>}
+          {method === 'photo' && labOn && !photos.length && <div className="banner info small"><I.Sparkle size={18} /><span>صوّر الكيس ونعبّي البيانات تلقائيًا.</span></div>}
+          {method === 'photo' && !labOn && <div className="banner info small"><I.Info size={18} /><span>القراءة التلقائية للكيس تأتي مع المختبر الذكي. الحين: اكتب الاسم تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}
         </div>}
 
         {method === 'paste' && !coffee && <div className="stack">
