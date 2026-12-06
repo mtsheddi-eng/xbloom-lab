@@ -5,8 +5,14 @@ import type { XConnection, XJob, XMapping } from './xbloom';
 import { clearPhotoCache, syncPhotoCache } from './photos';
 import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
-export interface Prefs { doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string }
-export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true };
+/** Per person. `doseG`/`brewWaterMl` = my hot defaults; `iced` = my own iced defaults (grams, whole cup hot water + ice, ice share). */
+export interface Prefs { doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number } }
+export const DEFAULT_ICED = { doseG: 18, cupMl: 288, iceShare: 0.4 };
+export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true, iced: DEFAULT_ICED };
+/** My default amount for a mode: grams, and the water (hot) or whole cup (iced). */
+export const prefFor = (p: Prefs, mode: 'hot' | 'iced') => mode === 'iced'
+  ? { doseG: p.iced?.doseG ?? DEFAULT_ICED.doseG, cupMl: p.iced?.cupMl ?? DEFAULT_ICED.cupMl, iceShare: p.iced?.iceShare ?? DEFAULT_ICED.iceShare }
+  : { doseG: p.doseG, cupMl: p.brewWaterMl, iceShare: DEFAULT_ICED.iceShare };
 
 export interface Data {
   household: Household | null; members: Member[]; profiles: Profile[]; equipment: Equipment[];

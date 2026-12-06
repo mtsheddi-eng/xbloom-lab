@@ -27,5 +27,5 @@ export interface Recipe {
 }
 export interface Version { id: string; recipe_id: string; version_no: number; params: import('../domain/recipe').RecipeParams; fingerprint: string; goal: string | null; explanation: string | null; change_summary: string | null; equipment_snapshot: unknown; created_by: string | null; created_at: string }
 export interface Favorite { user_id: string; recipe_id: string }
-export interface Brew { id: string; household_id: string; recipe_id: string; recipe_version_id: string; lot_id: string | null; dose_g: number; status: 'pending' | 'brewed' | 'cancelled'; confirmed_at: string | null; confirmed_by: string | null; created_by: string | null; created_at: string }
+export interface Brew { id: string; household_id: string; recipe_id: string; recipe_version_id: string; lot_id: string | null; dose_g: number; status: 'pending' | 'brewed' | 'cancelled'; confirmed_at: string | null; confirmed_by: string | null; created_by: string | null; created_at: string; equipment_snapshot?: unknown }
 export interface Tasting { id: string; brew_session_id: string; user_id: string; verdict: 'great' | 'ok' | 'needs_work'; descriptors: string[]; stars: number | null; note: string | null; created_at: string; updated_at: string }

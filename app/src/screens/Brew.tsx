@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
-import { useStore } from '../lib/store';
+import { prefFor, useStore } from '../lib/store';
 import { activeLot, DESCRIPTORS, fmtG, lotLabel, relTime, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
@@ -9,16 +9,21 @@ import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, validate, type RecipeParams } from '../domain/recipe';
+import { steps } from '../domain/brew';
+import { BrewPlan, useBrewView } from './BrewPlan';
 
 /**
  * Brew flow without a proven xBloom link: we never fake a send.
  * The user brews from the official app (or by hand), then confirms here. Stock moves only on confirm.
  */
-/** `params`: the recipe scaled to another amount (same recipe, different grams/water). Sent to xBloom as-is; the saved recipe stays unchanged. */
+/** `params`: this brew's version of the recipe (other amount and/or hot ↔ iced), worked out on the recipe page.
+ *  Opened without it (home, coffee page), the sheet offers the same switch and starts on the user's own preferred mode.
+ *  Either way the saved recipe stays unchanged; xBloom gets exactly what is shown. */
 export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe; version: Version; params?: RecipeParams; onClose: () => void }) {
-  const P = params ?? version.params;
-  const scaled = P.doseG !== version.params.doseG || P.brewWaterMl !== version.params.brewWaterMl;
   const d = useStore();
+  const plan = useBrewView(version.params, params ? undefined : d.prefs.mode, prefFor(d.prefs, 'iced').iceShare);
+  const P = params ?? plan.P ?? version.params;
+  const scaled = P !== version.params;
   const toast = useToast();
   const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
@@ -46,9 +51,12 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
     if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
     setBusy(true);
     try {
+      const eq = d.equipment.find(e => e.is_default) ?? null;
       const { error } = await supabase.from('brew_sessions').insert({
         household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
-        dose_g: P.doseG, equipment_snapshot: d.equipment.find(e => e.is_default) ?? null,
+        dose_g: P.doseG,
+        // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
+        equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled } },
       });
       if (error) throw error;
       await d.reload(['brews']);
@@ -62,7 +70,11 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
       footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Cup size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
-        <div className="row wrap small" style={{ gap: 8 }}><span className="spec"><span className="num">{P.doseG}</span> غ</span><span className="spec"><span className="num">{P.brewWaterMl}</span> مل</span>{P.iceG > 0 && <span className="spec"><span className="num">{P.iceG}</span> غ ثلج</span>}{scaled && <span className="muted">كمية معدّلة لهذا التحضير — الوصفة الأصلية ما تتغير</span>}</div>
+        {params ? <div className="stack" style={{ gap: 6 }}>
+          <div className="row wrap small" style={{ gap: 8 }}><span className={`spec ${P.mode === 'iced' ? 'iced' : 'hot'}`}>{P.mode === 'iced' ? <><I.Snow size={12} /> بارد</> : <><I.Flame size={12} /> حار</>}</span><span className="spec"><span className="num">{P.doseG}</span> غ</span><span className="spec"><span className="num">{P.brewWaterMl}</span> مل ماء حار</span>{P.iceG > 0 && <span className="spec iced"><span className="num">{P.iceG}</span> غ ثلج</span>}</div>
+          <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
+          {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
+        </div> : plan.P && <BrewPlan orig={version.params} {...plan} P={plan.P} showSteps />}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>

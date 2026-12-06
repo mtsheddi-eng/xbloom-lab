@@ -13,12 +13,13 @@ export interface ParseResult {
 
 const ALIASES: Record<string, string> = {
   dose: 'doseG', dose_g: 'doseG', dosegrams: 'doseG', coffee_g: 'doseG', coffeeg: 'doseG',
-  brew_water_ml: 'brewWaterMl', water_ml: 'brewWaterMl', waterml: 'brewWaterMl', water: 'brewWaterMl', brewwater: 'brewWaterMl', brewwaterml: 'brewWaterMl',
-  ice_g: 'iceG', ice: 'iceG', iceg: 'iceG',
+  brew_water_ml: 'brewWaterMl', water_ml: 'brewWaterMl', hot_water_ml: 'brewWaterMl', hotwaterml: 'brewWaterMl', hot_water: 'brewWaterMl', hotwater: 'brewWaterMl', waterml: 'brewWaterMl', water: 'brewWaterMl', brewwater: 'brewWaterMl', brewwaterml: 'brewWaterMl',
+  ice_g: 'iceG', ice: 'iceG', iceg: 'iceG', ice_grams: 'iceG', icegrams: 'iceG', ice_ml: 'iceG', iceml: 'iceG',
   post_brew_water_ml: 'postBrewWaterMl', bypass_ml: 'postBrewWaterMl', postbrewwaterml: 'postBrewWaterMl', bypassml: 'postBrewWaterMl',
   grind_size: 'grindSize', grind: 'grindSize', grindsize: 'grindSize',
   grind_rpm: 'grindRpm', rpm: 'grindRpm', grindrpm: 'grindRpm',
   schema_version: 'schemaVersion', schemaversion: 'schemaVersion',
+  rinse: 'rinse', rinse_ml: 'rinse', rinseml: 'rinse', filter_rinse: 'rinse', filterrinse: 'rinse', rinse_water_ml: 'rinse', rinsewaterml: 'rinse',
   mode: 'mode', device: 'device', dripper: 'dripper', pours: 'pours', name: 'title', title: 'title',
 };
 const POUR_ALIASES: Record<string, keyof Pour> = {
@@ -28,6 +29,7 @@ const POUR_ALIASES: Record<string, keyof Pour> = {
   pattern: 'pattern',
   pause_seconds: 'pauseAfterS', pause: 'pauseAfterS', pause_after_s: 'pauseAfterS', pauseafters: 'pauseAfterS', wait: 'pauseAfterS',
 };
+const RINSE_RE = /rinse|pre-?wet|ترطيب الفلتر|شطف|غسل الفلتر/i;
 const norm = (k: string) => k.trim().toLowerCase().replace(/[\s-]/g, '_');
 const key = (k: string) => ALIASES[norm(k)] ?? ALIASES[norm(k).replace(/_/g, '')] ?? k;
 const pkey = (k: string) => POUR_ALIASES[norm(k)] ?? POUR_ALIASES[norm(k).replace(/_/g, '')] ?? (k as keyof Pour);
@@ -88,7 +90,12 @@ function fromObject(o: Record<string, unknown>): ParseResult {
       case 'doseG': case 'brewWaterMl': case 'iceG': case 'postBrewWaterMl': case 'grindSize': case 'grindRpm':
         (params as Record<string, unknown>)[k] = toNum(v); break;
       case 'pours':
-        if (Array.isArray(v)) params.pours = v.map(p => {
+        if (Array.isArray(v)) params.pours = v.filter(p => {
+          // a filter rinse is a separate xBloom recipe for us — never a pour of the coffee recipe
+          const isRinse = p && typeof p === 'object' && Object.values(p as Record<string, unknown>).some(x => typeof x === 'string' && RINSE_RE.test(x));
+          if (isRinse) notes.push('حذفنا صبة «ترطيب الفلتر» من الرد: تسويها بوصفة مستقلة في xBloom وما تدخل في ماء الوصفة.');
+          return !isRinse;
+        }).map(p => {
           const out: Partial<Pour> = {};
           if (p && typeof p === 'object') for (const [pk0, pv] of Object.entries(p as Record<string, unknown>)) {
             const pk = pkey(pk0);
@@ -99,6 +106,7 @@ function fromObject(o: Record<string, unknown>): ParseResult {
           return out;
         });
         break;
+      case 'rinse': notes.push('تجاهلنا «ترطيب الفلتر» في الرد: ما يدخل في الوصفة ولا في حساب الماء.'); break;
       default:
         if (!['explanation', 'goal', 'notes', 'reason'].includes(norm(k0))) notes.push(`حقل غير معروف تم تجاهله: ${k0}`);
     }
@@ -113,8 +121,8 @@ const LINE_FIELDS: { re: RegExp; k: keyof RecipeParams | 'title' }[] = [
   { re: /^(?:اسم الوصفة|الوصفة|الاسم|recipe|name|title)\s*[:：]\s*(.+)$/i, k: 'title' },
   { re: /^(?:النوع|نوع التحضير|mode|type)\s*[:：]\s*(.+)$/i, k: 'mode' },
   { re: /^(?:البن|كمية البن|الجرعة|dose|coffee)\s*[:：]\s*(.+)$/i, k: 'doseG' },
-  { re: /^(?:ماء التحضير|الماء|water|brew water)\s*[:：]\s*(.+)$/i, k: 'brewWaterMl' },
-  { re: /^(?:الثلج|ice)\s*[:：]\s*(.+)$/i, k: 'iceG' },
+  { re: /^(?:ماء التحضير|الماء الحار|ماء حار|الماء|hot water|water|brew water)(?:\s*\([^)]*\))?\s*[:：]\s*(.+)$/i, k: 'brewWaterMl' },
+  { re: /^(?:الثلج|ثلج|ice)(?:\s*\([^)]*\))?\s*[:：]\s*(.+)$/i, k: 'iceG' },
   { re: /^(?:ماء بعد التقطير|الماء المضاف|bypass|post[- ]brew water)\s*[:：]\s*(.+)$/i, k: 'postBrewWaterMl' },
   { re: /^(?:الطحنة|درجة الطحن|grind(?: size)?)\s*[:：]\s*(.+)$/i, k: 'grindSize' },
   { re: /^(?:سرعة المطحنة|rpm|grind rpm|grinder rpm)\s*[:：]\s*(.+)$/i, k: 'grindRpm' },
@@ -137,6 +145,7 @@ function fromText(text: string): ParseResult {
       else (params as Record<string, unknown>)[f.k] = toNum(val);
       continue;
     }
+    if (RINSE_RE.test(line)) { notes.push('تجاهلنا سطر «ترطيب الفلتر»: ما يدخل في الوصفة ولا في حساب الماء.'); continue; }
     // pour line: "1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث" or "Pour 1: 54ml, 93C, 3.0ml/s, spiral, pause 40s"
     const pm = line.match(/^(?:(?:الصبة|صبة|pour)\s*)?(\d+)\s*[).:：\-]\s*(.+)$/i);
     if (pm && /(مل|ml)/i.test(pm[2])) {
@@ -170,6 +179,12 @@ function finish(r: ParseResult): ParseResult {
   if (p.postBrewWaterMl === undefined) p.postBrewWaterMl = 0;
   if (!p.device) p.device = 'xbloom_studio';
   if (!p.dripper) p.dripper = 'omni_dripper_2';
+  const poursTotal = (p.pours ?? []).every(x => typeof x.volumeMl === 'number') ? (p.pours ?? []).reduce((a, x) => a + (x.volumeMl as number), 0) : NaN;
+  if (p.mode === 'iced' && typeof p.brewWaterMl === 'number' && (p.iceG ?? 0) > 0 && Math.abs(poursTotal + (p.iceG as number) - p.brewWaterMl) <= 1 && Math.abs(poursTotal - p.brewWaterMl) > 1) {
+    r.notes.push(`الماء اللي كتبه المساعد (${p.brewWaterMl} مل) كان يشمل الثلج؛ اعتبرنا ماء الجهاز مجموع الصبات ${poursTotal} مل والثلج ${p.iceG} غ.`);
+    p.brewWaterMl = poursTotal;
+  }
+  if (p.mode === 'iced' && !((p.iceG ?? 0) > 0)) r.notes.push('وصفة باردة بدون كمية ثلج — راجع الرد أو أضف الثلج قبل الحفظ.');
   for (const k of REQUIRED) if (p[k] === undefined || (k === 'pours' && !p.pours?.length)) r.missing.push(k);
   (p.pours ?? []).forEach((x, i) => POUR_REQ.forEach(k => { if (x[k] === undefined) r.missing.push(`pours.${i}.${k}`); }));
   return r;
@@ -202,10 +217,17 @@ export interface TemplateCoffee {
 function refLines(r: { label: string; params: RecipeParams }): string {
   const p = r.params;
   const pours = p.pours.map((x, i) => `${i + 1}) ${x.volumeMl} مل، ${x.temperatureC}°م، ${x.flowMlS} مل/ث، ${x.pattern}، انتظار ${x.pauseAfterS} ث`).join('\n');
-  return `نقطة البداية (${r.label}، من وصفاتنا المحفوظة): الطحنة ${p.grindSize}، سرعة المطحنة ${p.grindRpm}\n${pours}\nانطلق منها، وعدّل فقط إذا عندك سبب واضح للهدف المطلوب.\n\n`;
+  return `نقطة البداية (${r.label}، من وصفاتنا المحفوظة): ${p.mode === 'iced' ? `بارد، ${p.brewWaterMl} مل ماء حار + ${p.iceG} غ ثلج، ` : ''}الطحنة ${p.grindSize}، سرعة المطحنة ${p.grindRpm}\n${pours}\nانطلق منها، وعدّل فقط إذا عندك سبب واضح للهدف المطلوب.\n\n`;
 }
 
-export function requestTemplate(ctx?: { coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; mode?: BrewMode; goal?: string; filter?: string | null; water?: string | null; reference?: { label: string; params: RecipeParams } }): string {
+export interface TemplateCtx {
+  coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; iceG?: number; mode?: BrewMode; goal?: string; strength?: -1 | 0 | 1; note?: string;
+  filter?: string | null; water?: string | null; reference?: { label: string; params: RecipeParams };
+}
+const STRENGTH_AR = { '-1': 'أخف من المعتاد', '0': 'عادية', '1': 'أقوى من المعتاد' } as const;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+export function requestTemplate(ctx?: TemplateCtx): string {
   const c = typeof ctx?.coffee === 'string' ? { name: ctx.coffee } as TemplateCoffee : ctx?.coffee;
   const coffeeLines = c ? [
     `المحصول: ${c.name}`,
@@ -218,29 +240,41 @@ export function requestTemplate(ctx?: { coffee?: string | TemplateCoffee; doseG?
     c.flavor_notes?.length && `الإيحاءات: ${c.flavor_notes.join('، ')}`,
     c.roastAgeDays != null && `عمر التحميص: ${c.roastAgeDays} يوم`,
   ].filter(Boolean).join('\n') + '\n' : '';
-  const dose = ctx?.doseG ?? 18, water = ctx?.brewWaterMl ?? 288;
-  return `صمّم لي وصفة قهوة لجهاز xBloom Studio مع قمع Omni Dripper 2.
-${coffeeLines}النوع: ${ctx?.mode === 'iced' ? 'بارد' : 'حار'}
+  const iced = ctx?.mode === 'iced';
+  const dose = ctx?.doseG ?? 18, water = ctx?.brewWaterMl ?? (iced ? 173 : 288), ice = iced ? (ctx?.iceG ?? 115) : 0;
+  const cup = water + ice;
+  const amount = iced
+    ? `النوع: بارد — Japanese iced / flash brew: الجهاز يصب ماء حار مباشرة على ثلج في السيرفر
 البن: ${dose} غ
-ماء التحضير: ${water} مل (النسبة 1:${Math.round(water / dose * 10) / 10})
+الكوب كامل (ماء حار + ثلج): ${cup} مل — قوة الكوب 1:${r1(cup / dose)}
+التوزيع المبدئي: ${water} مل ماء حار يصبه الجهاز + ${ice} غ ثلج في السيرفر (حوالي ${Math.round(ice / cup * 100)}٪ ثلج)`
+    : `النوع: حار
+البن: ${dose} غ
+ماء التحضير: ${water} مل (النسبة 1:${r1(water / dose)})`;
+  const icedRules = iced ? `
+صمّم وصفة باردة فعلية (مو وصفة حارة محوّلة): الصبات للماء الحار فقط ومجموعها يساوي brewWaterMl بالضبط، والثلج في iceG لوحده (لا تحسبه في الصبات ولا في brewWaterMl)، تقدر تعدّل التوزيع بين الماء الحار والثلج والطحنة إذا عندك سبب واضح، مع المحافظة على قوة الكوب قريبة من المطلوب.` : '';
+  return `صمّم لي وصفة قهوة لجهاز xBloom Studio مع قمع Omni Dripper 2.
+${coffeeLines}${amount}
+القوة: ${STRENGTH_AR[String(ctx?.strength ?? 0) as '0']}
 الهدف: ${ctx?.goal || 'متوازنة'}
-${ctx?.filter ? `الفلتر: ${ctx.filter}\n` : ''}${ctx?.water ? `الماء: ${ctx.water}\n` : ''}
-${ctx?.reference ? refLines(ctx.reference) : ''}القيود: الطحنة 40–120، سرعة المطحنة 60–120، الحرارة 40–95، التدفق 3.0–3.5 مل/ث، النمط spiral أو circular أو centered، الانتظار 0–255 ث. مجموع الصبات يساوي ماء التحضير بالضبط. في البارد لا تضف الثلج إلى الصبات.
+${ctx?.note?.trim() ? `ملاحظات: ${ctx.note.trim()}\n` : ''}${ctx?.filter ? `الفلتر: ${ctx.filter}\n` : ''}${ctx?.water ? `الماء: ${ctx.water}\n` : ''}
+${ctx?.reference ? refLines(ctx.reference) : ''}القيود: البن 1–31 غ، الطحنة 40–120، سرعة المطحنة 60–120، الحرارة 40–95، التدفق 3.0–3.5 مل/ث، النمط spiral أو circular أو centered، الانتظار 0–255 ث، 8 صبات كحد أقصى. مجموع الصبات يساوي ماء التحضير بالضبط.
+ترطيب البن (Bloom) هو الصبة الأولى على البن ويدخل ضمن ماء التحضير. لا تضف ترطيب الفلتر (Rinse) ولا تحسب له ماء — أسويه قبلها بوصفة مستقلة في xBloom.${icedRules}
 
 أعد الوصفة فقط بهذه الصيغة داخل كتلة كود، بدون أي شرح إضافي:
 \`\`\`json
 {
   "title": "اسم قصير",
   "schemaVersion": 1,
-  "mode": "${ctx?.mode === 'iced' ? 'iced' : 'hot'}",
+  "mode": "${iced ? 'iced' : 'hot'}",
   "doseG": ${dose},
   "brewWaterMl": ${water},
-  "iceG": 0,
+  "iceG": ${ice},
   "postBrewWaterMl": 0,
   "grindSize": 60,
   "grindRpm": 80,
   "pours": [
-    {"volumeMl": 54, "temperatureC": 93, "flowMlS": 3.0, "pattern": "spiral", "pauseAfterS": 40}
+    {"volumeMl": ${Math.round(dose * 2.5)}, "temperatureC": 93, "flowMlS": 3.0, "pattern": "spiral", "pauseAfterS": 40}
   ]
 }
 \`\`\``;

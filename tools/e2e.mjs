@@ -173,13 +173,21 @@ try {
 
   // ── A05: my prefs don't change partner's
   await A.goto(APP + '/#/settings');
-  await A.locator('.field', { hasText: 'البن (غ)' }).locator('input').fill('15');
+  await A.locator('.pref-block.hot .field', { hasText: 'البن (غ)' }).locator('input').fill('15');
+  await A.locator('.mode-seg button', { hasText: 'بارد' }).click();
+  await A.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').fill('20');
+  await A.locator('.pref-block.iced .chip', { hasText: '50/50' }).click();
   await A.getByRole('button', { name: 'حفظ', exact: true }).nth(0).click();
   await A.waitForTimeout(1200);
+  await A.reload(); await A.waitForTimeout(1500);
+  const aIce = await A.locator('.pref-block.iced .split .ice b').innerText();
+  const aIcedDose = await A.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
+  rec('iced defaults saved per person (20 g, 50 % ice of 288 → 144 g)', aIcedDose === '20' && aIce === '144', `dose=${aIcedDose} ice=${aIce}`);
   await B.goto(APP + '/#/settings'); await B.waitForTimeout(1500);
-  const bDose = await B.locator('.field', { hasText: 'البن (غ)' }).locator('input').inputValue();
-  rec('A05 partner default dose unchanged', bDose === '18', `partner=${bDose}`);
-
+  const bDose = await B.locator('.pref-block.hot .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
+  const bIced = await B.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
+  const bMode = await B.locator('.mode-seg button[aria-pressed=true]').innerText();
+  rec('A05 partner defaults unchanged (hot, 18 g, iced 18 g)', bDose === '18' && bIced === '18' && bMode.includes('حار'), `partner=${bDose}/${bIced}/${bMode}`);
   // ── A02: outsider (C, not a member) via REST with a real token
   const tokC = await C.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token')); return JSON.parse(localStorage.getItem(k)).access_token; });
   const H = { apikey: KEY, Authorization: `Bearer ${tokC}`, 'content-type': 'application/json' };
@@ -213,6 +221,15 @@ try {
   await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
   rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
+  // a real iced recipe link (shared from Rashf): xBloom has no ice field → detected as iced, ice suggested and editable, agitation kept
+  await A.goto(APP + '/#/recipes/new'); await A.reload();
+  await A.locator('.seg button', { hasText: 'رابط' }).click();
+  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=YF9p%2B4IxxqLobi9g9Pe9Og%3D%3D');
+  await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
+  await waitText(A, 'استوردنا الإعدادات الفعلية', 30000);
+  { const m = await A.locator('.card .mode-seg button[aria-pressed=true]').innerText(); const ice = await A.locator('input[aria-label="الثلج بالجرام"]').inputValue();
+    const hot = await A.locator('.stat.hotw b').innerText();
+    rec('real iced xBloom link → iced, 135 ml hot, 153 g ice suggested (editable)', m.includes('بارد') && ice === '153' && hot === '135', `${m}/${hot}/${ice}`); }
 
   // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
   await A.goto(APP + '/#/brew'); await A.reload(); await waitText(A, 'صوّر كيس البن');

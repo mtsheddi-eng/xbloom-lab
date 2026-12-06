@@ -318,3 +318,39 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .snap-bag b { display: block; font-size: 16px; }
 .snap-bag small { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
 .snap-bag input { display: none; }
+
+/* brew plan: hot / iced switch, hot water vs ice split, facts and steps */
+.mode-seg .seg { width: 100%; }
+.mode-seg .seg button { flex: 1; }
+.mode-seg.is-hot .seg button[aria-pressed="true"] { background: var(--hot-bg); color: var(--hot); }
+.mode-seg.is-iced .seg button[aria-pressed="true"] { background: var(--cold-bg); color: var(--cold); }
+.amount-row .lbl small { display: block; font-size: 11px; font-weight: 400; color: var(--text-3, var(--text-2)); line-height: 1.2; }
+.amount-row { grid-template-columns: 58px 44px 1fr 44px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.split .part { border-radius: 12px; padding: 10px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; row-gap: 2px; }
+.split .part > span { font-size: 15px; }
+.split .part b { font-size: 20px; }
+.split .part small { grid-column: 1 / -1; font-size: 12px; line-height: 1.35; }
+.split .hotw { background: var(--hot-bg); color: var(--hot); }
+.split .ice { background: var(--cold-bg); color: var(--cold); }
+.amount .chips { display: flex; gap: 6px; flex-wrap: nowrap; }
+.mode-seg.is-iced ~ .row .chip[aria-pressed="true"] { background: var(--cold); border-color: var(--cold); color: #fff; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-2); }
+.facts b { color: var(--text); }
+.brew-steps { margin: 0; padding-inline-start: 20px; line-height: 1.75; color: var(--text); }
+.brew-steps li::marker { color: var(--primary); font-weight: 700; }
+.pref-block { border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.pref-block > b { display: inline-flex; align-items: center; gap: 6px; }
+.pref-block.hot > b { color: var(--hot); }
+.pref-block.iced > b { color: var(--cold); }
+.pref-block .chips { display: flex; gap: 6px; flex-wrap: nowrap; }
+.chip.sm[aria-pressed="true"] { color: var(--on-primary); }
+.pref-block.iced .chip[aria-pressed="true"], .amount .chip[aria-pressed="true"] { background: var(--cold); border-color: var(--cold); color: #fff; }
+.split-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.split-opts .chip { justify-content: center; padding: 4px 6px; }
+.icon-btn.sm { width: 36px; height: 36px; min-height: 36px; }
+.issue.small { font-size: 13px; padding: 8px 10px; }
+.ice-input { display: flex; align-items: center; gap: 6px; color: var(--cold); background: var(--cold-bg); border-radius: 12px; padding: 4px 8px; flex: 1; }
+.ice-input > :nth-child(2) { flex: 1; min-width: 0; }
+.ice-input input { width: 100%; text-align: center; font-weight: 700; min-height: 38px; border: 0; background: var(--surface); border-radius: 10px; }
+.ice-input span { font-size: 13px; white-space: nowrap; }

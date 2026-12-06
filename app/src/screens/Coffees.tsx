@@ -313,7 +313,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const lots = d.lots.filter(l => l.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const cur = activeLot(d, c.id);
-  const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id) : [];
+  const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
   const bestR = ranked.find(x => x.recipe.current_version_id);
   const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
 

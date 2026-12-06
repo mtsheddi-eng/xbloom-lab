@@ -48,12 +48,12 @@ export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew;
 }
 
 /** Best recipe for a coffee for me: my best-rated, then partner's, then newest. */
-export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string): { recipe: Recipe; why: string }[] {
+export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): { recipe: Recipe; why: string }[] {
   const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at);
   return rs.map(r => {
     const by = ratingsByUser(d, r.id);
     const mine = by[uid]; const other = Object.entries(by).find(([u]) => u !== uid)?.[1];
-    const score = (mine ? VERDICT_SCORE[mine.verdict] * 10 : 0) + (other ? VERDICT_SCORE[other.verdict] * 3 : 0) + (r.created_by === uid ? 1 : 0);
+    const score = (mine ? VERDICT_SCORE[mine.verdict] * 10 : 0) + (other ? VERDICT_SCORE[other.verdict] * 3 : 0) + (r.created_by === uid ? 1 : 0) + (mode && r.mode === mode ? 2 : 0);
     const why = mine ? `قيّمتها ${VERDICT_AR[mine.verdict]}` : other ? `جرّبها الطرف الآخر: ${VERDICT_AR[other.verdict]}` : 'لم تُجرّب بعد';
     return { recipe: r, why, score };
   }).sort((a, b) => b.score - a.score || b.recipe.updated_at.localeCompare(a.recipe.updated_at));
@@ -64,7 +64,7 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs): { coffee: Cof
   const scored = d.coffees.filter(c => !c.archived_at).map(c => {
     const lot = activeLot(d, c.id);
     if (!lot) return null;
-    if (lot.remaining_g != null && lot.remaining_g < prefs.doseG) return null;
+    if (lot.remaining_g != null && lot.remaining_g < (prefs.mode === "iced" ? prefs.iced?.doseG ?? prefs.doseG : prefs.doseG)) return null;
     const recipeIds = new Set(d.recipes.filter(r => r.coffee_id === c.id).map(r => r.id));
     const brewIds = new Set(d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').map(b => b.id));
     const mine = d.tastings.filter(t => t.user_id === uid && brewIds.has(t.brew_session_id));
@@ -102,8 +102,8 @@ export function relTime(iso: string): string {
 }
 
 /** The recipe «حضّر» uses for a coffee: best ranked recipe with a version, or null (then a reference suggestion is built). */
-export function brewTarget(d: Data, uid: string, coffeeId: string): { recipe: Recipe; why: string } | null {
-  return rankRecipesForCoffee(d, uid, coffeeId).find(x => x.recipe.current_version_id) ?? null;
+export function brewTarget(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): { recipe: Recipe; why: string } | null {
+  return rankRecipesForCoffee(d, uid, coffeeId, mode).find(x => x.recipe.current_version_id) ?? null;
 }
 
 /** How a recipe sits with the two of us, in one short phrase (from each person's latest tasting). */

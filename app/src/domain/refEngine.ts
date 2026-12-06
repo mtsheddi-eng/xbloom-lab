@@ -9,6 +9,7 @@
 //   6. learn from the user's own ratings    7. general rules only when nothing matches
 //   8. say briefly what it is based on — only what the saved data actually says.
 
+import { iceShareOf, scale, toHot, toIced } from './brew';
 import { norm, originOf } from './origin';
 import { API_RANGES, SAFE, canonical, type Pour, type PourPattern, type RecipeParams } from './recipe';
 
@@ -260,7 +261,7 @@ function fit(p: RecipeParams): RecipeParams {
 
 export function suggest(input: {
   target: RefCoffee; coffees: RefCoffee[]; recipes: RefRecipe[]; tastings: RefTasting[]; uid: string;
-  doseG: number; goal?: Goal; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1;
+  doseG: number; goal?: Goal; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number;
 }): Suggestion {
   const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
   const goal = input.goal ?? 'متوازنة';
@@ -273,7 +274,7 @@ export function suggest(input: {
   if (top && top.level === 'same') {
     basis = 'reference'; used = [top];
     const p = top.recipe.params!;
-    params = resize(p, doseG, p.brewWaterMl / p.doseG);
+    params = scale(p, doseG);
     label = `مبنية على ${KIND_AR[top.kind]} لنفس المحصول`;
     if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من ${p.doseG} إلى ${doseG} غ بنفس النسبة`);
   } else if (top) {
@@ -285,7 +286,7 @@ export function suggest(input: {
     const w = (x: RankedRef) => x.weight;
     const ratioOf = (p: RecipeParams) => (p.brewWaterMl + (p.iceG ?? 0) + (p.postBrewWaterMl ?? 0)) / p.doseG; // whole-cup ratio, so hot and iced refs compare
     const ratio = Math.round(wMedian(used.map(x => [ratioOf(x.recipe.params!), w(x)])) * 2) / 2;
-    const grind = wMedian(used.map(x => [x.recipe.params!.grindSize, w(x)]));
+    const grind = wMedian(used.map(x => [toHot(x.recipe.params!).grindSize, w(x)])); // iced refs compared at their hot-equivalent grind
     const rpm = wMedian(used.map(x => [x.recipe.params!.grindRpm, w(x)]));
     let tMean = wMedian(used.map(x => [meanTemp(x.recipe.params!), w(x)]));
     // roast difference between this coffee and the references: lighter → a little hotter
@@ -295,10 +296,8 @@ export function suggest(input: {
       if (d) { tMean += d; notes.push(`تحميص محصولك ${d > 0 ? 'أفتح' : 'أغمق'} من الوصفات المشابهة: الحرارة ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
     }
     const shift = tMean - meanTemp(base);
-    const hotBase: RecipeParams = base.mode === 'iced'
-      ? { ...base, mode: 'hot', iceG: 0, postBrewWaterMl: 0, grindSize: base.grindSize + 4 }
-      : base;
-    params = resize({ ...hotBase, grindSize: base.mode === 'iced' ? grind + 4 : grind, grindRpm: rpm, pours: hotBase.pours.map(x => ({ ...x, temperatureC: x.temperatureC + shift })) }, doseG, ratio);
+    const hotBase = toHot(base);
+    params = resize({ ...hotBase, grindSize: grind, grindRpm: rpm, pours: hotBase.pours.map(x => ({ ...x, temperatureC: x.temperatureC + shift })) }, doseG, ratio);
     const traits = describeShared(top, tp);
     label = used.length > 1
       ? `مبنية على ${used.length} وصفات لمحاصيل مشابهة${traits ? ` (${traits})` : ''}`
@@ -310,17 +309,14 @@ export function suggest(input: {
     label = 'قاعدة عامة — ما عندكم وصفة محفوظة لمحصول مشابه بعد';
   }
 
-  // hot ↔ iced (general rule: brew about 60% of the cup's water, the rest as ice, grind a little finer)
+  // hot ↔ iced: same cup strength, ~60 % hot water / 40 % ice, bloom untouched, grind a little finer (domain/brew.ts)
   const want = input.mode ?? params.mode;
   if (want === 'iced' && params.mode === 'hot') {
-    const total = params.brewWaterMl / params.doseG;
-    params = resize(params, doseG, Math.round(total * 0.6 * 2) / 2);
-    params = { ...params, mode: 'iced', iceG: Math.round(doseG * total - params.brewWaterMl), postBrewWaterMl: 0, grindSize: params.grindSize - 4 };
-    notes.push(`بارد: ماء التحضير ${params.brewWaterMl} مل فوق ${params.iceG} غ ثلج، وطحن أنعم`);
+    params = toIced(params, input.iceShare);
+    notes.push(`بارد: ${params.brewWaterMl} مل ماء حار فوق ${params.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم`);
   } else if (want === 'hot' && params.mode === 'iced') {
-    const total = (params.brewWaterMl + (params.iceG ?? 0) + (params.postBrewWaterMl ?? 0)) / params.doseG;
-    params = { ...resize(params, doseG, total), mode: 'hot', iceG: 0, postBrewWaterMl: 0, grindSize: params.grindSize + 4 };
-    notes.push('حار: الثلج صار ماء تحضير، وطحن أخشن');
+    params = toHot(params);
+    notes.push('حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن');
   }
 
   // taste goal, strength, then the user's own feedback on the base recipe
@@ -332,8 +328,7 @@ export function suggest(input: {
   if (mine?.descriptors.length) { const rt = ratingTweak(mine.descriptors); add(tw, rt); notes.push(...rt.notes); }
   tw.grind = clamp(tw.grind, -4, 4); tw.temp = clamp(tw.temp, -3, 3); tw.ratio = clamp(tw.ratio, -1.5, 1.5);
   if (tw.ratio) {
-    if (params.mode === 'iced') { const iceShare = params.iceG / (params.brewWaterMl + params.iceG || 1); const total = (params.brewWaterMl + params.iceG) / doseG + tw.ratio;
-      params = resize(params, doseG, total * (1 - iceShare)); params = { ...params, iceG: Math.round(total * doseG - params.brewWaterMl) }; }
+    if (params.mode === 'iced') { const share = iceShareOf(params); const h = toHot(params); params = toIced(resize(h, doseG, h.brewWaterMl / doseG + tw.ratio), share); }
     else params = resize(params, doseG, params.brewWaterMl / params.doseG + tw.ratio);
   }
   params = {

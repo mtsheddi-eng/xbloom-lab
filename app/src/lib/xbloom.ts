@@ -19,6 +19,7 @@ export interface XJob { id: string; recipe_version_id: string; connection_id: st
 export type SyncStatus = 'synced_verified' | 'synced_unverified' | 'unknown' | 'sending';
 export interface SyncResult { status: SyncStatus; share_url?: string; share_verified?: boolean; diffs?: XRow[]; reused?: boolean }
 export interface ImportResult { title: string; params: RecipeParams; warnings: string[] }
+export { importMissing, importParams } from '../domain/xbloomImport';
 
 export class XbError extends Error { constructor(public code: string) { super(code); } }
 
@@ -65,11 +66,15 @@ export const FIELD_AR: Record<string, string> = {
 };
 export const fieldAr = (f: string) => {
   const m = f.match(/^pours\.(\d+)\.(\w+)$/);
-  if (m) return `الصبة ${m[1]}: ${({ volumeMl: 'الكمية', temperatureC: 'الحرارة', flowMlS: 'التدفق', pattern: 'النمط', pauseAfterS: 'الانتظار' } as Record<string, string>)[m[2]] ?? m[2]}`;
+  if (m) return `الصبة ${m[1]}: ${({ volumeMl: 'الكمية', temperatureC: 'الحرارة', flowMlS: 'التدفق', pattern: 'النمط', pauseAfterS: 'الانتظار', vibrate: 'الرج' } as Record<string, string>)[m[2]] ?? m[2]}`;
   return FIELD_AR[f] ?? f;
 };
 export const WARN_AR = (w: string) => {
   if (w === 'vibration_not_supported') return 'الوصفة الأصلية فيها اهتزاز قبل/بعد الصبة — ما نحفظه حاليًا.';
+  if (w === 'iced_detected:name') return 'وصفة باردة (من اسمها في xBloom).';
+  if (w === 'iced_detected:ratio') return 'وصفة باردة على الأغلب: ماؤها الحار قليل على كمية البن.';
+  if (w.startsWith('ice_suggested:')) return `xBloom ما يحفظ كمية الثلج — حطينا ${w.slice(14)} غ ثلج (إجمالي 1:16). عدّلها تحت إذا الوصفة الأصلية تقول غير كذا.`;
+  if (w.startsWith('missing:')) return 'بعض القيم ما وصلت من xBloom — أكملها تحت قبل الحفظ.';
   if (w.startsWith('bypass:')) return `الوصفة الأصلية تضيف ماء جانبي (${w.slice(7)}) — أضفه بنفسك بعد التحضير.`;
   if (w.startsWith('ratio_vs_pours:')) { const [, a, b] = w.split(':'); return `النسبة في xBloom تعطي ${a} مل لكن مجموع الصبات ${b} مل — اعتمدنا مجموع الصبات.`; }
   if (w.startsWith('cup_type:')) return 'الوصفة لنوع قمع مختلف عن Omni Dripper — راجعها قبل الاستخدام.';

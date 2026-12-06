@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStore } from '../lib/store';
+import { prefFor, useStore } from '../lib/store';
 import { brewTarget, DESCRIPTORS, lastSuccess, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { Avatar, go } from '../ui/kit';
 import * as I from '../ui/icons';
@@ -25,10 +25,10 @@ export function HomeScreen() {
   const lastVersion = useVersion(last?.recipe);
   const available = d.coffees.filter(c => !c.archived_at);
   const recent = d.recipes.filter(r => !r.archived_at && r.id !== last?.recipe.id).slice(0, 3);
-  const low = lowStock(d, d.prefs.doseG);
+  const low = lowStock(d, prefFor(d.prefs, d.prefs.mode).doseG);
   const quickR = quick ? d.recipes.find(r => r.id === quick) : undefined;
   const quickV = quickR ? d.versions.find(v => v.id === quickR.current_version_id) : undefined;
-  const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid); if (t) setQuick(t.recipe.id); else go(`brew?coffee=${cid}`); };
+  const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid, d.prefs.mode); if (t) setQuick(t.recipe.id); else go(`brew?coffee=${cid}`); };
   // patterns from each person's tastings (moved from the old Lab page; shown only when there is one)
   const findings = useMemo(() => {
     const out: { uid: string; text: string }[] = [];
@@ -79,7 +79,7 @@ export function HomeScreen() {
       {available.length
         ? suggestion
           ? <>
-              <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Cup size={22} />حضّرها</button>
+              <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Cup size={22} />{d.prefs.mode === 'iced' ? 'حضّرها باردة' : 'حضّرها'}</button>
               <button className="link-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 6, color: '#F8F5EF' }} onClick={() => go('brew')}>أو اختر محصول ثاني</button>
             </>
           : <button className="btn big block" onClick={() => go('brew')}><I.Cup size={22} />حضّر قهوة</button>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { API_RANGES, compute, PATTERN_AR, scaleToDose, validate, type Pour, type PourPattern, type RecipeParams } from '../domain/recipe';
+import { API_RANGES, SAFE, compute, PATTERN_AR, validate, type Pour, type PourPattern, type RecipeParams } from '../domain/recipe';
+import { scale } from '../domain/brew';
 import { Field, Seg } from '../ui/kit';
 import * as I from '../ui/icons';
 
@@ -24,7 +25,7 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
   const setPour = (i: number, patch: Partial<Pour>) => onChange({ ...p, pours: p.pours.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
   const changeDose = (n: number) => {
-    if (lockRatio && Number.isFinite(n) && n > 0 && p.doseG > 0 && p.pours.every(x => Number.isFinite(x.volumeMl))) onChange(scaleToDose(p, n));
+    if (lockRatio && Number.isFinite(n) && n >= SAFE.doseG.min && n <= SAFE.doseG.max && p.doseG > 0 && p.pours.every(x => Number.isFinite(x.volumeMl))) onChange(scale(p, n));
     else set({ doseG: n });
   };
 
@@ -74,7 +75,7 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
               </tr>))}
             </tbody></table>
         </div>
-        <p className="muted small">«انتظار» = الوقت بعد انتهاء الصبة قبل التالية (للصبة الأولى يعمل كوقت ترطيب).</p>
+        <p className="muted small">«انتظار» = الوقت بعد انتهاء الصبة قبل التالية (للصبة الأولى هو وقت ترطيب البن).</p>
       </div>
       <IssueList issues={issues} />
     </div>

@@ -100,7 +100,7 @@ interface XSession { memberId: number; token: string }
 const authBase = (s: XSession) => ({ interfaceVersion: 20240918, skey: "testskey", phoneType: "Android", memberId: s.memberId, clientType: 2, languageType: 1, token: s.token });
 
 // ───────── recipe mapping ─────────
-interface Pour { volumeMl: number; temperatureC: number; flowMlS: number; pattern: string; pauseAfterS: number }
+interface Pour { volumeMl: number; temperatureC: number; flowMlS: number; pattern: string; pauseAfterS: number; vibrateBefore?: boolean; vibrateAfter?: boolean }
 interface Params { schemaVersion: 1; mode: "hot" | "iced"; doseG: number; brewWaterMl: number; iceG: number; postBrewWaterMl: number; grindSize: number; grindRpm: number; pours: Pour[] }
 
 /** Server-side guard (mirrors the client validator; the client one is authoritative for UX). */
@@ -125,21 +125,21 @@ function check(p: Params): string[] {
   return [...new Set(e)];
 }
 
-/** `b` is `a` resized to another amount: everything identical except volumes, which scale together. */
-function isScaleOf(b: Params, a: Params): boolean {
-  if (!b || !Array.isArray(b.pours) || b.pours.length !== a.pours.length || b.mode !== a.mode) return false;
-  if (b.grindSize !== a.grindSize || b.grindRpm !== a.grindRpm) return false;
-  const k = b.brewWaterMl / a.brewWaterMl;
-  if (!(k > 0) || Math.abs(b.brewWaterMl / b.doseG - a.brewWaterMl / a.doseG) > 0.15) return false;
-  if (Math.abs((b.iceG ?? 0) - (a.iceG ?? 0) * k) > 3) return false;
+/** `b` is `a` as brewed this time: another amount and/or hot ↔ iced (worked out by the app's brew engine).
+ *  Everything that defines the recipe's character must match: pours count, temperatures, flow, pattern and pauses;
+ *  the grind may move a few steps (iced grinds finer). Volumes are free but still pass check(). */
+function isDerivedFrom(b: Params, a: Params): boolean {
+  if (!b || !Array.isArray(b.pours) || b.pours.length !== a.pours.length) return false;
+  if (b.mode !== "hot" && b.mode !== "iced") return false;
+  if (b.grindRpm !== a.grindRpm || Math.abs(b.grindSize - a.grindSize) > 6) return false;
   return b.pours.every((x, i) => { const y = a.pours[i];
-    return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && Math.abs(x.volumeMl - y.volumeMl * k) <= 2; });
+    return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && !!x.vibrateBefore === !!y.vibrateBefore && !!x.vibrateAfter === !!y.vibrateAfter; });
 }
 
 const ratioOf = (p: Params) => Math.round((p.brewWaterMl / p.doseG) * 100) / 100;
 const pourList = (p: Params) => p.pours.map((x, i) => ({
   theName: i === 0 ? "Bloom" : `Pour ${i + 1}`, volume: x.volumeMl, temperature: x.temperatureC, flowRate: x.flowMlS,
-  pattern: PATTERN_TO_X[x.pattern], pausing: x.pauseAfterS, isEnableVibrationBefore: 2, isEnableVibrationAfter: 2,
+  pattern: PATTERN_TO_X[x.pattern], pausing: x.pauseAfterS, isEnableVibrationBefore: x.vibrateBefore ? 1 : 2, isEnableVibrationAfter: x.vibrateAfter ? 1 : 2,
 }));
 const cleanName = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 40) || "xBloom Lab";
 
@@ -171,6 +171,8 @@ function compare(p: Params, name: string, r: Record<string, unknown>) {
     add(`pours.${i + 1}.flowMlS`, x.flowMlS, y.flowRate);
     add(`pours.${i + 1}.pattern`, x.pattern, PATTERN_FROM_X[Number(y.pattern)], x.pattern === PATTERN_FROM_X[Number(y.pattern)]);
     add(`pours.${i + 1}.pauseAfterS`, x.pauseAfterS, y.pausing);
+    add(`pours.${i + 1}.vibrate`, `${x.vibrateBefore ? 1 : 2}/${x.vibrateAfter ? 1 : 2}`, `${y.isEnableVibrationBefore ?? 2}/${y.isEnableVibrationAfter ?? 2}`,
+      Number(y.isEnableVibrationBefore ?? 2) === (x.vibrateBefore ? 1 : 2) && Number(y.isEnableVibrationAfter ?? 2) === (x.vibrateAfter ? 1 : 2));
   });
   return { rows, allMatch: rows.every(r => r.ok) };
 }
@@ -312,6 +314,18 @@ async function actDisconnect(ctx: Ctx, body: Record<string, unknown>) {
   return { connected: false };
 }
 
+/** The recipe's own public fields as xBloom returns them (no account or profile data), so the app can show what was read. */
+function publicRecipeFields(rv: Record<string, unknown>): Record<string, unknown> {
+  const personal = /member|creator|avatar|nick|phone|mail|user|token|head|portrait|author/i;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rv)) {
+    if (personal.test(k)) continue;
+    if (v === null || ["string", "number", "boolean"].includes(typeof v)) out[k] = typeof v === "string" ? (v as string).slice(0, 120) : v;
+    else if (Array.isArray(v)) out[k] = v.slice(0, 8).map(x => x && typeof x === "object" ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([kk, vv]) => !personal.test(kk) && (vv === null || typeof vv !== "object"))) : x);
+  }
+  return out;
+}
+
 async function actImport(_ctx: Ctx, body: Record<string, unknown>) {
   const id = shareIdFromUrl(String(body.url ?? ""));
   if (!id) throw new Fail("not_xbloom_link");
@@ -319,16 +333,29 @@ async function actImport(_ctx: Ctx, body: Record<string, unknown>) {
   try { rv = await detailByShareId(id); } catch { throw new Fail("xbloom_unreachable", 502); }
   if (!rv) throw new Fail("xbloom_recipe_not_found", 404);
   const pl = (rv.pourList as Record<string, unknown>[]) ?? [];
-  const pours = pl.map(p => ({ volumeMl: Number(p.volume), temperatureC: Number(p.temperature), flowMlS: Number(p.flowRate), pattern: PATTERN_FROM_X[Number(p.pattern)] ?? `unknown(${p.pattern})`, pauseAfterS: Number(p.pausing) }));
-  const dose = Number(rv.dose), ratio = Number(rv.grandWater);
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+  const pours = pl.map(p => ({ volumeMl: num(p.volume), temperatureC: num(p.temperature), flowMlS: num(p.flowRate), pattern: PATTERN_FROM_X[Number(p.pattern)] ?? `unknown(${p.pattern})`, pauseAfterS: num(p.pausing),
+    ...(Number(p.isEnableVibrationBefore) === 1 ? { vibrateBefore: true } : {}), ...(Number(p.isEnableVibrationAfter) === 1 ? { vibrateAfter: true } : {}) }));
+  const dose = num(rv.dose), ratio = num(rv.grandWater);
   const sum = Math.round(pours.reduce((s, x) => s + (Number.isFinite(x.volumeMl) ? x.volumeMl : 0), 0) * 10) / 10;
   const warnings: string[] = [];
   if (Number.isFinite(dose * ratio) && Math.abs(dose * ratio - sum) > 1) warnings.push(`ratio_vs_pours:${Math.round(dose * ratio)}:${sum}`);
-  if (pl.some(p => Number(p.isEnableVibrationBefore) === 1 || Number(p.isEnableVibrationAfter) === 1)) warnings.push("vibration_not_supported");
   if (Number(rv.isEnableBypassWater) === 1) warnings.push(`bypass:${rv.bypassVolume ?? "?"}ml@${rv.bypassTemp ?? "?"}C`);
   if (rv.cupType !== undefined && Number(rv.cupType) !== 2) warnings.push(`cup_type:${rv.cupType}`);
-  const params: Params = { schemaVersion: 1, mode: "hot", doseG: dose, brewWaterMl: sum, iceG: 0, postBrewWaterMl: 0, grindSize: Number(rv.grinderSize), grindRpm: Number(rv.rpm), pours };
-  return { title: String(rv.theName ?? "وصفة xBloom"), params, warnings, external: { tableId: rv.tableId ?? null, shareId: id } };
+  // xBloom keeps no ice and no hot/iced flag: an iced recipe is told by its name or by very little water for the coffee.
+  // The ice is then only a suggestion (whole cup 1:16) and the app says so — never silently invented.
+  const name = String(rv.theName ?? "");
+  const byName = /(^|[^a-z])(ice|iced|cold)([^a-z]|$)|بارد|باردة|ايس|آيس|مثلج|ثلج/i.test(name);
+  const byRatio = dose > 0 && sum > 0 && sum / dose < 11;
+  const iced = byName || byRatio;
+  const iceG = iced && dose > 0 ? Math.max(0, Math.round(dose * 16 - sum)) : 0;
+  if (iced) warnings.push(`iced_detected:${byName ? "name" : "ratio"}`, `ice_suggested:${iceG}`);
+  const missing = [["dose", dose], ["grinderSize", num(rv.grinderSize)], ["rpm", num(rv.rpm)]].filter(([, v]) => !Number.isFinite(v as number)).map(([k]) => k as string);
+  if (!pours.length) missing.push("pours");
+  pours.forEach((x, i) => (["volumeMl", "temperatureC", "flowMlS", "pauseAfterS"] as const).forEach(k => { if (!Number.isFinite(x[k])) missing.push(`pours.${i}.${k}`); }));
+  if (missing.length) warnings.push(`missing:${missing.join(",")}`);
+  const params: Params = { schemaVersion: 1, mode: iced ? "iced" : "hot", doseG: dose, brewWaterMl: sum, iceG, postBrewWaterMl: 0, grindSize: num(rv.grinderSize), grindRpm: num(rv.rpm), pours };
+  return { title: String(rv.theName ?? "وصفة xBloom"), params, warnings, external: { tableId: rv.tableId ?? null, shareId: id }, raw: publicRecipeFields(rv) };
 }
 
 async function actSync(ctx: Ctx, body: Record<string, unknown>) {
@@ -340,14 +367,17 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   if (!conn || conn.status !== "connected") throw new Fail("not_connected", 409);
   // optional: the same recipe resized to another amount (not saved in the app; sent to xBloom under its own name)
   const override = body.params as Params | undefined;
-  const scaled = !!override && (override.doseG !== (v.params as Params).doseG || override.brewWaterMl !== (v.params as Params).brewWaterMl);
-  if (scaled && !isScaleOf(override!, v.params as Params)) throw new Fail("not_a_scale", 422);
+  const orig = v.params as Params;
+  const scaled = !!override && (override.doseG !== orig.doseG || override.brewWaterMl !== orig.brewWaterMl || override.mode !== orig.mode || override.grindSize !== orig.grindSize);
+  if (scaled && !isDerivedFrom(override!, orig)) throw new Fail("not_a_scale", 422);
   const p = (scaled ? override : v.params) as Params;
-  const sendName = scaled ? `${rec?.title ?? "xBloom Lab"} · ${p.doseG}g` : (rec?.title ?? "xBloom Lab");
+  const modeTag = scaled && p.mode !== orig.mode ? (p.mode === "iced" ? " · Iced" : " · Hot") : "";
+  const suffix = scaled ? `${modeTag} · ${p.doseG}g` : "";
+  const sendName = cleanName(`${cleanName(rec?.title ?? "xBloom Lab").slice(0, 40 - suffix.length).trim()}${suffix}`); // the suffix always survives the 40-char limit
   const errs = check(p);
   if (errs.length) throw new Fail("invalid_recipe:" + errs.join(","), 422);
   const session = await sessionFor(conn);
-  const key = scaled ? `${v.id}:${conn.id}:${p.doseG}:${p.brewWaterMl}` : `${v.id}:${conn.id}`;
+  const key = scaled ? `${v.id}:${conn.id}:${p.mode}:${p.doseG}:${p.brewWaterMl}:${p.grindSize}` : `${v.id}:${conn.id}`;
   const now = () => new Date().toISOString();
 
   // already in the account? (no duplicates; re-use if it still exists)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compute, validate, hasErrors, scaleToDose, solveQuantity, diffSummary, canonical, type RecipeParams } from './recipe';
+import { compute, validate, hasErrors, solveQuantity, diffSummary, canonical, type RecipeParams } from './recipe';
+import { scale } from './brew';
 import { parseRecipe, normalizeUrl, asciiDigits, requestTemplate } from './parse';
 
 // Spec §9 example — a numerical test case, not an official recipe.
@@ -72,7 +73,7 @@ describe('A22 — iced keeps ice out of the pours', () => {
 
 describe('quantity helpers', () => {
   it('scaling keeps the sum exact and creates a new object', () => {
-    const s = scaleToDose(SPEC, 15);
+    const s = scale(SPEC, 15);
     expect(s.brewWaterMl).toBe(240);
     expect(compute(s).pourTotalMl).toBe(240);
     expect(SPEC.doseG).toBe(18);

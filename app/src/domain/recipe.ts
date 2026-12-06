@@ -10,6 +10,9 @@ export interface Pour {
   flowMlS: number;
   pattern: PourPattern;
   pauseAfterS: number;
+  /** xBloom's agitation before/after this pour (kept from imports and sent back as is) */
+  vibrateBefore?: boolean;
+  vibrateAfter?: boolean;
 }
 
 export interface RecipeParams {
@@ -136,8 +139,10 @@ export function validate(p: LooseParams): Issue[] {
         `عدّل الصبة الأخيرة بـ ${round1(p.brewWaterMl - pourTotalMl)} مل أو غيّر ماء التحضير إلى ${pourTotalMl}.`);
   }
   if (isNum(p.doseG) && isNum(p.brewWaterMl) && p.doseG > 0) {
-    const r = p.brewWaterMl / p.doseG;
-    if (r < 10 || r > 20) warn('brewWaterMl', `النسبة 1:${round1(r)} غير معتادة للتقطير.`);
+    // iced is judged on the whole cup (hot water + ice); the hot water alone is meant to be short
+    const cup = p.brewWaterMl + (p.mode === 'iced' ? (p.iceG ?? 0) + (p.postBrewWaterMl ?? 0) : 0);
+    const r = cup / p.doseG;
+    if (r < 10 || r > 20) warn('brewWaterMl', p.mode === 'iced' ? `نسبة التحضير (الماء + الثلج) 1:${round1(r)} غير معتادة.` : `النسبة 1:${round1(r)} غير معتادة للتقطير.`);
   }
   return issues;
 }
@@ -158,19 +163,11 @@ export function canonical(p: RecipeParams): RecipeParams {
     schemaVersion: 1, mode: p.mode, device: 'xbloom_studio', dripper: 'omni_dripper_2',
     doseG: p.doseG, brewWaterMl: p.brewWaterMl, iceG: p.iceG ?? 0, postBrewWaterMl: p.postBrewWaterMl ?? 0,
     grindSize: p.grindSize, grindRpm: p.grindRpm,
-    pours: p.pours.map(x => ({ volumeMl: x.volumeMl, temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS })),
+    pours: p.pours.map(x => ({ volumeMl: x.volumeMl, temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS, ...(x.vibrateBefore ? { vibrateBefore: true } : {}), ...(x.vibrateAfter ? { vibrateAfter: true } : {}) })),
   };
 }
 
-/** Scale to a new dose keeping the ratio; last pour absorbs rounding so the sum stays exact. Returns a new object. */
-export function scaleToDose(p: RecipeParams, newDose: number): RecipeParams {
-  const k = newDose / p.doseG;
-  const brewWaterMl = Math.round(p.brewWaterMl * k);
-  const pours = p.pours.map(x => ({ ...x, volumeMl: Math.round(x.volumeMl * k) }));
-  const diff = brewWaterMl - pours.reduce((s, x) => s + x.volumeMl, 0);
-  if (pours.length) pours[pours.length - 1].volumeMl += diff;
-  return { ...p, doseG: newDose, brewWaterMl, iceG: Math.round((p.iceG ?? 0) * k), postBrewWaterMl: Math.round((p.postBrewWaterMl ?? 0) * k), pours };
-}
+// Scaling and hot ↔ iced live in ./brew.ts (one engine for every screen).
 
 /** Quantity helper: change one of dose/water/ratio while one other is locked. */
 export function solveQuantity(input: { doseG?: number; brewWaterMl?: number; ratio?: number }, changed: 'doseG' | 'brewWaterMl' | 'ratio', locked: 'doseG' | 'brewWaterMl' | 'ratio') {

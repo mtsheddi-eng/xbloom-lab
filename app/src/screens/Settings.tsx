@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { useStore } from '../lib/store';
+import { prefFor, useStore } from '../lib/store';
 import { Avatar, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
 import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
 import { SAFE } from '../domain/recipe';
+import { ICE, ICE_PRESETS } from '../domain/brew';
 
 
 export function SettingsScreen() {
@@ -18,6 +19,18 @@ export function SettingsScreen() {
   const [dose, setDose] = useState(d.prefs.doseG);
   const [water, setWater] = useState(d.prefs.brewWaterMl);
   const [mode, setMode] = useState(d.prefs.mode);
+  const ic0 = prefFor(d.prefs, 'iced');
+  const [iDose, setIDose] = useState(ic0.doseG);
+  const [iCup, setICup] = useState(ic0.cupMl);
+  const [iShare, setIShare] = useState(ic0.iceShare);
+  const [iCustom, setICustom] = useState(false);
+  // prefs arrive after the first render on a fresh load: show the saved values, never the defaults (saving those would overwrite mine)
+  useEffect(() => {
+    const ic = prefFor(d.prefs, 'iced');
+    setDose(d.prefs.doseG); setWater(d.prefs.brewWaterMl); setMode(d.prefs.mode); setMug(d.prefs.mugMl ?? 380);
+    setIDose(ic.doseG); setICup(ic.cupMl); setIShare(ic.iceShare);
+  }, [d.prefs]);
+  const iHot = Math.round(iCup * (1 - iShare)), iIce = iCup - Math.round(iCup * (1 - iShare));
   const [mug, setMug] = useState(d.prefs.mugMl ?? 380);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const eq = d.equipment.find(e => e.is_default);
@@ -29,8 +42,8 @@ export function SettingsScreen() {
     const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']);
   }, 'تم الحفظ');
   const savePrefs = () => run(async () => {
-    if (!(dose >= SAFE.doseG.min && dose <= SAFE.doseG.max)) throw new Error(`الجرعة ${SAFE.doseG.min}–${SAFE.doseG.max}`);
-    await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug });
+    for (const g of [dose, iDose]) if (!(g >= SAFE.doseG.min && g <= SAFE.doseG.max)) throw new Error(`الجرعة ${SAFE.doseG.min}–${SAFE.doseG.max}`);
+    await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug, iced: { doseG: iDose, cupMl: iCup, iceShare: iShare } });
   }, 'تم حفظ إعداداتك — إعدادات الطرف الآخر لم تتغير', e => (e as Error).message.startsWith('الجرعة') ? `الجرعة يجب أن تكون ${SAFE.doseG.min}–${SAFE.doseG.max} غ` : 'تعذر الحفظ');
   const makeInvite = () => run(async () => {
     const { data, error } = await supabase.rpc('create_invite', { p_hours: 72 }); if (error) throw error;
@@ -71,12 +84,38 @@ export function SettingsScreen() {
 
     <div className="section-t">إعداداتي الافتراضية (لي فقط)</div>
     <div className="card stack">
-      <Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} />
-      <div className="grid2">
-        <Field label="البن (غ)"><NumInput value={dose} onChange={setDose} /></Field>
-        <Field label="ماء التحضير (مل)"><NumInput value={water} onChange={setWater} /></Field>
+      <div className="muted small">أفضّل عادةً</div>
+      <div className={`mode-seg ${mode === 'iced' ? 'is-iced' : 'is-hot'}`}><Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} label="أفضّل عادةً" /></div>
+      <p className="muted small" style={{ margin: 0 }}>نبدأ فيه الاقتراحات و«حضّر» من الرئيسية، وتقدر تغيّره في كل تحضير.</p>
+
+      <div className="pref-block hot"><b><I.Flame size={16} /> الحار</b>
+        <div className="grid2">
+          <Field label="البن (غ)"><NumInput value={dose} onChange={setDose} /></Field>
+          <Field label="الماء (مل)"><NumInput value={water} onChange={setWater} /></Field>
+        </div>
+        <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
       </div>
-      <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
+
+      <div className="pref-block iced"><b><I.Snow size={16} /> البارد</b>
+        <div className="grid2">
+          <Field label="البن (غ)"><NumInput value={iDose} onChange={setIDose} /></Field>
+          <Field label="إجمالي الماء والثلج"><NumInput value={iCup} onChange={setICup} /></Field>
+        </div>
+        <div className="muted small">توزيع الماء الحار / الثلج</div>
+        <div className="split-opts" role="group" aria-label="توزيع الماء والثلج">
+          {ICE_PRESETS.map(v => <button key={v} type="button" className="chip sm" aria-pressed={!iCustom && Math.abs(iShare - v) < 0.01} onClick={() => { setICustom(false); setIShare(v); }}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
+          <button type="button" className="chip sm" aria-pressed={iCustom || !ICE_PRESETS.some(v => Math.abs(iShare - v) < 0.01)} onClick={() => setICustom(true)}>مخصص</button>
+        </div>
+        {(iCustom || !ICE_PRESETS.some(v => Math.abs(iShare - v) < 0.01)) && <div className="row between small"><span className="muted">الثلج <b className="num">{Math.round(iShare * 100)}٪</b></span>
+          <div className="row" style={{ gap: 6 }}>
+            <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={iShare <= ICE.min + 1e-6} onClick={() => setIShare(Math.round((iShare - ICE.step) * 20) / 20)}><I.Minus size={18} /></button>
+            <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={iShare >= ICE.max - 1e-6} onClick={() => setIShare(Math.round((iShare + ICE.step) * 20) / 20)}><I.Plus size={18} /></button></div></div>}
+        {iDose > 0 && iCup > 0 && <div className="split">
+          <div className="part hotw"><I.Flame size={16} /><span><b className="num">{iHot}</b> مل</span><small>ماء حار — يصبه الجهاز</small></div>
+          <div className="part ice"><I.Snow size={16} /><span><b className="num">{iIce}</b> غ</span><small>ثلج — في السيرفر</small></div>
+        </div>}
+        <div className="row between small"><span className="muted">نسبة التحضير</span><span className="num">1:{iDose > 0 ? Math.round(iCup / iDose * 10) / 10 : '—'}</span></div>
+      </div>
       <Field label="سعة المق (مل)"><NumInput value={mug} onChange={setMug} /></Field>
       <p className="muted small">الكمية في الكوب أقل من ماء التحضير لأن البن والفلتر يحتفظان بجزء منه.</p>
       <button className="btn primary block" disabled={busy} onClick={savePrefs}>حفظ</button>
