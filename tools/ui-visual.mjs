@@ -264,6 +264,7 @@ await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.
 await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(200);
 await page.screenshot({ path: `${OUT}/${W}_ask_iced.png`, fullPage: true });
 if (!(await page.locator('text=ثلج').count())) errors.push(`${W} assistant iced amounts missing`);
+await page.locator('.strength-seg').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/${W}_ask_strength.png` });
 await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.reload(); await page.waitForTimeout(400);
 await page.fill('textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، بدون انتظار');
 await page.waitForTimeout(300);

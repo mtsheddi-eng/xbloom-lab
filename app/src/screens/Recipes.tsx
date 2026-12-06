@@ -352,11 +352,16 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
       <div className="part ice"><I.Snow size={16} /><span><b className="num">{estP.iceG}</b> غ</span><small>ثلج — في السيرفر</small></div>
     </div>}
     <div>
-      <div className="muted small" style={{ marginBottom: 6 }}>المذاق</div>
+      <div className="muted small" style={{ marginBottom: 6 }}>المذاق <span style={{ opacity: .7 }}>(اختر واحد)</span></div>
       <div className="chips" style={{ margin: 0 }} role="group" aria-label="المذاق">
         {GOALS.map(g => <button key={g} type="button" className="chip" aria-pressed={goal === g} onClick={() => setGoal(goal === g && g !== 'متوازنة' ? 'متوازنة' : g)}>{TASTE_AR[g] ?? g}</button>)}
-        <button type="button" className="chip" aria-pressed={strength === 1} onClick={() => setStrength(strength === 1 ? 0 : 1)}>أقوى</button>
-        <button type="button" className="chip" aria-pressed={strength === -1} onClick={() => setStrength(strength === -1 ? 0 : -1)}>أخف</button>
+      </div>
+    </div>
+    <div className="row between">
+      <span className="muted small">القوة</span>
+      <div className="strength-seg" role="radiogroup" aria-label="القوة">
+        {([[-1, 'أخف'], [0, 'عادية'], [1, 'أقوى']] as const).map(([v, l]) =>
+          <button key={v} type="button" role="radio" aria-checked={strength === v} onClick={() => setStrength(v)}>{l}</button>)}
       </div>
     </div>
   </>;
@@ -408,7 +413,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
         <div className="steps">
           <div className="step"><div className="grow stack" style={{ gap: 10 }}><b>اختر وش تبي، وانسخ الطلب لمساعدك</b>
             {controls}
-            <div className="field" style={{ margin: 0 }}><input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة (اختياري): لشخصين، بدون مرارة…" /></div>
+            <div className="field" style={{ margin: 0 }}><input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمساعد (اختياري)" /></div>
             <div className="small muted">{coffeeObj ? `فيه بيانات «${coffeeObj.name}» والجهاز والقمع والقيود والصيغة اللي يفهمها التطبيق.` : 'اختر محصول فوق عشان نضيف بياناته للطلب.'}</div>
             <button className="btn primary sm" style={{ alignSelf: 'flex-start' }} onClick={async () => { await copyText(tpl(coffee || undefined, { goal, dose: refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : undefined, mode: brewMode, strength, note: askNote })); toast(`تم نسخ طلب وصفة ${brewMode === 'iced' ? 'باردة' : 'حارة'} — أرسله لمساعدك ثم الصق رده هنا`); }}><I.Copy size={16} />نسخ الطلب</button></div></div>
           <div className="step"><div className="grow"><b>الصق الرد</b>

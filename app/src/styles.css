@@ -391,3 +391,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .rcard .ic { width: 46px; height: 46px; border-radius: 14px; }
 .rcard .ic.hot { background: var(--hot-bg); }
 .rcard .ic.iced { background: var(--cold-bg); }
+.strength-seg { display: inline-grid; grid-template-columns: repeat(3, 1fr); background: var(--sand-2, #efe6da); border-radius: 12px; padding: 3px; gap: 3px; min-width: 210px; }
+.strength-seg button { border: 0; background: transparent; min-height: 38px; border-radius: 9px; font-size: 15px; color: var(--text-2); cursor: pointer; }
+.strength-seg button[aria-checked="true"] { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: var(--shadow); }
