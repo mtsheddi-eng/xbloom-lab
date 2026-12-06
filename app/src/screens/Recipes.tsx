@@ -161,7 +161,7 @@ export function RecipesScreen() {
       </div>
       <div className="row between" style={{ margin: '6px 0 10px' }}>
         <span className="muted small">{list.length} وصفة{filtered && <> · <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); setOnlyFav(false); setTag(null); }}>مسح الفلاتر</button></>}</span>
-        <select className="input" style={{ width: 'auto', minHeight: 38, padding: '4px 34px 4px 12px', fontSize: 16 }} value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="الترتيب">
+        <select className="input" style={{ width: 'auto', minHeight: 38, padding: '4px 12px 4px 36px', fontSize: 16 }} value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="الترتيب">
           <option value="rating">الأنجح عندي</option><option value="new">الأحدث</option><option value="used">آخر استخدام</option><option value="name">الاسم</option>
         </select>
       </div>
