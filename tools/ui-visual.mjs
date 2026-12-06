@@ -199,6 +199,16 @@ if (!EMPTY) {
   await go('recipes', 'recipes_taste', async () => { await page.click('.chips.taste button:has-text("تعجبني")'); await page.waitForTimeout(200); });
   if ((await page.locator('.rcard').count()) < 1) errors.push(`${W} taste filter «تعجبني» empty`);
 }
+// duplicate coffee is caught before saving
+if (!EMPTY) {
+  await go('coffees?add=1', 'dup_coffee', async () => {
+    await page.click('text=يدويًا'); await page.waitForTimeout(200);
+    await page.locator('.sheet input').first().fill('شلشلي ضحى'); await page.waitForTimeout(100);
+    await page.click('button:has-text("حفظ المحصول")'); await page.waitForTimeout(400);
+  });
+  if (!(await page.locator('text=عندكم هذا المحصول غالبًا').count())) errors.push(`${W} duplicate coffee not detected`);
+  if (!(await page.locator('button:has-text("أضفه كعبوة جديدة")').count())) errors.push(`${W} duplicate coffee: no «add as bag»`);
+}
 // smart lab refine on top of the suggestion
 if (!EMPTY) {
   await go('brew?coffee=c1&src=ref', 'smart', async () => {

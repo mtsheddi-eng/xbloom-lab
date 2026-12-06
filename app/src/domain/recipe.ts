@@ -209,3 +209,12 @@ export function blankRecipe(prefs?: { doseG?: number; brewWaterMl?: number; mode
     pours: [{ volumeMl: brewWaterMl, temperatureC: NaN, flowMlS: 3.0, pattern: 'spiral', pauseAfterS: 0 }],
   };
 }
+
+/** Two recipes that would taste practically the same (same mode and pours count, ratio within 0.3, grind within 2, temperature within 1°). */
+export function nearlySame(a: RecipeParams, b: RecipeParams): boolean {
+  if (a.mode !== b.mode || a.pours.length !== b.pours.length) return false;
+  const ratio = (p: RecipeParams) => (p.brewWaterMl + (p.iceG ?? 0)) / p.doseG;
+  const t = (p: RecipeParams) => p.pours.reduce((s, x) => s + x.temperatureC * x.volumeMl, 0) / Math.max(1, p.pours.reduce((s, x) => s + x.volumeMl, 0));
+  return Math.abs(ratio(a) - ratio(b)) <= 0.3 && Math.abs(a.grindSize - b.grindSize) <= 2 && Math.abs(t(a) - t(b)) <= 1
+    && Math.abs((a.iceG ?? 0) / a.doseG - (b.iceG ?? 0) / b.doseG) <= 0.5;
+}

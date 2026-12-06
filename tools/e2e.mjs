@@ -166,8 +166,9 @@ try {
   await A.locator('.photo').first().waitFor({ timeout: 5000 });
   await A.getByRole('button', { name: 'حفظ المحصول' }).click();
   await A.waitForTimeout(2500);
-  await B.goto(coffeeUrl); await B.reload(); await B.waitForTimeout(3000);
-  const bg = await B.locator('.thumb').first().evaluate(el => getComputedStyle(el).backgroundImage);
+  await B.goto(coffeeUrl); await B.reload();
+  let bg = '';
+  for (let i = 0; i < 20 && !/blob:|token=/.test(bg); i++) { await B.waitForTimeout(500); bg = await B.locator('.thumb').first().evaluate(el => getComputedStyle(el).backgroundImage); }
   rec('photo uploaded and visible to partner', /blob:|token=/.test(bg), bg.slice(0, 60));
 
   // ── A05: my prefs don't change partner's

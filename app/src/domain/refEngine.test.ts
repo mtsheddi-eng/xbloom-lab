@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTweak, classifyProcess, classifyRoast, kindOf, profileOf, rankReferences, similarity, suggest, type RefCoffee, type RefRecipe, type RefTasting } from './refEngine';
+import { applyTweak, findSameCoffee, classifyProcess, classifyRoast, kindOf, profileOf, rankReferences, similarity, suggest, type RefCoffee, type RefRecipe, type RefTasting } from './refEngine';
 import { hasErrors, validate, type RecipeParams } from './recipe';
 
 // the household's real coffees (shape as stored)
@@ -177,5 +177,19 @@ describe('hot / iced and strength', () => {
     const target: RefCoffee = { id: 'new', name: 'Hambela', country: 'Ethiopia', process: 'Natural', altitude: '1900' };
     const s = suggest({ target, coffees: [...coffees, target], recipes, tastings: [], uid: 'u1', doseG: 15 });
     expect(s.refs.filter(x => x.recipe.coffee_id === 'chelchele').length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('duplicate coffees', () => {
+  it('finds the same coffee across Arabic/Latin names and small slips', () => {
+    expect(findSameCoffee({ name: 'Guji', roaster: 'Twelve Cups' }, coffees)?.id).toBe('guji');
+    expect(findSameCoffee({ name: 'قوجي', roaster: null }, coffees)?.id).toBe('guji');
+    expect(findSameCoffee({ name: 'Mogianna', roaster: 'Twelve Cups' }, coffees)?.id).toBe('mogiana');
+    expect(findSameCoffee({ name: 'لونيا جراندي (Lonya Grande)', roaster: 'twelve cups' }, coffees)?.id).toBe('lonya');
+  });
+  it('does not merge different coffees or other roasters', () => {
+    expect(findSameCoffee({ name: 'Guji', roaster: 'Other Roastery' }, coffees)).toBeNull();
+    expect(findSameCoffee({ name: 'Hambela', roaster: 'Twelve Cups' }, coffees)).toBeNull();
+    expect(findSameCoffee({ name: 'Sidamo', roaster: 'Twelve Cups' }, coffees)).toBeNull();
   });
 });

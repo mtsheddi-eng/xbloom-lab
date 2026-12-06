@@ -370,3 +370,28 @@ export function feedbackTweak(descriptors: string[]): { tweak: SmartTweak; notes
   if (!t.notes.length) return null;
   return { tweak: { grind: clamp(t.grind, -4, 4), temp: clamp(t.temp, -3, 3), ratio: clamp(t.ratio, -1.5, 1.5), bloomPause: t.bloomPause }, notes: t.notes.map(n => n.replace(/^قلت إنها /, '')) };
 }
+
+// ───────── duplicates ─────────
+const lev = (a: string, b: string) => {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return dp[a.length][b.length];
+};
+const bare = (s: string) => s.replace(/\b(al|el)[ -]/g, '').replace(/(^| )ال/g, '$1').replace(/[^\p{L}\p{N}]+/gu, '');
+/** An existing coffee that is very likely the same one (same name in Arabic or Latin, small spelling slips, same or unknown roaster). */
+export function findSameCoffee(c: Pick<RefCoffee, 'name' | 'roaster' | 'country'>, existing: RefCoffee[]): RefCoffee | null {
+  const k = bare(key(c.name)); const r = key(c.roaster);
+  const ar = bare(norm(c.name.replace(/\(.*?\)/g, '')));
+  if (!k && !ar) return null;
+  for (const e of existing) {
+    const ek = bare(key(e.name)); const er = key(e.roaster); const ear = bare(norm(e.name.replace(/\(.*?\)/g, '')));
+    const roasterOk = !r || !er || r === er || r.includes(er) || er.includes(r);
+    if (!roasterOk) continue;
+    const nameSame = (k && ek && (k === ek || (k.length >= 5 && lev(k, ek) <= 1))) || (ar && ear && (ar === ear || (ar.length >= 4 && lev(ar, ear) <= 1)));
+    if (nameSame) return e;
+  }
+  return null;
+}

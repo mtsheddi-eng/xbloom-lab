@@ -174,3 +174,12 @@ describe('export round-trips through the paste parser', () => {
     expect(r.params.brewWaterMl).toBe(180);
   });
 });
+
+import { nearlySame } from './recipe';
+describe('near-duplicate recipes', () => {
+  it('same recipe with tiny differences is flagged; a real change is not', () => {
+    expect(nearlySame(SPEC, { ...SPEC, grindSize: SPEC.grindSize + 1 })).toBe(true);
+    expect(nearlySame(SPEC, { ...SPEC, grindSize: SPEC.grindSize + 4 })).toBe(false);
+    expect(nearlySame(SPEC, { ...SPEC, pours: SPEC.pours.map(p => ({ ...p, temperatureC: p.temperatureC - 3 })) })).toBe(false);
+  });
+});

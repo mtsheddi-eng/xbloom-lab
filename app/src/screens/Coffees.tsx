@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { activeLot, daysSince, fmtG, rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
+import { findSameCoffee } from '../domain/refEngine';
 import { arError } from '../lib/errors';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
@@ -82,6 +83,8 @@ type Method = 'photo' | 'paste' | 'manual';
 interface PendingPhoto { file: File; url: string }
 
 export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string }) {
+  const [dupOf, setDupOf] = useState<Coffee | null>(null);
+  const [dupOk, setDupOk] = useState(false);
   const d = useStore();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -106,7 +109,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
+    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
   }
   useEffect(() => () => photos.forEach(p => URL.revokeObjectURL(p.url)), [photos]);
   const set = (k: string, v: string) => { setF(s => ({ ...s, [k]: v })); setSrcs(s => ({ ...s, [k]: 'user' })); };
@@ -178,8 +181,19 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
     return row;
   };
 
-  const save = (force?: Coffee) => run(async () => {
-    if (!d.household) return;
+  const addAsBag = () => run(async () => {
+    if (!dupOf) return false;
+    const { error } = await supabase.rpc('add_lot', { p_coffee_id: dupOf.id, p_roast_date: f.roast_date || null, p_bag_weight_g: f.bag_weight_g ? Number(f.bag_weight_g) : 250, p_remaining_g: null });
+    if (error) throw error;
+    await d.reload(['lots']); const id = dupOf.id; setDupOf(null); onClose();
+    if (onCreated) onCreated(id); else go(`coffee/${id}`);
+  }, 'أضفنا عبوة جديدة للمحصول الموجود');
+  const save = (force?: Coffee, sure = dupOk) => run(async () => {
+    if (!d.household) return false;
+    if (!coffee && !sure) { // the same coffee under another name/spelling? ask once before adding it again
+      const same = findSameCoffee({ name: f.name, roaster: f.roaster, country: f.country }, d.coffees.filter(x => !x.archived_at));
+      if (same) { setDupOf(same as Coffee); return false; }
+    }
     const paths: string[] = [];
     for (const p of photos) paths.push(await uploadBagPhoto(d.household.id, p.file));
     if (!coffee) {
@@ -200,7 +214,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
       if (error) throw error;
       if (!data?.length) { // someone else saved first → never overwrite silently
         const { data: latest } = await supabase.from('coffees').select('*').eq('id', coffee.id).single();
-        setConflict(latest as Coffee); return;
+        setConflict(latest as Coffee); return false;
       }
       for (const x of removed) await deleteBagPhoto(x).catch(() => {});
       setConflict(null); setOpened(undefined); await d.reload(['coffees']); onClose();
@@ -217,6 +231,14 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
     <Sheet open={open} onClose={onClose} title={coffee ? 'تعديل المحصول' : 'محصول جديد'}
       footer={(showForm || coffee) ? <button className="btn primary block big" disabled={busy || !f.name.trim()} onClick={() => save()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />حفظ المحصول</>}</button> : undefined}>
       <div className="stack">
+        {dupOf && <div className="banner info" style={{ display: 'block' }}>
+          <b>عندكم هذا المحصول غالبًا: «{dupOf.name}»{dupOf.roaster ? ` — ${dupOf.roaster}` : ''}</b>
+          <div className="small" style={{ marginTop: 4 }}>إذا هو نفسه، أضف الكيس كعبوة جديدة له بدل محصول مكرر.</div>
+          <div className="grid2" style={{ marginTop: 10 }}>
+            <button className="btn sm primary" disabled={busy} onClick={addAsBag}>أضفه كعبوة جديدة</button>
+            <button className="btn sm" disabled={busy} onClick={() => { setDupOk(true); setDupOf(null); save(undefined, true); }}>لا، محصول مختلف</button>
+          </div>
+        </div>}
         {conflict && <div className="banner err" style={{ display: 'block' }}>
           <b>تم تعديل هذه البيانات من الطرف الآخر</b>
           <div className="small">آخر تعديل {relTime(conflict.updated_at)}. راجع ثم اختر:</div>

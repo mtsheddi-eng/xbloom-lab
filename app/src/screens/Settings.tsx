@@ -41,7 +41,7 @@ export function SettingsScreen() {
   });
   const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites'); if (error) throw error; setInviteUrl(null); }, 'تم إلغاء الدعوة');
   const saveEq = () => run(async () => {
-    if (!eq) return;
+    if (!eq) return false;
     const { data, error } = await supabase.from('equipment_profiles').update({ filter: eqF.filter || null, water: eqF.water || null, server: eqF.server || null }).eq('id', eq.id).eq('revision', eqRev).select('id');
     if (error) throw error; if (!data?.length) throw new Error('conflict');
     setEqRev(eqRev + 1); await d.reload(['equipment']);

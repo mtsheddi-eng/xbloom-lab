@@ -3,7 +3,7 @@ import { supabase, type Recipe, type Version } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, isSuccess, ratingsByUser, sharedTaste, rankRecipesForCoffee, suggestCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
-import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, scaleToDose, SAFE, validate, type RecipeParams } from '../domain/recipe';
+import { blankRecipe, canonical, compute, diffSummary, hasErrors, nearlySame, PATTERN_AR, scaleToDose, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe, requestTemplate, type ParseResult } from '../domain/parse';
 import { looksLikeCoffee } from '../domain/coffeeParse';
 import { recipeToJson, recipeToText } from '../domain/format';
@@ -216,6 +216,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
   const [hint, setHint] = useState<string | null>(null);
   const [params, setParams] = useState<RecipeParams>(() => blankRecipe(d.prefs));
   const [dupe, setDupe] = useState<{ id: string; kind: 'link' | 'params' } | null>(null);
+  const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [imported, setImported] = useState<{ url: string; warnings: string[] } | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -236,8 +237,16 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
     finally { setImportBusy(false); }
   };
 
-  const create = (p: Record<string, unknown>, brewAfter = false) => run(async () => {
-    setDupe(null);
+  const create = (p: Record<string, unknown>, brewAfter = false, sure = false) => run(async () => {
+    setDupe(null); setNear(null);
+    // practically the same as a recipe we already have? say so once (exact copies are caught by the server)
+    if (!sure && !p.allow_duplicate && p.params) {
+      const np = p.params as RecipeParams;
+      const hit = d.recipes.filter(r => !r.archived_at && r.kind === 'structured' && (!coffee || r.coffee_id === coffee)).find(r => {
+        const v = d.versions.find(x => x.id === r.current_version_id); return v && nearlySame(v.params, np) && JSON.stringify(canonical(v.params)) !== JSON.stringify(canonical(np)); // exact copies: server message
+      });
+      if (hit) { setNear({ id: hit.id, title: hit.title, retry: () => create(p, brewAfter, true) }); return; }
+    }
     const allTags = [...tags, ...tagInput.split(/[،,]/).map(s => s.trim()).filter(Boolean)].slice(0, 8);
     const { data, error } = await supabase.rpc('create_recipe', { p: { coffee_id: coffee || null, tags: [...new Set(allTags)], ...p } });
     if (error) { const id = duplicateId(error); if (id) { setDupe({ id, kind: /duplicate_link/.test(error.message) ? 'link' : 'params' }); return; } throw error; }
@@ -471,6 +480,15 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
         <input className="input" style={{ marginTop: 8 }} value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="وسم آخر…" />
       </div>}
       {dupe?.kind === 'link' && <div className="banner err" style={{ alignItems: 'center' }}><span className="grow">هذا الرابط محفوظ من قبل.</span><button className="btn sm" onClick={() => go(`recipe/${dupe.id}`)}>افتحه</button></div>}
+      {near && <div className="banner info" style={{ display: 'block' }}>
+        <b>تشبه وصفة عندكم: «{near.title}»</b>
+        <div className="small" style={{ marginTop: 4 }}>نفس النسبة والطحنة والحرارة تقريبًا.</div>
+        <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
+          {!saveOnly && <button className="btn sm primary" onClick={() => go(`recipe/${near.id}?brew=1`)}><I.Cup size={16} />حضّر الموجودة</button>}
+          <button className="btn sm" onClick={() => go(`recipe/${near.id}`)}>افتحها</button>
+          <button className="btn sm" disabled={busy} onClick={() => near.retry()}>احفظها كوصفة مختلفة</button>
+        </div>
+      </div>}
       {dupe?.kind === 'params' && <div className="banner info" style={{ display: 'block' }}>
         <b>فيه وصفة بنفس الإعدادات بالضبط.</b>
         <div className="row" style={{ marginTop: 8 }}>

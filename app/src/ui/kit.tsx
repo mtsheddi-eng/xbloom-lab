@@ -83,7 +83,7 @@ export function useAction() {
   const run = useCallback(async <T,>(fn: () => Promise<T>, okMsg?: string, errMap?: (e: unknown) => string): Promise<T | undefined> => {
     if (!navigator.onLine) { toast('لا يوجد اتصال. لم يتم الحفظ.', 'err'); return undefined; }
     setBusy(true);
-    try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+    try { const r = await fn(); if (okMsg && r !== false) toast(okMsg); return r; } // fn returns false = nothing was done (no success toast)
     catch (e) { toast((errMap ?? arError)(e), 'err'); return undefined; }
     finally { setBusy(false); }
   }, [toast]);
