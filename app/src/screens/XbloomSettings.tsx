@@ -54,13 +54,14 @@ export function XbloomCard() {
         <button className="btn" disabled={!!busy || conn.status !== 'connected'} onClick={() => setTestOpen(true)}><I.Flask size={18} />اختبار كامل</button>
       </div>
       <div className="row between">
-        <button className="link-btn" onClick={() => setConnectOpen(true)}>ربط حساب ثاني</button>
+        <button className="link-btn" onClick={() => setConnectOpen(true)}>{conn.scope === 'household' ? 'اربط حسابك الخاص' : 'ربط حساب ثاني'}</button>
         {(conn.scope === 'personal' || d.isOwner) && <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={!!busy} onClick={() => disconnect(conn.scope)}>فصل الحساب</button>}
       </div>
     </> : <>
       <p className="muted small" style={{ margin: 0 }}>اربط حساب xBloom عشان ترسل وصفاتكم لتطبيق xBloom الرسمي بكل إعداداتها، وتستورد وصفات من روابطه. ما يحتاج ذكاء اصطناعي.</p>
       <button className="btn primary block" onClick={() => setConnectOpen(true)}><I.LinkI size={18} />ربط حساب xBloom</button>
     </>}
+    {conn?.scope === 'household' && conn.status === 'connected' && !(personal?.status === 'connected') && d.members.length > 1 && <p className="muted small" style={{ margin: 0 }}>هذا حساب {d.profileOf(conn.connected_by)?.display_name ?? 'المنزل'}، وإرسالك يروح له. تبي وصفاتك تروح لحسابك أنت؟ اضغط «اربط حسابك الخاص» — حسابه يبقى مربوط له.</p>}
     {personal && household && personal.status === 'connected' && <p className="muted small" style={{ margin: 0 }}>ترسل من حسابك الخاص؛ {d.partner?.display_name ?? 'الطرف الآخر'} يرسل من حساب المنزل.</p>}
     <ConnectSheet open={connectOpen} onClose={() => setConnectOpen(false)} />
     {testOpen && <TestSheet conn={conn!} onClose={() => setTestOpen(false)} />}
@@ -71,7 +72,9 @@ function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const d = useStore();
   const toast = useToast();
   const canHousehold = d.isOwner || d.members.some(m => m.user_id === d.uid && m.can_manage_integration);
-  const [scope, setScope] = useState<'household' | 'personal'>(canHousehold ? 'household' : 'personal');
+  const hh = d.xbloomConnections.find(c => c.scope === 'household' && c.status !== 'disconnected');
+  // an existing household account must never be replaced by accident → default to «حسابي الخاص»
+  const [scope, setScope] = useState<'household' | 'personal'>(canHousehold && !hh ? 'household' : 'personal');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,7 +98,7 @@ function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void })
       <form className="stack" onSubmit={e => { e.preventDefault(); if (valid && !busy) connect(); }}>
         {d.members.length > 1 && <Seg value={scope} onChange={setScope} options={canHousehold ? [['household', 'حساب المنزل (مشترك)'], ['personal', 'حسابي الخاص']] : [['personal', 'حسابي الخاص']]} label="نوع الربط" />}
         <p className="muted small" style={{ margin: 0 }}>
-          {scope === 'household' ? 'حساب واحد للبيت: الوصفات اللي يرسلها أي واحد منكم تروح لنفس حساب xBloom، وكل إرسال ينحفظ باسم صاحبه هنا.' : 'وصفاتك تروح لحسابك أنت في xBloom. المكتبة تبقى مشتركة.'}
+          {scope === 'household' ? (hh ? `تنبيه: هذا يستبدل حساب المنزل الحالي (${hh.account_hint ?? ''}) للطرفين.` : 'حساب واحد للبيت: الوصفات اللي يرسلها أي واحد منكم تروح لنفس حساب xBloom، وكل إرسال ينحفظ باسم صاحبه هنا.') : 'وصفاتك تروح لحسابك أنت في xBloom. حساب المنزل يبقى كما هو للطرف الثاني، والمكتبة تبقى مشتركة.'}
         </p>
         <Field label="بريد حساب xBloom"><input type="email" inputMode="email" autoComplete="username" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} /></Field>
         <Field label="كلمة مرور xBloom"><input type="password" autoComplete="current-password" dir="ltr" value={password} onChange={e => setPassword(e.target.value)} /></Field>
