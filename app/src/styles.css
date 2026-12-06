@@ -264,7 +264,8 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .pick-row .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--sand); flex: none; }
 .pick-row.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
 .pick-row.on .dot { border-color: var(--primary); box-shadow: inset 0 0 0 4px var(--surface); background: var(--primary); }
-.sticky-cta { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 12px; }
+.sticky-cta { position: fixed; inset-inline: 18px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); max-width: 524px; margin: 0 auto; z-index: 15; transform: translateZ(0); }
+.sticky-cta .btn { box-shadow: 0 6px 18px rgba(40,50,30,.18); }
 .src-seg .seg button { white-space: nowrap; font-size: 14px; padding-inline: 4px; }
 
 /* recipe filters: one scrolling «عرض» row + hot/cold switch with temperature colours */
@@ -301,7 +302,7 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .amount-row .lbl { font-weight: 600; color: var(--text-2); }
 .amount-row .val { display: flex; align-items: center; gap: 6px; }
 .amount-row .val input { text-align: center; font-weight: 700; font-size: 20px; min-height: 46px; padding: 6px; }
-.amount-row .val span { color: var(--text-2); font-size: 14px; }
+.amount-row .val span { color: var(--text-2); font-size: 14px; flex: none; width: 24px; text-align: center; }
 .chip.sm { min-height: 30px; padding: 4px 10px; font-size: 13px; color: var(--primary); }
 .amount-row .val { min-width: 0; }
 .amount-row .val > :first-child { flex: 1; min-width: 0; }

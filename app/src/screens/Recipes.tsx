@@ -463,6 +463,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
     {mode === 'ours' && ours.length > 0 && <div className="sticky-cta">
       <button className="btn primary block big" onClick={() => setBrewing(true)}><I.Cup size={22} />حضّر</button>
     </div>}
+    {mode === 'ours' && ours.length > 0 && <div style={{ height: 76 }} aria-hidden />}
     {brewing && pickedOurs && pickedV && <BrewSheet recipe={pickedOurs} version={pickedV} onClose={() => setBrewing(false)} />}
 
     {mode !== 'ours' && (ready || mode === 'link') && <div className="card stack">
