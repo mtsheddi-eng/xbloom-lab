@@ -159,6 +159,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffee
   const [mode, setMode] = useState<AddMode>(() => initialMode === 'ref' || (coffeeId && !initialMode) ? 'ref' : 'paste');
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [autoTitle, setAutoTitle] = useState('');
+  const [refDose, setRefDose] = useState<number>(d.prefs.doseG);
   const [title, setTitle] = useState('');
   const [coffee, setCoffee] = useState(coffeeId ?? '');
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
@@ -245,8 +246,8 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffee
       created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
     const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
     const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
-    return suggest({ target: coffeeObj, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG: d.prefs.doseG, goal });
-  }, [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, goal]);
+    return suggest({ target: coffeeObj, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG: refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal });
+  }, [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal]);
   // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
   useEffect(() => {
@@ -327,6 +328,14 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal }: { coffee
 
       {mode === 'ref' && <div className="stack">
         {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول فوق، ونبني لك وصفة من الوصفات المحفوظة له ولمحاصيل مشابهة، مع تقييماتكم.</span></div> : <>
+          <Field label="كمية البن (غ)">
+            <div className="row">
+              <button type="button" className="icon-btn soft" aria-label="أقل" onClick={() => setRefDose(x => Math.max(SAFE.doseG.min, Math.round((Number.isFinite(x) ? x : d.prefs.doseG) - 1)))}><I.Minus /></button>
+              <div className="grow" style={{ flex: 1 }}><NumInput label="كمية البن" value={refDose} onChange={setRefDose} /></div>
+              <button type="button" className="icon-btn soft" aria-label="أكثر" onClick={() => setRefDose(x => Math.min(SAFE.doseG.max, Math.round((Number.isFinite(x) ? x : d.prefs.doseG) + 1)))}><I.Plus /></button>
+            </div>
+            {sug && <div className="small muted" style={{ marginTop: 6 }}>الماء <b className="num">{sug.params.brewWaterMl}</b> مل · النسبة 1:{Math.round(sug.params.brewWaterMl / sug.params.doseG * 10) / 10}{!(refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max) && ` — اكتب كمية بين ${SAFE.doseG.min} و${SAFE.doseG.max}`}</div>}
+          </Field>
           <div>
             <div className="muted small" style={{ marginBottom: 6 }}>الهدف</div>
             <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
@@ -576,7 +585,7 @@ export function RecipeDetail({ id }: { id: string }) {
       footer={v && newDose > 0 && <button className="btn primary block big" disabled={busy || hasErrors(validate(scaleToDose(v.params, newDose)))} onClick={() => { setScaleOpen(false); fork(scaleToDose(v.params, newDose), `${r.title} (${newDose} غ)`); }}>إنشاء النسخة</button>}>
       {v && <div className="stack">
         <p className="muted small" style={{ margin: 0 }}>ننشئ وصفة جديدة بنفس النسبة. الأصلية ما تتغير.</p>
-        <Field label={`البن الجديد (غ) — المسموح ${SAFE.doseG.min}–${SAFE.doseG.max}`}><NumInput value={newDose} onChange={setNewDose} /></Field>
+        <Field label="البن الجديد (غ)"><NumInput value={newDose} onChange={setNewDose} /></Field>
         {(() => {
           if (!(newDose > 0)) return null;
           const s = scaleToDose(v.params, newDose);

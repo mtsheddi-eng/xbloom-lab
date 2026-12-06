@@ -107,7 +107,7 @@ interface Params { schemaVersion: 1; mode: "hot" | "iced"; doseG: number; brewWa
 function check(p: Params): string[] {
   const e: string[] = [];
   const n = (v: unknown) => typeof v === "number" && Number.isFinite(v);
-  if (!n(p.doseG) || p.doseG < 5 || p.doseG > 18) e.push("dose_out_of_range");
+  if (!n(p.doseG) || p.doseG < 1 || p.doseG > 31) e.push("dose_out_of_range");
   if (!n(p.grindSize) || p.grindSize < 40 || p.grindSize > 120) e.push("grind_out_of_range");
   if (!n(p.grindRpm) || p.grindRpm < 60 || p.grindRpm > 120) e.push("rpm_out_of_range");
   if (!Array.isArray(p.pours) || !p.pours.length || p.pours.length > 8) e.push("pours_invalid");

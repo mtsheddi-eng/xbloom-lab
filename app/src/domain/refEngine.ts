@@ -261,7 +261,7 @@ export function suggest(input: {
   target: RefCoffee; coffees: RefCoffee[]; recipes: RefRecipe[]; tastings: RefTasting[]; uid: string;
   doseG: number; goal?: Goal;
 }): Suggestion {
-  const doseG = clamp(Math.round(input.doseG * 10) / 10 || 15, SAFE.doseG.min, SAFE.doseG.max);
+  const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
   const goal = input.goal ?? 'متوازنة';
   const tp = profileOf(input.target);
   const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid);

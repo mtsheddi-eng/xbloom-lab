@@ -32,11 +32,11 @@ describe('A08 — 18 g / 288 ml', () => {
 });
 
 describe('A09 — unsupported values are rejected with a suggestion', () => {
-  it('20 g dose is outside the dripper range', () => {
-    const issues = validate({ ...SPEC, doseG: 20, brewWaterMl: 288 });
-    const dose = issues.find(i => i.field === 'doseG')!;
-    expect(dose.severity).toBe('error');
-    expect(dose.suggestion).toMatch(/18|10/);
+  it('20 g dose is allowed with a non-blocking note; above the machine limit is an error', () => {
+    const issues = validate({ ...SPEC, doseG: 20, brewWaterMl: 320, pours: [{ ...SPEC.pours[0], volumeMl: 320 }] });
+    expect(issues.find(i => i.field === 'doseG')?.severity).toBe('warning');
+    expect(hasErrors(validate({ ...SPEC, doseG: 21 }).filter(i => i.field === 'doseG'))).toBe(false);
+    expect(validate({ ...SPEC, doseG: 32 }).find(i => i.field === 'doseG')?.severity).toBe('error');
   });
   it('temperature 98 is outside the API range', () => {
     const p = canonical(SPEC); p.pours[0].temperatureC = 98;

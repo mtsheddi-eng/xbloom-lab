@@ -37,9 +37,11 @@ export const API_RANGES = {
   patterns: ['centered', 'circular', 'spiral'] as PourPattern[],
 } as const;
 
-/** Device-safe limits — stricter than the API. Omni Dripper 2: xBloom recommends 5–18 g. */
+/** Limits used by the app. Dose is open up to what the machine accepts (API range); above
+ *  xBloom's Omni Dripper 2 recommendation (18 g) we only show a non-blocking note. */
 export const SAFE = {
-  doseG: { min: 5, max: 18 },
+  doseG: { min: API_RANGES.doseG.min, max: API_RANGES.doseG.max },
+  dripperDoseG: 18,
   maxPours: 8,
   minPourMl: 10,
   /** heuristic only: a single pour above this multiple of the dose risks overflow in a small dripper */
@@ -84,13 +86,10 @@ export function validate(p: LooseParams): Issue[] {
 
   // dose
   if (!isNum(p.doseG)) err('doseG', 'كمية البن ناقصة.');
-  else if (p.doseG < SAFE.doseG.min || p.doseG > SAFE.doseG.max) {
-    const two = p.doseG > SAFE.doseG.max ? round1(p.doseG / 2) : null;
-    err('doseG', `كمية البن ${p.doseG} غ خارج المدى الموصى به للقمع (${SAFE.doseG.min}–${SAFE.doseG.max} غ).`,
-      two && two >= SAFE.doseG.min && two <= SAFE.doseG.max
-        ? `جرّب ${SAFE.doseG.max} غ، أو حضّر كوبين منفصلين ${two} غ لكل واحد.`
-        : `اختر كمية بين ${SAFE.doseG.min} و${SAFE.doseG.max} غ.`);
-  }
+  else if (p.doseG < SAFE.doseG.min || p.doseG > SAFE.doseG.max)
+    err('doseG', `كمية البن ${p.doseG} غ خارج ما يقبله الجهاز (${SAFE.doseG.min}–${SAFE.doseG.max} غ).`);
+  else if (p.doseG > SAFE.dripperDoseG)
+    warn('doseG', `${p.doseG} غ أكثر من توصية xBloom للقمع (${SAFE.dripperDoseG} غ) — انتبه لامتلاء القمع.`);
 
   // water
   if (!isNum(p.brewWaterMl) || p.brewWaterMl <= 0) err('brewWaterMl', 'كمية ماء التحضير ناقصة.');

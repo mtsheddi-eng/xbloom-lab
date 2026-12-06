@@ -215,7 +215,7 @@ export function requestTemplate(ctx?: { coffee?: string | TemplateCoffee; doseG?
   const dose = ctx?.doseG ?? 18, water = ctx?.brewWaterMl ?? 288;
   return `صمّم لي وصفة قهوة لجهاز xBloom Studio مع قمع Omni Dripper 2.
 ${coffeeLines}النوع: ${ctx?.mode === 'iced' ? 'بارد' : 'حار'}
-البن: ${dose} غ (المسموح 5–18 غ)
+البن: ${dose} غ
 ماء التحضير: ${water} مل (النسبة 1:${Math.round(water / dose * 10) / 10})
 الهدف: ${ctx?.goal || 'متوازنة'}
 ${ctx?.filter ? `الفلتر: ${ctx.filter}\n` : ''}${ctx?.water ? `الماء: ${ctx.water}\n` : ''}

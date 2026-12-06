@@ -148,6 +148,11 @@ if (!EMPTY) {
   if (!(await page.locator('text=قاعدة عامة').count())) errors.push(`${W} ref: general fallback label missing`);
   if (!(await page.locator('.chip[aria-pressed=true]', { hasText: 'قوام أعلى' }).count())) errors.push(`${W} ref: goal from link not applied`);
   if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref general cannot be saved`);
+  await page.locator('input[aria-label="كمية البن"]').fill('21'); await page.waitForTimeout(250);
+  const st = await page.locator('.stat .num').first().textContent();
+  if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`);
+  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref 21 g cannot be saved`);
+  await page.screenshot({ path: `${OUT}/${W}_ref_21g.png`, fullPage: true });
   await go('recipes/new', 'ref_nocoffee', async () => { await page.click('text=اقتراح من المراجع'); });
   if (!(await page.locator('text=اختر المحصول فوق').count())) errors.push(`${W} ref: no-coffee hint missing`);
 }
@@ -162,10 +167,13 @@ if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) e
 // a pasted link switches to link mode
 await page.fill('textarea', 'https://share-h5.xbloom.com/?id=MTIz'); await page.waitForTimeout(200);
 if (!(await page.locator('text=حوّلناه لحفظ الرابط').count())) errors.push(`${W} link paste not detected`);
-// 20 g rejected in the editor
+// 20 g allowed (note only); 40 g rejected (machine limit)
 await page.click('text=كتابة يدوية'); await page.waitForTimeout(200);
 await page.locator('.field', { hasText: 'البن (غ)' }).locator('input').fill('20');
 await page.waitForTimeout(200);
-if (!(await page.locator('text=خارج المدى الموصى به').count())) errors.push(`${W} 20 g not rejected`);
+if (await page.locator('text=خارج ما يقبله الجهاز').count()) errors.push(`${W} 20 g wrongly rejected`);
+if (!(await page.locator('text=توصية xBloom للقمع').count())) errors.push(`${W} 20 g note missing`);
+await page.locator('.field', { hasText: 'البن (غ)' }).locator('input').fill('40'); await page.waitForTimeout(200);
+if (!(await page.locator('text=خارج ما يقبله الجهاز').count())) errors.push(`${W} 40 g not rejected`);
 console.log(W, JSON.stringify(errors));
 await browser.close(); srv.close();

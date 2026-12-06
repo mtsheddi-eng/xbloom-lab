@@ -118,6 +118,15 @@ describe('suggest', () => {
     expect(s.label).not.toMatch(/المحمصة/);
     expect(hasErrors(validate(s.params))).toBe(false);
   });
+  it('dose drives the recipe: water follows the reference ratio', () => {
+    const recipes = [R('roaster', 'lonya', P(16, 256, 64, 91), { source_label: 'المحمصة' })];
+    for (const [dose, water] of [[18, 288], [20, 320], [21, 336]]) {
+      const s = suggest({ target: C.lonya, coffees, recipes, tastings, uid: 'u1', doseG: dose });
+      expect(s.params.doseG).toBe(dose); expect(s.params.brewWaterMl).toBe(water);
+      expect(s.params.pours.reduce((a, x) => a + x.volumeMl, 0)).toBe(water);
+      expect(hasErrors(validate(s.params))).toBe(false);
+    }
+  });
   it('unrelated recipes are not used', () => {
     const recipes = [R('col', 'gentiana', P(15, 240, 60, 93))];
     const s = suggest({ target: C.guji, coffees, recipes, tastings, uid: 'u1', doseG: 15 });
@@ -126,8 +135,8 @@ describe('suggest', () => {
   it('goal and dose limits stay inside the machine ranges', () => {
     const recipes = [R('a', 'guji', P(18, 288, 41, 95))];
     for (const goal of ['قوام أعلى', 'حموضة أقل', 'حلاوة أكثر', 'وضوح', 'فاكهية'] as const) {
-      const s = suggest({ target: C.guji, coffees, recipes, tastings, uid: 'u1', doseG: 30, goal });
-      expect(s.params.doseG).toBe(18);
+      const s = suggest({ target: C.guji, coffees, recipes, tastings, uid: 'u1', doseG: 40, goal });
+      expect(s.params.doseG).toBe(31);
       expect(hasErrors(validate(s.params))).toBe(false);
     }
   });

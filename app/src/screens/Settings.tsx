@@ -71,7 +71,7 @@ export function SettingsScreen() {
     <div className="card stack">
       <Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} />
       <div className="grid2">
-        <Field label={`البن (غ) ${SAFE.doseG.min}–${SAFE.doseG.max}`}><NumInput value={dose} onChange={setDose} /></Field>
+        <Field label="البن (غ)"><NumInput value={dose} onChange={setDose} /></Field>
         <Field label="ماء التحضير (مل)"><NumInput value={water} onChange={setWater} /></Field>
       </div>
       <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
@@ -94,7 +94,7 @@ export function SettingsScreen() {
 
     <div className="section-t">الأدوات المنزلية (مشتركة)</div>
     <div className="card stack">
-      <dl className="kv"><dt>الجهاز</dt><dd>xBloom Studio</dd><dt>القمع</dt><dd>Omni Dripper 2 (5–18 غ)</dd></dl>
+      <dl className="kv"><dt>الجهاز</dt><dd>xBloom Studio</dd><dt>القمع</dt><dd>Omni Dripper 2</dd></dl>
       <Field label="الفلتر (اختياري)"><input value={eqF.filter} onChange={e => setEqF(s => ({ ...s, filter: e.target.value }))} /></Field>
       <Field label="الماء (اختياري)"><input value={eqF.water} onChange={e => setEqF(s => ({ ...s, water: e.target.value }))} /></Field>
       <Field label="السيرفر (اختياري)"><input value={eqF.server} onChange={e => setEqF(s => ({ ...s, server: e.target.value }))} /></Field>
