@@ -11,6 +11,7 @@ import { Avatar, Empty, Field, Seg, Sheet, Who, back, copyText, go, shareOrCopy,
 import * as I from '../ui/icons';
 import { IssueList, NumInput, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
+import { OriginLine } from '../ui/Origin';
 import { CoffeeForm, Thumb } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
@@ -69,7 +70,7 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
         <div className={`ic ${r.kind === 'link_only' ? 'link' : ''}`}><Icon size={22} /></div>
         <div className="grow">
           <div className="row between"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={16} filled className="fav-star" aria-label="مفضلة" />}</div>
-          <div className="meta ellipsis">{[coffee?.name, coffee?.roaster].filter(Boolean).join(' · ') || 'بدون محصول'}</div>
+          <div className="meta row" style={{ gap: 6, minWidth: 0 }}>{coffee ? <><OriginLine c={coffee} size={14} /><span className="ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : 'بدون محصول'}</div>
           {v && c ? <div className="specs">
             <span className="spec"><span className="num">{v.params.doseG}</span> غ</span>
             <span className="spec"><span className="num">{v.params.brewWaterMl}</span> مل</span>
@@ -337,7 +338,10 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
     <div className="card stack">
       <div className="hscroll lab-coffees" role="radiogroup" aria-label="المحصول">
         {coffees.map(cf => <button key={cf.id} role="radio" aria-checked={coffee === cf.id} className="lab-coffee" onClick={() => { coffeeTouched.current = true; setCoffee(x => saveOnly && x === cf.id ? '' : cf.id); }}>
-          <Thumb c={cf} size="xs" /><span className="ellipsis" dir="auto">{cf.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()}</span>
+          <Thumb c={cf} size="xs" />
+          <OriginLine c={cf} size={14} />
+          <span className="cname" dir="auto">{cf.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()}</span>
+          <span className="croaster ellipsis" dir="auto">{cf.roaster || 'محمصة غير محددة'}</span>
         </button>)}
         <button className="lab-coffee add" onClick={() => setNewCoffee('')}><span className="plus"><I.Plus size={22} /></span><span>محصول جديد</span></button>
       </div>
@@ -594,7 +598,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
         {xmap && <span className={`tag ${xmap.verified ? 'ok' : 'warn'}`}><I.LinkI size={12} />{xmap.verified ? 'في xBloom' : 'في xBloom (دون تحقق كامل)'}</span>}
       </div>
       {coffee ? <button className="list-item" style={{ boxShadow: 'none', background: 'var(--bg)', marginBottom: 0, padding: 8 }} onClick={() => go(`coffee/${coffee.id}`)}>
-        <I.Bean size={20} style={{ color: 'var(--primary)' }} /><span className="grow ellipsis">{coffee.name}{coffee.roaster ? ` — ${coffee.roaster}` : ''}</span><I.Chevron size={16} className="go" /></button>
+        <OriginLine c={coffee} size={16} /><span className="grow" dir="auto" style={{ minWidth: 0, lineHeight: 1.4 }}>{coffee.name}{coffee.roaster ? <span className="muted"> — {coffee.roaster}</span> : null}</span><I.Chevron size={16} className="go" /></button>
         : <span className="muted small">بدون محصول</span>}
       <Who p={d.profileOf(r.created_by)} prefix="أضافها " />
       {parent && <span className="small muted">مطوّرة من <a href={`#/recipe/${parent.id}`}>{parent.title}</a></span>}

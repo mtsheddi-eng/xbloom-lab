@@ -6,6 +6,7 @@ import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
 import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
+import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, validate } from '../domain/recipe';
 
@@ -17,6 +18,7 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
   const d = useStore();
   const toast = useToast();
   const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
+  const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
   const def = recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
   const [lotId, setLotId] = useState(def?.id ?? '');
   const [busy, setBusy] = useState(false);
@@ -56,6 +58,7 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
       footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Cup size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
+        {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>

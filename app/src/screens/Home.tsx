@@ -72,7 +72,7 @@ export function HomeScreen() {
       {suggestion
         ? <button className="pick" onClick={() => go(`coffee/${suggestion.coffee.id}`)}>
             <Thumb c={suggestion.coffee} size="xs" />
-            <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{suggestion.reason}</div></div>
+            <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{[suggestion.coffee.roaster, suggestion.reason].filter(Boolean).join(' · ')}</div></div>
             <I.Chevron size={18} />
           </button>
         : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
