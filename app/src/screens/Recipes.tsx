@@ -14,7 +14,7 @@ import { BrewSheet } from './Brew';
 import { CoffeeForm } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { applyTweak, GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting, type SmartTweak } from '../domain/refEngine';
+import { applyTweak, feedbackTweak, GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting, type SmartTweak } from '../domain/refEngine';
 import { lab, labMessage, useLabEnabled } from '../lib/lab';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
@@ -26,7 +26,7 @@ export function useVersion(r?: Recipe): Version | undefined {
 }
 
 /** Reference-based suggestion from what the house saved (local, instant). */
-export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal) {
+export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1 } = {}) {
   const target = d.coffees.find(c => c.id === coffeeId); if (!target) return null;
   const vById = new Map(d.versions.map(v => [v.id, v]));
   const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
@@ -34,7 +34,7 @@ export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, dos
     created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
   const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
   const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
-  return suggest({ target, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG, goal });
+  return suggest({ target, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG, goal, ...opts });
 }
 
 /** Template context: selected coffee + my defaults + household tools. */
@@ -168,15 +168,17 @@ export function RecipesScreen() {
 // ───────────────────────── add recipe ─────────────────────────
 type AddMode = 'paste' | 'link' | 'manual' | 'ref';
 
-export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDose }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number }) {
+export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
   const { busy, run } = useAction();
-  const [mode, setMode] = useState<AddMode>(() => initialMode === 'ref' || (coffeeId && !initialMode) ? 'ref' : 'paste');
+  const [mode, setMode] = useState<AddMode>(() => (['paste', 'link', 'manual', 'ref'] as string[]).includes(initialMode ?? '') ? initialMode as AddMode : coffeeId ? 'ref' : 'paste');
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [autoTitle, setAutoTitle] = useState('');
   const labOn = useLabEnabled();
+  const [brewMode, setBrewMode] = useState<'hot' | 'iced'>(() => initialBrew === 'iced' ? 'iced' : initialBrew === 'hot' ? 'hot' : d.prefs.mode);
+  const [strength, setStrength] = useState<-1 | 0 | 1>(() => (initialStrength === 1 || initialStrength === -1 ? initialStrength : 0));
   const [smart, setSmart] = useState<{ tweak: SmartTweak; reason: string } | null>(null);
   const [smartNote, setSmartNote] = useState('');
   const [smartBusy, setSmartBusy] = useState(false);
@@ -261,9 +263,9 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
 
   // reference-based suggestion: computed locally from what the house saved — instant, no network, no AI
   const sug = useMemo(() => mode === 'ref' && coffeeObj
-    ? suggestFor(d, coffeeObj.id, refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal) : null,
+    ? suggestFor(d, coffeeObj.id, refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal, { mode: brewMode, strength }) : null,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal]);
+  [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal, brewMode, strength]);
   // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}|${JSON.stringify(smart)}` : '';
   useEffect(() => { setSmart(null); setSmartErr(null); }, [coffeeObj?.id, goal]);
@@ -367,6 +369,10 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
             </div>
             {sug && <div className="small muted" style={{ marginTop: 6 }}>الماء <b className="num">{sug.params.brewWaterMl}</b> مل · النسبة 1:{Math.round(sug.params.brewWaterMl / sug.params.doseG * 10) / 10}{!(refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max) && ` — اكتب كمية بين ${SAFE.doseG.min} و${SAFE.doseG.max}`}</div>}
           </Field>
+          <div className="grid2">
+            <Seg value={brewMode} onChange={setBrewMode} options={[['hot', 'حار'], ['iced', 'بارد']]} />
+            <Seg value={String(strength)} onChange={(v: string) => setStrength(Number(v) as -1 | 0 | 1)} options={[['-1', 'أخف'], ['0', 'عادي'], ['1', 'أقوى']]} />
+          </div>
           <div>
             <div className="muted small" style={{ marginBottom: 6 }}>الهدف</div>
             <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
@@ -467,6 +473,7 @@ export function RecipeDetail({ id }: { id: string }) {
   const parent = r.parent_recipe_id ? d.recipes.find(x => x.id === r.parent_recipe_id) : undefined;
   const versions = d.versions.filter(x => x.recipe_id === r.id).sort((a, b) => b.version_no - a.version_no);
   const by = ratingsByUser(d, r.id);
+  const myLast = d.uid ? by[d.uid] : undefined;
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
   const brews = brewsForRecipe(d, r.id);
   const c = v ? compute(v.params) : null;
@@ -573,6 +580,19 @@ export function RecipeDetail({ id }: { id: string }) {
           </div>))}
       {brews.length > 0 && <div className="small muted">حُضّرت {brews.length} مرة · آخرها {relTime(brews[0].created_at)}</div>}
     </div>
+
+    {v && myLast && (() => {
+      const fb = feedbackTweak(myLast.descriptors);
+      if (!fb && myLast.verdict !== 'needs_work') return null;
+      return <div className="card stack" style={{ marginTop: 10, gap: 8 }}>
+        <div className="row"><I.Flask size={20} style={{ color: 'var(--primary)' }} /><b className="grow">حسّنها حسب تقييمك</b></div>
+        {fb ? <>
+          <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{fb.notes.map(n => <li key={n}>{n}</li>)}</ul>
+          <button className="btn primary block" onClick={() => setEditing(applyTweak(v.params, fb.tweak))}><I.Pencil size={18} />جرّب التعديل</button>
+          <p className="small muted" style={{ margin: 0 }}>يفتح لك التعديل للمراجعة، ويُحفظ كإصدار جديد أو نسخة منفصلة؛ الأصل يبقى.</p>
+        </> : <p className="small muted" style={{ margin: 0 }}>قيّمتها «تحتاج تعديل». حدّد في التقييم وش ما عجبك (حامضة، مرّة، خفيفة…) ونقترح التعديل.</p>}
+      </div>;
+    })()}
 
     <div className="section-t">خيارات</div>
     <div className="card" style={{ paddingBlock: 4 }}>

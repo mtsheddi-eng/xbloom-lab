@@ -146,7 +146,7 @@ export interface RankedRef { recipe: RefRecipe; coffee?: RefCoffee; level: Match
 const VERDICT_W = { great: 0.5, ok: 0.1, needs_work: -0.4 } as const;
 const LEVEL_W: Record<MatchLevel, number> = { same: 1, close: 0.75, similar: 0.5, far: 0 };
 
-export function rankReferences(target: RefCoffee, coffees: RefCoffee[], recipes: RefRecipe[], tastings: RefTasting[], uid: string): RankedRef[] {
+export function rankReferences(target: RefCoffee, coffees: RefCoffee[], recipes: RefRecipe[], tastings: RefTasting[], uid: string, mode?: 'hot' | 'iced'): RankedRef[] {
   const tp = profileOf(target);
   const byId = new Map(coffees.map(c => [c.id, c]));
   const profiles = new Map<string, Profile>();
@@ -162,7 +162,8 @@ export function rankReferences(target: RefCoffee, coffees: RefCoffee[], recipes:
     const other = ts.find(t => t.user_id !== uid);
     const personal = Math.min(2, Math.max(0.3, 1 + (mine ? VERDICT_W[mine.verdict] : 0) + (other ? VERDICT_W[other.verdict] * 0.4 : 0)));
     const kind = kindOf(r, c);
-    const weight = LEVEL_W[m.level] * (m.level === 'same' ? 1 : m.score / 100) * KIND_W[kind] * personal;
+    const modeW = mode && r.params.mode !== mode ? 0.7 : 1; // hot vs iced recipes are not interchangeable
+    const weight = LEVEL_W[m.level] * (m.level === 'same' ? 1 : m.score / 100) * KIND_W[kind] * personal * modeW;
     out.push({ recipe: r, coffee: c, level: m.level, score: m.score, kind, weight, shared: m.shared, mine });
   }
   return out.sort((a, b) => b.weight - a.weight);
@@ -259,12 +260,12 @@ function fit(p: RecipeParams): RecipeParams {
 
 export function suggest(input: {
   target: RefCoffee; coffees: RefCoffee[]; recipes: RefRecipe[]; tastings: RefTasting[]; uid: string;
-  doseG: number; goal?: Goal;
+  doseG: number; goal?: Goal; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1;
 }): Suggestion {
   const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
   const goal = input.goal ?? 'متوازنة';
   const tp = profileOf(input.target);
-  const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid);
+  const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid, input.mode);
   const notes: string[] = [];
   let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string;
 
@@ -277,10 +278,13 @@ export function suggest(input: {
     if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من ${p.doseG} إلى ${doseG} غ بنفس النسبة`);
   } else if (top) {
     basis = ranked.length > 1 ? 'blend' : 'reference';
-    used = ranked.slice(0, 3);
+    // up to 5 closest references, at most 2 from any one coffee, closest weighted most
+    const per = new Map<string, number>();
+    used = ranked.filter(x => { const k = x.recipe.coffee_id ?? x.recipe.id; const n = per.get(k) ?? 0; if (n >= 2) return false; per.set(k, n + 1); return true; }).slice(0, 5);
     const base = top.recipe.params!;
     const w = (x: RankedRef) => x.weight;
-    const ratio = wMedian(used.map(x => [x.recipe.params!.brewWaterMl / x.recipe.params!.doseG, w(x)]));
+    const ratioOf = (p: RecipeParams) => (p.brewWaterMl + (p.iceG ?? 0) + (p.postBrewWaterMl ?? 0)) / p.doseG; // whole-cup ratio, so hot and iced refs compare
+    const ratio = Math.round(wMedian(used.map(x => [ratioOf(x.recipe.params!), w(x)])) * 2) / 2;
     const grind = wMedian(used.map(x => [x.recipe.params!.grindSize, w(x)]));
     const rpm = wMedian(used.map(x => [x.recipe.params!.grindRpm, w(x)]));
     let tMean = wMedian(used.map(x => [meanTemp(x.recipe.params!), w(x)]));
@@ -291,7 +295,10 @@ export function suggest(input: {
       if (d) { tMean += d; notes.push(`تحميص محصولك ${d > 0 ? 'أفتح' : 'أغمق'} من المراجع: الحرارة ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
     }
     const shift = tMean - meanTemp(base);
-    params = resize({ ...base, grindSize: grind, grindRpm: rpm, pours: base.pours.map(x => ({ ...x, temperatureC: x.temperatureC + shift })) }, doseG, ratio);
+    const hotBase: RecipeParams = base.mode === 'iced'
+      ? { ...base, mode: 'hot', iceG: 0, postBrewWaterMl: 0, grindSize: base.grindSize + 4 }
+      : base;
+    params = resize({ ...hotBase, grindSize: base.mode === 'iced' ? grind + 4 : grind, grindRpm: rpm, pours: hotBase.pours.map(x => ({ ...x, temperatureC: x.temperatureC + shift })) }, doseG, ratio);
     const traits = describeShared(top, tp);
     label = used.length > 1
       ? `مبنية على ${used.length} وصفات لمحاصيل مشابهة${traits ? ` (${traits})` : ''}`
@@ -303,13 +310,32 @@ export function suggest(input: {
     label = 'قاعدة عامة — ما عندكم وصفة محفوظة لمحصول مشابه بعد';
   }
 
-  // taste goal, then the user's own feedback on the base recipe
+  // hot ↔ iced (general rule: brew about 60% of the cup's water, the rest as ice, grind a little finer)
+  const want = input.mode ?? params.mode;
+  if (want === 'iced' && params.mode === 'hot') {
+    const total = params.brewWaterMl / params.doseG;
+    params = resize(params, doseG, Math.round(total * 0.6 * 2) / 2);
+    params = { ...params, mode: 'iced', iceG: Math.round(doseG * total - params.brewWaterMl), postBrewWaterMl: 0, grindSize: params.grindSize - 4 };
+    notes.push(`بارد: ماء التحضير ${params.brewWaterMl} مل فوق ${params.iceG} غ ثلج، وطحن أنعم`);
+  } else if (want === 'hot' && params.mode === 'iced') {
+    const total = (params.brewWaterMl + (params.iceG ?? 0) + (params.postBrewWaterMl ?? 0)) / params.doseG;
+    params = { ...resize(params, doseG, total), mode: 'hot', iceG: 0, postBrewWaterMl: 0, grindSize: params.grindSize + 4 };
+    notes.push('حار: الثلج صار ماء تحضير، وطحن أخشن');
+  }
+
+  // taste goal, strength, then the user's own feedback on the base recipe
   const tw: Tweak = { temp: 0, grind: 0, ratio: 0, bloomPause: 0 };
   const g = GOAL_TWEAK[goal]; if (g.note) { add(tw, g); notes.push(g.note); }
+  if (input.strength === 1) { tw.ratio -= 1; notes.push('أقوى: نسبة أقل بدرجة'); }
+  if (input.strength === -1) { tw.ratio += 1; notes.push('أخف: نسبة أعلى بدرجة'); }
   const mine = used[0]?.mine;
   if (mine?.descriptors.length) { const rt = ratingTweak(mine.descriptors); add(tw, rt); notes.push(...rt.notes); }
   tw.grind = clamp(tw.grind, -4, 4); tw.temp = clamp(tw.temp, -3, 3); tw.ratio = clamp(tw.ratio, -1.5, 1.5);
-  if (tw.ratio) params = resize(params, doseG, params.brewWaterMl / params.doseG + tw.ratio);
+  if (tw.ratio) {
+    if (params.mode === 'iced') { const iceShare = params.iceG / (params.brewWaterMl + params.iceG || 1); const total = (params.brewWaterMl + params.iceG) / doseG + tw.ratio;
+      params = resize(params, doseG, total * (1 - iceShare)); params = { ...params, iceG: Math.round(total * doseG - params.brewWaterMl) }; }
+    else params = resize(params, doseG, params.brewWaterMl / params.doseG + tw.ratio);
+  }
   params = {
     ...params, grindSize: params.grindSize + tw.grind,
     pours: params.pours.map((x, i) => ({ ...x, temperatureC: x.temperatureC + tw.temp, pauseAfterS: i === 0 ? x.pauseAfterS + tw.bloomPause : x.pauseAfterS })),
@@ -336,4 +362,11 @@ export function applyTweak(p: RecipeParams, t: SmartTweak): RecipeParams {
   let q = ratio ? resize(p, p.doseG, p.brewWaterMl / p.doseG + ratio) : p;
   q = { ...q, grindSize: q.grindSize + grind, pours: q.pours.map((x, i) => ({ ...x, temperatureC: x.temperatureC + temp, pauseAfterS: i === 0 ? x.pauseAfterS + bloom : x.pauseAfterS })) };
   return fit(q);
+}
+
+/** Rule-based correction from one tasting (what the user said was wrong) → bounded tweak + short reasons. */
+export function feedbackTweak(descriptors: string[]): { tweak: SmartTweak; notes: string[] } | null {
+  const t = ratingTweak(descriptors);
+  if (!t.notes.length) return null;
+  return { tweak: { grind: clamp(t.grind, -4, 4), temp: clamp(t.temp, -3, 3), ratio: clamp(t.ratio, -1.5, 1.5), bloomPause: t.bloomPause }, notes: t.notes.map(n => n.replace(/^قلت إنها /, '')) };
 }

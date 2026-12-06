@@ -11,10 +11,11 @@ import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { coffeeHaystack, matches } from '../domain/search';
 import { RecipeCard } from './Recipes';
+import { BrewSheet } from './Brew';
 
-export function Thumb({ c, size }: { c?: Coffee; size?: 'sm' | 'xs' }) {
+export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
   const url = useSignedUrl(c?.photo_paths?.[0]);
-  return <div className={`thumb ${size ?? ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BeanArt size={size === 'xs' ? 26 : size === 'sm' ? 30 : 44} />}</div>;
+  return <div className={`thumb ${size ?? ''}${url ? ' has-photo' : ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BeanArt size={size === 'xs' ? 26 : size === 'sm' ? 30 : 40} />}</div>;
 }
 
 export function CoffeeTile({ c }: { c: Coffee }) {
@@ -285,18 +286,21 @@ export function CoffeeDetail({ id }: { id: string }) {
   const c = d.coffees.find(x => x.id === id);
   const [edit, setEdit] = useState(false);
   const [lotSheet, setLotSheet] = useState<'add' | Lot | null>(null);
+  const [brewing, setBrewing] = useState(false);
   const { run } = useAction();
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const lots = d.lots.filter(l => l.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const cur = activeLot(d, c.id);
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id) : [];
+  const bestR = ranked.find(x => x.recipe.current_version_id);
+  const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
 
   return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><h1 className="grow ellipsis">{c.name}</h1>
       <button className="icon-btn" aria-label="تعديل المحصول" onClick={() => setEdit(true)}><I.Pencil /></button></div>
     <div className="card">
       <div className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <Thumb c={c} size="sm" />
+        <Thumb c={c} size="md" />
         <div className="grow">
           <OriginLine c={c} />
           <div className="muted">{[c.roaster, c.region].filter(Boolean).join(' · ') || (c.country ? '' : 'بيانات ناقصة — أكملها متى عرفت')}</div>
@@ -310,6 +314,14 @@ export function CoffeeDetail({ id }: { id: string }) {
         </dl>
       </details>
     </div>
+
+    <div className="grid2" style={{ marginTop: 12 }}>
+      {best ? <button className="btn primary big" onClick={() => setBrewing(true)}><I.Cup size={20} />حضّر</button>
+        : <button className="btn primary big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=ref`)}><I.Flask size={20} />اصنع وصفة</button>}
+      {best ? <button className="btn big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=ref`)}><I.Flask size={20} />وصفة جديدة</button>
+        : <button className="btn big" onClick={() => go(`recipes/new?coffee=${c.id}&mode=link`)}><I.LinkI size={20} />رابط وصفة</button>}
+    </div>
+    {best && <p className="small muted center" style={{ margin: '6px 0 0' }}>«حضّر» يستخدم «{best.recipe.title}» — {bestR!.why}</p>}
 
     <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد. أضف وصفة أو اطلبها من مساعدك والصقها.</div>
@@ -338,6 +350,7 @@ export function CoffeeDetail({ id }: { id: string }) {
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
     </div>
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
+    {brewing && best?.version && <BrewSheet recipe={best.recipe} version={best.version} onClose={() => setBrewing(false)} />}
     {lotSheet && <LotSheet coffee={c} lot={lotSheet === 'add' ? undefined : lotSheet} onClose={() => setLotSheet(null)} />}
   </>);
 }

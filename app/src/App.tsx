@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StoreProvider, useStore } from './lib/store';
 import { ToastProvider, useRoute, go } from './ui/kit';
 import { AuthScreen } from './screens/Auth';
@@ -19,6 +19,8 @@ import { SettingsScreen } from './screens/Settings';
 function Shell() {
   const d = useStore();
   const [route] = useRoute();
+  const [update, setUpdate] = useState(false);
+  useEffect(() => { const on = () => setUpdate(true); window.addEventListener('xbl-update', on); return () => window.removeEventListener('xbl-update', on); }, []);
 
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
 
@@ -37,7 +39,7 @@ function Shell() {
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
-    case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} coffeeId={params.get('coffee') ?? undefined} initialMode={params.get('mode') ?? undefined} initialGoal={params.get('goal') ?? undefined} initialDose={params.get('dose') ? Number(params.get('dose')) : undefined} /> : <RecipesScreen />; break;
+    case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} coffeeId={params.get('coffee') ?? undefined} initialMode={params.get('mode') ?? undefined} initialGoal={params.get('goal') ?? undefined} initialDose={params.get('dose') ? Number(params.get('dose')) : undefined} initialBrew={params.get('brew') ?? undefined} initialStrength={params.get('str') ? Number(params.get('str')) : undefined} /> : <RecipesScreen />; break;
     case 'recipe': screen = <RecipeDetail id={sub!} />; tab = 'recipes'; break;
     case 'lab': screen = <LabScreen />; break;
     case 'settings': screen = <SettingsScreen />; tab = 'home'; break;
@@ -46,6 +48,7 @@ function Shell() {
 
   return (<>
     <main className="app">
+      {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
       {screen}

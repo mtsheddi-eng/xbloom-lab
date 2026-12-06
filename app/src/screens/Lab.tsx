@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { coffeeTemplate } from '../domain/coffeeParse';
 import { DESCRIPTORS, VERDICT_SCORE } from '../lib/insights';
-import { Avatar, Sheet, copyText, go, useToast } from '../ui/kit';
+import { Avatar, Seg, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { useTemplate } from './Recipes';
 import { Thumb } from './Coffees';
@@ -20,6 +20,8 @@ export function LabScreen() {
   const [dose, setDose] = useState(d.prefs.doseG);
   const [goal, setGoal] = useState<Goal>('متوازنة');
   const labOn = useLabEnabled();
+  const [brew, setBrew] = useState<'hot' | 'iced'>(d.prefs.mode);
+  const [strength, setStrength] = useState('0');
   const [askOpen, setAskOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const ratio = d.prefs.brewWaterMl / d.prefs.doseG;
@@ -74,10 +76,14 @@ export function LabScreen() {
       </div>
 
       <div className="lab-step"><span className="n">3</span><b>الطعم</b></div>
+      <div className="grid2">
+        <Seg value={brew} onChange={setBrew} options={[['hot', 'حار'], ['iced', 'بارد']]} />
+        <Seg value={strength} onChange={setStrength} options={[['-1', 'أخف'], ['0', 'عادي'], ['1', 'أقوى']]} />
+      </div>
       <div className="chips" style={{ margin: 0 }}>{GOALS.map(g => <button key={g} className="chip" aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}</div>
 
       <button className="btn primary block big" disabled={!coffee || !okDose}
-        onClick={() => go(`recipes/new?coffee=${coffee}&mode=ref&dose=${dose}&goal=${encodeURIComponent(goal)}`)}>
+        onClick={() => go(`recipes/new?coffee=${coffee}&mode=ref&dose=${dose}&brew=${brew}&str=${strength}&goal=${encodeURIComponent(goal)}`)}>
         <I.Flask size={20} />اصنع الوصفة
       </button>
     </div>

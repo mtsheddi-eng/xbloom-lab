@@ -50,6 +50,14 @@ const T = {
   user_settings: { prefs: { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380 } },
 };
 
+const MANY = process.argv[5] === 'many';
+if (MANY) {
+  const base = T.coffees;
+  T.coffees = Array.from({ length: 36 }, (_, i) => ({ ...base[i % base.length], id: `cm${i}`, name: i % 3 === 0 ? `محصول طويل الاسم جدًا رقم ${i} (Very Long Lot Name Natural Anaerobic)` : `${base[i % base.length].name} ${i}`, created_at: ago(i), updated_at: ago(i) }));
+  const r0 = T.recipes[0];
+  T.recipes = Array.from({ length: 80 }, (_, i) => ({ ...r0, id: `rm${i}`, title: i % 4 === 0 ? `وصفة بعنوان طويل جدًا للتجربة رقم ${i} — متوازنة وحلوة` : `وصفة ${i}`, coffee_id: `cm${i % 36}`, current_version_id: 'v2', tags: i % 5 ? ['فاكهية'] : [], created_at: ago(i / 3), updated_at: ago(i / 3) }));
+  T.recipe_versions = T.recipe_versions.map(v => ({ ...v }));
+}
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer((req, res) => {
   let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
@@ -87,7 +95,7 @@ const page = await ctx.newPage();
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error' && !/WebSocket|fonts|ERR_FAILED|404/.test(m.text())) errors.push(m.text()); });
 
-const W = `${WIDTH}${EMPTY ? '_empty' : ''}`;
+const W = `${WIDTH}${EMPTY ? '_empty' : MANY ? '_many' : ''}`;
 const overflowCheck = async (name) => {
   const bad = await page.evaluate(() => {
     const vw = window.innerWidth, out = [];
@@ -108,6 +116,7 @@ const go = async (route, name, after) => {
   await overflowCheck(name);
   await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
 };
+if (MANY) { for (const [r, n] of [['home', 'home'], ['coffees', 'coffees'], ['recipes', 'recipes'], ['lab', 'lab'], ['coffee/cm0', 'coffee']]) await go(r, n); console.log(W, JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(0); }
 await go('home', 'home');
 if (!EMPTY) { await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` }); }
 if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });

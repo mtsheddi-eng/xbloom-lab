@@ -153,3 +153,29 @@ describe('smart tweak stays bounded and valid', () => {
     expect(applyTweak(base, { grind: 0, temp: 0, ratio: 0, bloomPause: 0 })).toEqual(base);
   });
 });
+
+describe('hot / iced and strength', () => {
+  it('iced from a hot reference: brew + ice keep the cup size, grind finer, valid', () => {
+    const recipes = [R('roaster', 'lonya', P(16, 256, 64, 91), { source_label: 'المحمصة' })];
+    const s = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18, mode: 'iced' });
+    expect(s.params.mode).toBe('iced');
+    expect(s.params.iceG).toBeGreaterThan(0);
+    expect(s.params.brewWaterMl + s.params.iceG).toBe(288);
+    expect(s.params.grindSize).toBe(60);
+    expect(hasErrors(validate(s.params))).toBe(false);
+  });
+  it('stronger / lighter change the ratio by one step', () => {
+    const recipes = [R('roaster', 'lonya', P(16, 256, 64, 91), { source_label: 'المحمصة' })];
+    const base = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18 });
+    const strong = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18, strength: 1 });
+    const light = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18, strength: -1 });
+    expect(strong.params.brewWaterMl).toBe(base.params.brewWaterMl - 18);
+    expect(light.params.brewWaterMl).toBe(base.params.brewWaterMl + 18);
+  });
+  it('blend uses at most 2 references from the same coffee', () => {
+    const recipes = [1, 2, 3].map(i => R(`chel${i}`, 'chelchele', P(15, 240, 58 + i, 93))).concat([R('g', 'guji', P(15, 240, 62, 92))]);
+    const target: RefCoffee = { id: 'new', name: 'Hambela', country: 'Ethiopia', process: 'Natural', altitude: '1900' };
+    const s = suggest({ target, coffees: [...coffees, target], recipes, tastings: [], uid: 'u1', doseG: 15 });
+    expect(s.refs.filter(x => x.recipe.coffee_id === 'chelchele').length).toBeLessThanOrEqual(2);
+  });
+});

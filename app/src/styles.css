@@ -148,6 +148,8 @@ svg { flex: none; }
 .coffee-tile .small { display: block; }
 .thumb { width: 100%; aspect-ratio: 1 / .9; border-radius: 12px; background: radial-gradient(circle at 30% 25%, #F3ECDF, var(--sand-2) 70%) center/cover no-repeat; background-color: var(--surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .thumb.sm { width: 54px; height: 54px; aspect-ratio: auto; flex: none; }
+.thumb.md { width: 96px; height: 96px; aspect-ratio: auto; flex: none; border-radius: 14px; }
+.thumb.has-photo { background-size: contain; background-color: #FFFDF8; }
 .thumb.xs { width: 44px; height: 44px; aspect-ratio: auto; flex: none; border-radius: 10px; }
 
 /* ───────── list rows & cards ───────── */
