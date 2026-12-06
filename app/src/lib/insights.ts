@@ -111,5 +111,19 @@ export function brewTarget(d: Data, uid: string, coffeeId: string): { recipe: Re
 /** Route for «حضّر»: brew the best recipe, or build one from references and brew right after saving. */
 export const brewRoute = (d: Data, uid: string, coffeeId: string) => {
   const t = brewTarget(d, uid, coffeeId);
-  return t ? `recipe/${t.recipe.id}?brew=1` : `recipes/new?coffee=${coffeeId}&mode=ref&then=brew`;
+  return t ? `recipe/${t.recipe.id}?brew=1` : `brew?coffee=${coffeeId}`;
 };
+
+/** How a recipe sits with the two of us, in one short phrase (from each person's latest tasting). */
+export type Shared = 'both' | 'me' | 'partner' | 'fix' | 'untried' | 'mixed';
+export function sharedTaste(d: Pick<Data, 'brews' | 'tastings'>, recipeId: string, uid: string, partnerId?: string | null): Shared {
+  const by = ratingsByUser(d, recipeId);
+  const me = by[uid], pa = partnerId ? by[partnerId] : undefined;
+  if (!me && !pa) return 'untried';
+  const ok = (t?: Tasting) => isSuccess(t);
+  if (ok(me) && (!partnerId || ok(pa))) return partnerId ? 'both' : 'me';
+  if (ok(me) && !ok(pa)) return 'me';
+  if (!ok(me) && ok(pa)) return 'partner';
+  if (me?.verdict === 'needs_work' || pa?.verdict === 'needs_work') return 'fix';
+  return 'mixed';
+}

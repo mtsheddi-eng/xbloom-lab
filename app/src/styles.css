@@ -249,3 +249,20 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .lab-coffee[aria-checked="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); font-weight: 700; }
 .lab-dose { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg); border-radius: 14px; padding: 8px 10px; }
 .lab-dose .big { font-size: 30px; font-weight: 700; }
+
+/* shared taste line on recipe cards */
+.rcard .shared { margin-top: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); }
+.rcard .shared.both { color: var(--primary); }
+.rcard .shared.fix { color: #8A5A14; }
+.chips.taste { margin-bottom: 0; }
+
+/* brew screen: coffee picker extras, recipe radio rows, sticky action */
+.lab-coffee.add { justify-content: center; border-style: dashed; color: var(--primary); font-weight: 600; background: transparent; }
+.lab-coffee.add .plus { width: 56px; height: 56px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.pick-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; padding: 12px; border-radius: 14px; border: 1.5px solid var(--sand); background: var(--surface); color: var(--text); cursor: pointer; }
+.pick-row .grow { display: flex; flex-direction: column; gap: 2px; }
+.pick-row .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--sand); flex: none; }
+.pick-row.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.pick-row.on .dot { border-color: var(--primary); box-shadow: inset 0 0 0 4px var(--surface); background: var(--primary); }
+.sticky-cta { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 12px; }
+.src-seg .seg button { white-space: nowrap; font-size: 14px; padding-inline: 4px; }

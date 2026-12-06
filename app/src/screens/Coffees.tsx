@@ -315,8 +315,8 @@ export function CoffeeDetail({ id }: { id: string }) {
       </details>
     </div>
 
-    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => best ? setBrewing(true) : go(`recipes/new?coffee=${c.id}&mode=ref&then=brew`)}><I.Cup size={22} />حضّر</button>
-    <p className="small muted center" style={{ margin: '6px 0 0' }}>{best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وحدة من المراجع وتحضّرها مباشرة.'}</p>
+    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => best ? setBrewing(true) : go(`brew?coffee=${c.id}`)}><I.Cup size={22} />حضّر</button>
+    <p className="small muted center" style={{ margin: '6px 0 0' }}>{best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
 
     <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>

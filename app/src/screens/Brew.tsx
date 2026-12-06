@@ -56,6 +56,7 @@ export function BrewSheet({ recipe, version, onClose }: { recipe: Recipe; versio
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
       footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Cup size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
+        {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="banner info"><I.Info size={18} /><span><b>{conn?.status === 'expired' ? 'انتهت جلسة xBloom.' : 'حساب xBloom غير مربوط.'}</b> {conn?.status === 'expired' ? 'أعد الربط من الإعدادات.' : 'اربطه من الإعدادات عشان ترسل الوصفة لتطبيق xBloom. أو حضّرها يدويًا بنفس الإعدادات.'}</span></div>
           <div className="grid2">

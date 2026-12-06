@@ -85,8 +85,8 @@ try {
   const coffeeUrl = A.url();
 
   // ── A28: paste JSON (no AI) → preview → save
-  await A.goto(APP + '/#/recipes/new');
-  await A.locator('select').first().selectOption({ label: 'شلشلي ضحى' });
+  await A.goto(APP + '/#/recipes/new?src=paste');
+  await A.locator('.lab-coffee', { hasText: 'شلشلي' }).first().click();
   const json = JSON.stringify({ title: 'شلشلي — اختبار', schemaVersion: 1, mode: 'hot', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 62, grindRpm: 80,
     pours: [[54, 93, 40], [81, 92, 15], [81, 91, 15], [72, 89, 0]].map(([v, t, s]) => ({ volumeMl: v, temperatureC: t, flowMlS: 3.0, pattern: 'spiral', pauseAfterS: s })) });
   await A.locator('textarea').fill('هذي وصفتك:\n```json\n' + json + '\n```');
@@ -97,7 +97,7 @@ try {
   const recipeUrl = A.url();
 
   // A30: duplicate settings detected
-  await A.goto(APP + '/#/recipes/new');
+  await A.goto(APP + '/#/recipes/new?src=paste');
   await A.locator('textarea').fill(json);
   await A.getByRole('button', { name: 'حفظ الوصفة' }).click();
   await waitText(A, 'فيه وصفة بنفس الإعدادات');
@@ -105,7 +105,7 @@ try {
 
   // A27: link-only card
   await A.goto(APP + '/#/recipes/new');
-  await A.getByRole('button', { name: /حفظ رابط/ }).click();
+  await A.locator('.seg button', { hasText: 'رابط' }).click();
   await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=MTIzNDU2&utm_source=x');
   await A.locator('input[maxlength="120"]').fill('رابط من Collective');
   await A.getByRole('button', { name: 'حفظ الرابط' }).click();
@@ -114,7 +114,7 @@ try {
 
   // ── A14/A15: brew → pending on both phones → both confirm → single deduction
   await A.goto(recipeUrl);
-  await A.getByRole('button', { name: 'حضّر', exact: true }).click();
+  await A.locator('main').getByRole('button', { name: 'حضّر', exact: true }).click();
   await A.getByRole('button', { name: 'بدأت التحضير' }).click();
   await waitText(A, 'حضّرت؟');
   await B.goto(APP + '/#/home');
@@ -202,12 +202,12 @@ try {
   const pwLeft = await A.locator('.sheet input[type=password]').inputValue();
   rec('xBloom wrong login rejected by xBloom, password cleared, not shown as connected', pwLeft === '' && (await A.getByText('متصل', { exact: true }).count()) === 0);
   await A.keyboard.press('Escape');
-  await A.goto(recipeUrl); await A.reload(); await A.getByRole('button', { name: 'حضّر', exact: true }).click();
+  await A.goto(recipeUrl); await A.reload(); await A.locator('main').getByRole('button', { name: 'حضّر', exact: true }).click();
   await waitText(A, 'حساب xBloom غير مربوط');
   rec('brew sheet shows not-connected (no fake send)', (await A.getByRole('button', { name: 'أرسل الوصفة إلى xBloom' }).count()) === 0);
   await A.keyboard.press('Escape');
   await A.goto(APP + '/#/recipes/new'); await A.reload();
-  await A.getByRole('button', { name: /حفظ رابط/ }).click();
+  await A.locator('.seg button', { hasText: 'رابط' }).click();
   await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D');
   await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);

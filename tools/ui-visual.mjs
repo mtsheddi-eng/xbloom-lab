@@ -116,13 +116,13 @@ const go = async (route, name, after) => {
   await overflowCheck(name);
   await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
 };
-if (MANY) { for (const [r, n] of [['home', 'home'], ['coffees', 'coffees'], ['recipes', 'recipes'], ['lab', 'lab'], ['coffee/cm0', 'coffee']]) await go(r, n); console.log(W, JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(0); }
+if (MANY) { for (const [r, n] of [['home', 'home'], ['coffees', 'coffees'], ['recipes', 'recipes'], ['brew', 'brew'], ['coffee/cm0', 'coffee']]) await go(r, n); console.log(W, JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(0); }
 await go('home', 'home');
 if (!EMPTY) { await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` }); }
 if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
-await go('lab', 'lab');
+await go('brew', 'brew');
 await go('settings', 'settings');
 await go('recipes/new', 'add_recipe');
 await go('coffees', 'coffee_add', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); });
@@ -153,58 +153,64 @@ if (!EMPTY) {
     const n = await searchCount(route, q); if (n !== want) errors.push(`${W} search ${route} «${q}» → ${n}, want ${want}`);
   }
 }
-// reference-based suggestion (no network)
+// the single brew screen
 if (!EMPTY) {
-  await go('recipes/new?coffee=c1', 'ref_same');
+  // coffee with recipes → «وصفاتنا» list, best preselected, «حضّر» opens the brew sheet
+  await go('brew?coffee=c1', 'brew_ours');
+  if (!(await page.locator('.pick-row.on').count())) errors.push(`${W} brew: our recipe not preselected`);
+  await page.click('.sticky-cta button:has-text("حضّر")'); await page.waitForTimeout(400);
+  if (!(await page.locator('.sheet').count())) errors.push(`${W} brew ours: sheet not opened`);
+  if (!(await page.locator('text=غيّر الوصفة').count())) errors.push(`${W} brew sheet: no «غيّر الوصفة»`);
+  // suggestion for same coffee
+  await go('brew?coffee=c1&src=ref', 'ref_same');
   if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} ref: same-coffee reference not used`);
-  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref suggestion cannot be saved`);
-  await go('recipes/new?coffee=c3&mode=ref&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
+  // coffee without recipes → «وصفة مقترحة» by default, general rule, dose 21, brew button
+  await go('brew?coffee=c3&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
+  if (!(await page.locator('.seg button[aria-pressed=true]', { hasText: 'وصفة مقترحة' }).count())) errors.push(`${W} brew: suggestion not default without recipes`);
   if (!(await page.locator('text=قاعدة عامة').count())) errors.push(`${W} ref: general fallback label missing`);
   if (!(await page.locator('.chip[aria-pressed=true]', { hasText: 'قوام أعلى' }).count())) errors.push(`${W} ref: goal from link not applied`);
-  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref general cannot be saved`);
   await page.locator('input[aria-label="كمية البن"]').fill('21'); await page.waitForTimeout(250);
   const st = await page.locator('.stat .num').first().textContent();
   if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`);
-  if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} ref 21 g cannot be saved`);
+  if (await page.locator('button.btn.primary.big:has-text("حضّر")').isDisabled()) errors.push(`${W} ref 21 g cannot be brewed`);
+  if (!(await page.locator('button:has-text("احفظ فقط")').count())) errors.push(`${W} brew: no «احفظ فقط»`);
   await page.screenshot({ path: `${OUT}/${W}_ref_21g.png`, fullPage: true });
-  await go('recipes/new', 'ref_nocoffee', async () => { await page.click('text=اقتراح من المراجع'); });
-  if (!(await page.locator('text=اختر المحصول فوق').count())) errors.push(`${W} ref: no-coffee hint missing`);
-}
-// one brew path: coffee without recipe → build + «احفظ وحضّر»; with recipe → brew sheet opens
-if (!EMPTY) {
+  // the four sources switch in place
+  await page.click('.seg button:has-text("رابط")'); await page.waitForTimeout(150);
+  if (!(await page.locator('input[inputmode=url]').count())) errors.push(`${W} brew: link source missing`);
+  await page.click('.seg button:has-text("مساعد")'); await page.waitForTimeout(150);
+  if (!(await page.locator('textarea').count())) errors.push(`${W} brew: assistant source missing`);
+  await page.screenshot({ path: `${OUT}/${W}_brew_assistant.png`, fullPage: true });
+  // coffee page and home lead here
   await go('coffee/c3', 'brew_norecipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
-  if (!(await page.locator('button:has-text("احفظ وحضّر")').count())) errors.push(`${W} coffee without recipe: no save-and-brew`);
+  if (!(await page.locator('h1:has-text("حضّر")').count())) errors.push(`${W} coffee without recipe: brew screen not opened`);
   await go('coffee/c1', 'brew_recipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
   if (!(await page.locator('.sheet').count())) errors.push(`${W} coffee with recipe: brew sheet not opened`);
   await page.goto(`http://localhost:${PORT}/#/recipe/r1?brew=1`); await page.reload(); await page.waitForTimeout(600);
   if (!(await page.locator('.sheet').count())) errors.push(`${W} recipe ?brew=1: brew sheet not opened`);
   await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(500);
-  await page.screenshot({ path: `${OUT}/${W}_home_hero.png` });
+  await page.click('button:has-text("حضّرها")'); await page.waitForTimeout(400);
+  if (!(await page.locator('.sheet').count())) errors.push(`${W} home «حضّرها»: brew sheet not opened`);
+  // save-only variant from the recipes tab
+  await go('recipes/new', 'add_saveonly');
+  if (!(await page.locator('h1:has-text("وصفة جديدة")').count())) errors.push(`${W} recipes/new: title`);
+  if (await page.locator('.seg button:has-text("وصفاتنا")').count()) errors.push(`${W} recipes/new: «وصفاتنا» should not show`);
+  // recipe list: taste filters
+  await go('recipes', 'recipes_taste', async () => { await page.click('.chips.taste button:has-text("تعجبني")'); await page.waitForTimeout(200); });
+  if ((await page.locator('.rcard').count()) < 1) errors.push(`${W} taste filter «تعجبني» empty`);
 }
-// lab flow → suggestion with the chosen dose
+// smart lab refine on top of the suggestion
 if (!EMPTY) {
-  await go('lab', 'lab_flow', async () => { await page.click('.lab-coffee:has-text("شلشلي ضحى")'); await page.click('.lab-dose button[aria-label="أكثر"]'); await page.click('.lab-dose button[aria-label="أكثر"]'); });
-  await page.click('text=اصنع الوصفة'); await page.waitForTimeout(500);
-  const st = await page.locator('.stat .num').first().textContent();
-  if (st?.trim() !== '20') errors.push(`${W} lab → dose 20 not carried (${st})`);
-  if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} lab → reference not used`);
-  await page.goto(`http://localhost:${PORT}/#/lab`); await page.reload(); await page.waitForTimeout(400);
-  await page.click('text=اسأل مساعدك'); await page.waitForTimeout(300);
-  await page.screenshot({ path: `${OUT}/${W}_lab_ask.png` });
-}
-// smart lab refine on top of the reference suggestion
-if (!EMPTY) {
-  await go('recipes/new?coffee=c1&mode=ref', 'smart', async () => {
+  await go('brew?coffee=c1&src=ref', 'smart', async () => {
     const g0 = await page.locator('.row.wrap.small.muted').first().textContent();
     await page.click('text=تحسين ذكي'); await page.waitForTimeout(500);
     const g1 = await page.locator('.row.wrap.small.muted').first().textContent();
     if (!(await page.locator('text=تعديل ذكي:').count())) errors.push(`${W} smart: reason not shown`);
     if (g0 === g1) errors.push(`${W} smart: tweak not applied`);
-    if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) errors.push(`${W} smart: cannot save`);
   });
 }
 // paste flow + duplicate-safe preview
-await page.goto(`http://localhost:${PORT}/#/recipes/new`); await page.reload(); await page.waitForTimeout(400);
+await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.reload(); await page.waitForTimeout(400);
 await page.fill('textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، بدون انتظار');
 await page.waitForTimeout(300);
 if (!(await page.locator('text=سليمة').count())) errors.push(`${W} paste preview not valid`);
@@ -215,7 +221,7 @@ if (await page.locator('button:has-text("حفظ الوصفة")').isDisabled()) e
 await page.fill('textarea', 'https://share-h5.xbloom.com/?id=MTIz'); await page.waitForTimeout(200);
 if (!(await page.locator('text=حوّلناه لحفظ الرابط').count())) errors.push(`${W} link paste not detected`);
 // 20 g allowed (note only); 40 g rejected (machine limit)
-await page.click('text=كتابة يدوية'); await page.waitForTimeout(200);
+await page.goto(`http://localhost:${PORT}/#/recipes/new?src=manual`); await page.reload(); await page.waitForTimeout(400);
 await page.locator('.field', { hasText: 'البن (غ)' }).locator('input').fill('20');
 await page.waitForTimeout(200);
 if (await page.locator('text=خارج ما يقبله الجهاز').count()) errors.push(`${W} 20 g wrongly rejected`);
