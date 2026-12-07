@@ -93,7 +93,7 @@ export const Dripper = mk(<>
 /** Hot cup illustration (mode switch). Colours come from the theme. */
 export function HotArt({ size = 56, on = false, animate = false }: { size?: number; on?: boolean; animate?: boolean }) {
   return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
-    <g fill="none" stroke={on ? 'var(--hot)' : 'var(--text-3, #9a8f83)'} strokeWidth="2.6" strokeLinecap="round" opacity={on ? 1 : .55}>
+    <g className="steam-wrap" fill="none" stroke={on ? 'var(--hot)' : 'var(--text-3, #9a8f83)'} strokeWidth="2.6" strokeLinecap="round" opacity={on ? 1 : .55}>
       <path d="M24 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s1' : ''} /><path d="M32 4c-2.6 3 2.6 5.6 0 9.4" className={on && animate ? 'steam s2' : ''} /><path d="M40 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s3' : ''} />
     </g>
     <path d="M14 22h36v16a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill={on ? 'var(--hot-bg)' : 'var(--surface)'} stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinejoin="round" />
@@ -108,7 +108,7 @@ export function IcedArt({ size = 56, on = false }: { size?: number; on?: boolean
   return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
     <path d="M16 8h32l-3.6 46.4a3 3 0 0 1-3 2.6H22.6a3 3 0 0 1-3-2.6z" fill={on ? 'var(--cold-bg)' : 'var(--surface)'} stroke={ice} strokeWidth="2.6" strokeLinejoin="round" />
     <path d="M18.4 24h27.2l-2.5 30H20.9z" fill={on ? '#6b3f26' : '#b9a99a'} opacity={on ? .9 : .5} />
-    <g fill={on ? '#eaf3fa' : '#efe9e1'} stroke={ice} strokeWidth="2" strokeLinejoin="round" opacity={on ? 1 : .7}>
+    <g className={on ? 'ice-cubes on' : 'ice-cubes'} fill={on ? '#eaf3fa' : '#efe9e1'} stroke={ice} strokeWidth="2" strokeLinejoin="round" opacity={on ? 1 : .7}>
       <rect x="22" y="17" width="11" height="11" rx="2.4" transform="rotate(-12 27.5 22.5)" />
       <rect x="32" y="25" width="10" height="10" rx="2.2" transform="rotate(14 37 30)" />
       <rect x="24" y="33" width="9" height="9" rx="2" transform="rotate(-6 28.5 37.5)" />

@@ -3,6 +3,7 @@ import { brewRatio, cupMl, cupRatio, derive, ICE, ICE_PRESETS, icedWarnings, ice
 import { SAFE, validate, type BrewMode, type RecipeParams } from '../domain/recipe';
 import { IssueList, NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
+import { Tween } from '../ui/kit';
 
 /** This brew's view of a saved recipe (mode + amount). Never saved; worked out from the original every time. */
 export function useBrewView(orig: RecipeParams | null | undefined, startMode?: BrewMode, iceShare?: number) {
@@ -69,8 +70,8 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
 
       {iced && <>
         <div className="split">
-          <div className="part hotw"><I.Flame size={16} /><span><b className="num">{P.brewWaterMl}</b> مل</span><small>ماء حار — يصبه الجهاز</small></div>
-          <div className="part ice"><I.Snow size={16} /><span><b className="num">{P.iceG}</b> غ</span><small>ثلج — في السيرفر قبل التشغيل</small></div>
+          <div className="part hotw"><I.Flame size={16} /><span><b className="num"><Tween v={P.brewWaterMl} fromZero /></b> مل</span><small>ماء حار — يصبه الجهاز</small></div>
+          <div className="part ice"><I.Snow size={16} /><span><b className="num"><Tween v={P.iceG} fromZero /></b> غ</span><small>ثلج — في السيرفر قبل التشغيل</small></div>
         </div>
         {P.postBrewWaterMl > 0 && <div className="small muted">+ <span className="num">{P.postBrewWaterMl}</span> مل ماء تضيفه بعد التحضير</div>}
         <details className="fold">

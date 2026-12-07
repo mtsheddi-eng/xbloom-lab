@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { arError } from '../lib/errors';
 import type { Profile } from '../lib/supabase';
 import * as I from './icons';
@@ -26,7 +26,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ───────── building blocks ─────────
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Bottom sheet: slides up, slides down on close, and can be dragged down from its header. */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [closing, setClosing] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y0: number; dy: number; t0: number } | null>(null);
+  useEffect(() => {
+    if (open) { setMounted(true); setClosing(false); return; }
+    if (!mounted) return;
+    setClosing(true);
+    const h = setTimeout(() => { setMounted(false); setClosing(false); }, reduceMotion() ? 0 : 230);
+    return () => clearTimeout(h);
+  }, [open, mounted]);
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
@@ -34,11 +47,22 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     window.addEventListener('keydown', k);
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', k); };
   }, [open, onClose]);
-  if (!open) return null;
+  if (!mounted) return null;
+  const down = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('button')) return; drag.current = { y0: e.clientY, dy: 0, t0: Date.now() }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current, el = sheetRef.current; if (!d || !el) return;
+    d.dy = Math.max(0, e.clientY - d.y0); el.style.transition = 'none'; el.style.transform = `translateY(${d.dy}px)`;
+  };
+  const up = () => {
+    const d = drag.current, el = sheetRef.current; drag.current = null; if (!d || !el) return;
+    const fast = d.dy / Math.max(1, Date.now() - d.t0) > 0.6;
+    if (d.dy > 110 || (fast && d.dy > 30)) { el.style.setProperty('--dy', `${d.dy}px`); el.style.transform = ''; onClose(); }
+    else { el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; }
+  };
   return (
-    <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
-        <div className="sheet-head">
+    <div className={`sheet-bg ${closing ? 'closing' : ''}`} onClick={onClose}>
+      <div className="sheet" ref={sheetRef} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
+        <div className="sheet-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="grab" />
           <div className="row between"><h2 className="ellipsis">{title}</h2><button className="icon-btn" aria-label="إغلاق" onClick={onClose}><I.Close /></button></div>
         </div>
@@ -69,7 +93,24 @@ export function Who({ p, prefix }: { p?: Profile | null; prefix?: string }) {
 }
 
 export function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label?: string }) {
-  return <div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; w: number } | null>(null);
+  const [anim, setAnim] = useState(false);
+  const measure = useCallback(() => {
+    const b = ref.current?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    setPos(b && b.offsetWidth ? { x: b.offsetLeft, w: b.offsetWidth } : null);
+  }, []);
+  useLayoutEffect(measure, [measure, value, options.length]);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setAnim(true));
+    const el = ref.current; let ro: ResizeObserver | undefined;
+    if (el && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(measure); ro.observe(el); }
+    return () => { cancelAnimationFrame(r); ro?.disconnect(); };
+  }, [measure]);
+  return <div className={`seg ${pos ? 'has-ind' : ''} ${anim ? 'anim' : ''}`} role="group" aria-label={label} ref={ref} style={pos ? { ['--ix' as string]: `${pos.x}px`, ['--iw' as string]: `${pos.w}px` } : undefined}>
+    {pos && <i className="seg-ind" aria-hidden />}
+    {options.map(([v, l]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}
+  </div>;
 }
 
 export function Field({ label, children, src }: { label: string; children: ReactNode; src?: string }) {
@@ -109,4 +150,25 @@ export async function copyText(text: string): Promise<boolean> {
 export async function shareOrCopy(data: { title: string; text?: string; url?: string }): Promise<'shared' | 'copied' | 'failed'> {
   if (navigator.share) { try { await navigator.share(data); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'failed'; } }
   return (await copyText([data.text, data.url].filter(Boolean).join('\n'))) ? 'copied' : 'failed';
+}
+
+/** A whole number that glides to its new value instead of jumping (respects reduced motion). */
+export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }) {
+  const start = fromZero && !reduceMotion() ? 0 : v;
+  const [shown, setShown] = useState(start);
+  const cur = useRef(start);
+  useEffect(() => {
+    if (cur.current === v) return;
+    if (reduceMotion()) { cur.current = v; setShown(v); return; }
+    const from = cur.current, t0 = performance.now(), dur = 320; let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const val = k >= 1 ? v : Math.round(from + (v - from) * e);
+      cur.current = val; setShown(val);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [v]);
+  return <>{shown}</>;
 }

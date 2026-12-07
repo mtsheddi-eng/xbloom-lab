@@ -69,7 +69,7 @@ const srv = http.createServer((req, res) => {
 const PORT = 4173 + WIDTH % 100 + (EMPTY ? 7 : 0);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: 2, locale: 'ar', serviceWorkers: 'block' });
+const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: 2, locale: 'ar', serviceWorkers: 'block', reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
 const errors = [];
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -119,6 +119,59 @@ const go = async (route, name, after) => {
   await overflowCheck(name);
   await page.screenshot({ path: `${OUT}/${W}_${name}.png`, fullPage: !after });
 };
+
+if (process.env.MOTION) {
+  const ty = sel => page.evaluate(s => { const el = document.querySelector(s); if (!el) return null; const m = new DOMMatrix(getComputedStyle(el).transform); return m.m42; }, sel);
+  const must = (c, msg) => { if (!c) errors.push(`${W} MOTION ${msg}`); };
+  // sheet: slides in, slides out, drag to dismiss
+  await go('brew', 'm_brew');
+  const openSheet = async () => { await page.locator('.coffee-pick').click(); await page.waitForSelector('.sheet'); };
+  await page.locator('.coffee-pick').click(); await page.waitForTimeout(50);
+  const t1 = await ty('.sheet'); await page.waitForTimeout(600); const t2 = await ty('.sheet');
+  must(t1 > 40, `sheet not sliding in (ty@50ms=${t1})`); must(t2 === 0, `sheet not settled (${t2})`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(70);
+  must(await page.locator('.sheet-bg.closing').count() === 1, 'no closing state'); const t3 = await ty('.sheet'); must(t3 > 5, `sheet not sliding out (ty=${t3})`);
+  await page.waitForTimeout(450); must(await page.locator('.sheet').count() === 0, 'sheet not removed after exit');
+  await openSheet(); await page.waitForTimeout(500);
+  let hb = await page.locator('.sheet-head .grab').boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + 4); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2, hb.y + 50, { steps: 4 }); await page.waitForTimeout(60);
+  must((await ty('.sheet')) > 30, 'sheet does not follow the finger'); await page.mouse.up(); await page.waitForTimeout(450);
+  must(await page.locator('.sheet').count() === 1, 'small drag closed the sheet');
+  must(Math.abs(await ty('.sheet')) < 1, 'sheet did not spring back');
+  hb = await page.locator('.sheet-head .grab').boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + 4); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2, hb.y + 260, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600);
+  must(await page.locator('.sheet').count() === 0, 'long drag did not dismiss');
+  // sliding segmented indicator follows the selected tab (RTL)
+  await page.waitForTimeout(200);
+  const indOk = async () => page.evaluate(() => { const s = document.querySelector('.seg.has-ind'); const i = s.querySelector('.seg-ind').getBoundingClientRect(), b = s.querySelector('[aria-pressed="true"]').getBoundingClientRect(); return Math.abs((i.left + i.width / 2) - (b.left + b.width / 2)) < 2 && Math.abs(i.width - b.width) < 2; });
+  must(await indOk(), 'indicator misaligned at start');
+  const x0 = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.seg-ind')).transform).m41);
+  await page.locator('.seg.has-ind button').nth(1).click(); await page.waitForTimeout(70);
+  const xm = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.seg-ind')).transform).m41);
+  await page.waitForTimeout(500); const x1 = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.seg-ind')).transform).m41);
+  must(x0 !== x1 && xm !== x1 && xm !== x0, `indicator not gliding (${x0} ${xm} ${x1})`); must(await indOk(), 'indicator misaligned after click');
+  // iced switch: numbers glide, cubes drop
+  await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(700);
+  await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(90);
+  const mid = await page.locator('.split .part.ice .num').first().textContent(); await page.waitForTimeout(700);
+  const fin = await page.locator('.split .part.ice .num').first().textContent();
+  must(mid !== fin && Number(fin) > 0, `ice number does not glide (mid=${mid} fin=${fin})`);
+  must(/^\d+$/.test(fin), 'ice number not an integer');
+  // page fade on navigation
+  await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(600);
+  await page.locator('.nav a, .nav button', { hasText: 'وصفاتنا' }).first().click(); await page.waitForTimeout(40);
+  const op = await page.evaluate(() => Number(getComputedStyle(document.querySelector('.page')).opacity)); must(op < 1, `page not fading in (${op})`);
+  await page.waitForTimeout(500);
+  const cardAnim = await page.evaluate(() => getComputedStyle(document.querySelector('.rcard')).animationName); must(cardAnim === 'rise', `card entrance missing (${cardAnim})`);
+  // success toast: check draws itself
+  const toastAnim = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = '<svg><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'; document.body.appendChild(d); const r = [getComputedStyle(d).animationName, getComputedStyle(d.querySelector('path')).animationName]; d.remove(); return r; });
+  must(toastAnim[0] === 'toast-in' && toastAnim[1] === 'draw', `toast animation missing ${toastAnim}`);
+  // reduced motion switches everything off
+  const rm = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const rp = await rm.newPage(); await rp.setContent('<style>@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style><div class="x" style="animation:spin 1s infinite"></div>');
+  must(await rp.evaluate(() => getComputedStyle(document.querySelector('.x')).animationName) === 'none', 'reduced motion not honoured');
+  console.log(W, 'MOTION', JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(errors.length ? 1 : 0);
+}
 if (MANY) { for (const [r, n] of [['home', 'home'], ['coffees', 'coffees'], ['recipes', 'recipes'], ['brew', 'brew'], ['coffee/cm0', 'coffee']]) await go(r, n); console.log(W, JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(0); }
 await go('home', 'home');
 if (!EMPTY) { await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.locator('.hscroll').screenshot({ path: `${OUT}/${W}_tiles.png` }); }

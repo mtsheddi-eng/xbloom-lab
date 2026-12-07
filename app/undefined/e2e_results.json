@@ -1,0 +1,155 @@
+{
+  "run": "mxczsuj2",
+  "results": [
+    {
+      "id": "A01 invite link created",
+      "ok": true,
+      "note": "http://localhost:4174/#/join/…"
+    },
+    {
+      "id": "A01 partner joined with own account and name",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A01 invite cannot be reused",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A03 realtime: coffee appears on partner phone",
+      "ok": true,
+      "note": "0.3s"
+    },
+    {
+      "id": "A28 pasted JSON saved without AI",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A30 duplicate recipe detected (non-blocking)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A27 xBloom link saved as link-only card",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A14 no deduction before confirm",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A15 two phones confirmed same brew → one deduction (232 g)",
+      "ok": true,
+      "note": "العبوة الحاليةقيد الاستخدامتحميص 2026-11-27 · 10 يوم232 غ مت"
+    },
+    {
+      "id": "A17 two separate ratings shown, no average",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A18 edit creates version 2 with one-line diff",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A04 concurrent edit shows conflict instead of silent overwrite",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "photo uploaded and visible to partner",
+      "ok": true,
+      "note": "url(\"blob:http://localhost:4174/0a57db72-da82-41f8-b4c5-e771"
+    },
+    {
+      "id": "iced defaults saved per person (20 g, 50 % ice of 288 → 144 g)",
+      "ok": true,
+      "note": "dose=20 ice=144"
+    },
+    {
+      "id": "A05 partner defaults unchanged (hot, 18 g, iced 18 g)",
+      "ok": true,
+      "note": "partner=18/18/حار"
+    },
+    {
+      "id": "A02 outsider reads nothing via API",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A02 secrets table closed to clients",
+      "ok": true,
+      "note": "HTTP 403"
+    },
+    {
+      "id": "A02 outsider sees no storage objects",
+      "ok": true,
+      "note": "HTTP 200"
+    },
+    {
+      "id": "xBloom wrong login rejected by xBloom, password cleared, not shown as connected",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "brew sheet shows not-connected (no fake send)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "import of a missing xBloom recipe reports not found (link-only fallback offered)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "real iced xBloom link → iced, 135 ml hot, 153 g ice suggested (editable)",
+      "ok": true,
+      "note": "بارد/135/153"
+    },
+    {
+      "id": "rate a recipe tried before (from a link) without brewing",
+      "ok": true,
+      "note": "tag=1 brewed=1"
+    },
+    {
+      "id": "snap bag on brew screen → coffee saved and suggested recipe shown",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "new coffee from photo is selected",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "delete asks for confirmation incl. partner ratings",
+      "ok": true,
+      "note": "بينحذف معها 1 تحضير و2 تقييم (منها تقييمات نورة)."
+    },
+    {
+      "id": "partner sees deleted recipe disappear (live)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "stock unchanged after delete (232 g)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A24 sign-out leaves no cache or token",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A26 full flow without any AI key",
+      "ok": true,
+      "note": ""
+    }
+  ]
+}

@@ -53,7 +53,7 @@ function Shell() {
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
-      {screen}
+      <div className="page" key={`${head}/${rest[0] ?? ''}`}>{screen}</div>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className="nav-in">
       {([['home', I.House, 'الرئيسية'], ['coffees', I.BeanBag, 'محاصيلنا'], ['snap', I.ScanBean, 'صوّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر']] as const).map(([k, Ic, l]) =>
