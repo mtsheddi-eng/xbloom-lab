@@ -15,6 +15,13 @@ const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ defa
   if (m) { try { localStorage.setItem('xbl-pending-invite', m[1]); } catch { /* */ } history.replaceState(null, '', location.pathname + '#/home'); /* keeps the base path */ }
 })();
 
+/** One screen. The build-up animation only plays right after arriving, never when data refreshes later. */
+function Page({ children }: { children: React.ReactNode }) {
+  const [entering, setEntering] = useState(true);
+  useEffect(() => { const h = setTimeout(() => setEntering(false), 1300); return () => clearTimeout(h); }, []);
+  return <div className="page" data-enter={entering || undefined}>{children}</div>;
+}
+
 function Shell() {
   const d = useStore();
   const [route] = useRoute();
@@ -62,7 +69,7 @@ function Shell() {
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
-      <div className="page" key={`${head}/${rest[0] ?? ''}`}>{screen}</div>
+      <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}

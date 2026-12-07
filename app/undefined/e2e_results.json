@@ -1,5 +1,5 @@
 {
-  "run": "mxd0en5v",
+  "run": "mxd1armx",
   "results": [
     {
       "id": "A01 invite link created",
@@ -19,7 +19,7 @@
     {
       "id": "A03 realtime: coffee appears on partner phone",
       "ok": true,
-      "note": "0.0s"
+      "note": "0.3s"
     },
     {
       "id": "A28 pasted JSON saved without AI",
@@ -64,7 +64,7 @@
     {
       "id": "photo uploaded and visible to partner",
       "ok": true,
-      "note": "url(\"blob:http://localhost:4174/666fb17e-c348-48b3-a236-e88f"
+      "note": "url(\"blob:http://localhost:4174/cd1e608e-aae2-4cfb-bf75-db87"
     },
     {
       "id": "iced defaults saved per person (20 g, 50 % ice of 288 → 144 g)",

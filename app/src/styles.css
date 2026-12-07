@@ -197,8 +197,7 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg) }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; }
-}
+/* motion is part of the design here: it stays on even when the phone asks for reduced motion */
 @media (max-width: 380px) { .app { padding-inline: 14px; }
 .hscroll { margin: 0 -14px; padding-inline: 14px; }
 .tiles.three .tile { font-size: 13px; }
@@ -296,8 +295,7 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 @keyframes steam { 0%, 100% { opacity: .35; transform: translateY(1px); }
 50% { opacity: 1; transform: translateY(-1.5px); }
 }
-@media (prefers-reduced-motion: reduce) { .steam { animation: none; }
-}
+
 /* one amount: cup in ml or coffee in g */
 .cup-amount { display: flex; flex-direction: column; gap: 6px; }
 .cup-amount .lbl { font-weight: 600; color: var(--text-2); }
@@ -444,7 +442,7 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 .rcard .iced-line > span { display: inline-flex; align-items: center; gap: 3px; }
 .rcard .iced-line .hotc { color: var(--hot); } .rcard .iced-line .icec { color: var(--cold); }
 
-/* ───────── motion: short, soft, GPU-only (opacity / transform). Everything is switched off by prefers-reduced-motion above. ───────── */
+/* ───────── motion: short, soft, GPU-only (opacity / transform). These stay on even with the phone's reduced-motion setting. ───────── */
 :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.4, .64, 1); }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes pop { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
@@ -503,9 +501,9 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 .toast:not(.err) svg path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .42s ease-out .12s forwards; }
 
 /* screens build up block by block (the fixed action bar and spacers stay put) */
-.page > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)) { animation: rise .6s var(--ease) backwards; }
-.page > *:nth-child(2) { animation-delay: .06s; } .page > *:nth-child(3) { animation-delay: .12s; } .page > *:nth-child(4) { animation-delay: .18s; }
-.page > *:nth-child(5) { animation-delay: .24s; } .page > *:nth-child(6) { animation-delay: .3s; } .page > *:nth-child(n+7) { animation-delay: .36s; }
+.page[data-enter] > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)) { animation: rise .6s var(--ease) backwards; }
+.page[data-enter] > *:nth-child(2) { animation-delay: .06s; } .page[data-enter] > *:nth-child(3) { animation-delay: .12s; } .page[data-enter] > *:nth-child(4) { animation-delay: .18s; }
+.page[data-enter] > *:nth-child(5) { animation-delay: .24s; } .page[data-enter] > *:nth-child(6) { animation-delay: .3s; } .page[data-enter] > *:nth-child(n+7) { animation-delay: .36s; }
 /* sheet content cascades in after the sheet lands */
 .sheet-body > * { animation: rise .5s var(--ease) .12s backwards; }
 .sheet-body > *:nth-child(2) { animation-delay: .18s; } .sheet-body > *:nth-child(3) { animation-delay: .24s; } .sheet-body > *:nth-child(n+4) { animation-delay: .3s; }
@@ -526,4 +524,3 @@ details > summary svg { transition: transform .35s var(--ease); }
 /* inputs respond to focus */
 input, textarea, select { transition: border-color .25s, box-shadow .3s, background-color .25s; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 4px var(--primary-soft); }
-html { scroll-behavior: smooth; }

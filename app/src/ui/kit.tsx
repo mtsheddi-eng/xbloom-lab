@@ -26,7 +26,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ───────── building blocks ─────────
-const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Bottom sheet: slides up, slides down on close, and can be dragged down from its header. */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
   const [mounted, setMounted] = useState(open);
@@ -37,7 +36,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     if (open) { setMounted(true); setClosing(false); return; }
     if (!mounted) return;
     setClosing(true);
-    const h = setTimeout(() => { setMounted(false); setClosing(false); }, reduceMotion() ? 0 : 290);
+    const h = setTimeout(() => { setMounted(false); setClosing(false); }, 290);
     return () => clearTimeout(h);
   }, [open, mounted]);
   useEffect(() => {
@@ -152,14 +151,13 @@ export async function shareOrCopy(data: { title: string; text?: string; url?: st
   return (await copyText([data.text, data.url].filter(Boolean).join('\n'))) ? 'copied' : 'failed';
 }
 
-/** A whole number that glides to its new value instead of jumping (respects reduced motion). */
+/** A whole number that glides to its new value instead of jumping. */
 export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }) {
-  const start = fromZero && !reduceMotion() ? 0 : v;
+  const start = fromZero ? 0 : v;
   const [shown, setShown] = useState(start);
   const cur = useRef(start);
   useEffect(() => {
     if (cur.current === v) return;
-    if (reduceMotion()) { cur.current = v; setShown(v); return; }
     const from = cur.current, t0 = performance.now(), dur = 520; let raf = 0;
     const tick = (t: number) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);

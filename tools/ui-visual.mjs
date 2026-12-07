@@ -70,6 +70,7 @@ const PORT = 4173 + WIDTH % 100 + (EMPTY ? 7 : 0);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: 2, locale: 'ar', serviceWorkers: 'block', reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
+if (!process.env.MOTION) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(st); }); });;
 const errors = [];
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -178,10 +179,11 @@ if (process.env.MOTION) {
   // success toast: check draws itself
   const toastAnim = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = '<svg><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'; document.body.appendChild(d); const r = [getComputedStyle(d).animationName, getComputedStyle(d.querySelector('path')).animationName]; d.remove(); return r; });
   must(toastAnim[0] === 'toast-in' && toastAnim[1] === 'draw', `toast animation missing ${toastAnim}`);
-  // reduced motion switches everything off
+  // the phone's reduced-motion setting must NOT switch our animations off
   const rm = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
-  const rp = await rm.newPage(); await rp.setContent('<style>@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style><div class="x" style="animation:spin 1s infinite"></div>');
-  must(await rp.evaluate(() => getComputedStyle(document.querySelector('.x')).animationName) === 'none', 'reduced motion not honoured');
+  const rp = await rm.newPage(); await rp.route(/supabase\.co/, r => r.fulfill({ status: 404, body: '' })); await rp.goto(`http://localhost:${PORT}/#/home`); await rp.waitForTimeout(500);
+  must(await rp.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'test setup: reduced motion not emulated');
+  must(await rp.evaluate(() => { const e = document.createElement('div'); e.className = 'sheet'; document.body.appendChild(e); const n = getComputedStyle(e).animationName; e.remove(); return n; }) === 'sheet-in', 'animations are switched off under reduced motion');
   console.log(W, 'MOTION', JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(errors.length ? 1 : 0);
 }
 if (MANY) { for (const [r, n] of [['home', 'home'], ['coffees', 'coffees'], ['recipes', 'recipes'], ['brew', 'brew'], ['coffee/cm0', 'coffee']]) await go(r, n); console.log(W, JSON.stringify(errors)); await browser.close(); srv.close(); process.exit(0); }
@@ -229,9 +231,9 @@ if (!EMPTY) {
   await page.locator('input[aria-label="إجمالي الماء والثلج"]').fill('400'); await page.waitForTimeout(200);
   { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} iced cup 400 → dose ${g}, want 25`); }
   await page.locator('.amount details.fold > summary', { hasText: 'التوزيع' }).click(); await page.locator('.amount .chip', { hasText: '50/50' }).click(); await page.waitForTimeout(150);
-  { const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 200) errors.push(`${W} iced 50% of 400 → ice ${ice}, want 200`); }
+  { await page.waitForTimeout(700); const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 200) errors.push(`${W} iced 50% of 400 → ice ${ice}, want 200`); }
   await page.locator('.amount .chip', { hasText: 'مخصص' }).click(); await page.click('button[aria-label="ثلج أكثر"]'); await page.waitForTimeout(150);
-  { const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 220) errors.push(`${W} custom 55% of 400 → ice ${ice}, want 220`); }
+  { await page.waitForTimeout(700); const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 220) errors.push(`${W} custom 55% of 400 → ice ${ice}, want 220`); }
   await page.click('button[aria-label="ثلج أقل"]'); await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/${W}_recipe_iced_more.png` });
   await page.click('.sticky-cta button'); await page.waitForTimeout(300);
