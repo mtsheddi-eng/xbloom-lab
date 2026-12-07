@@ -133,3 +133,16 @@ export function BagArt({ seed = '', size = 40 }: { seed?: string; size?: number 
     <circle cx="27" cy="13" r="1.6" fill={bg} opacity=".85" />
   </svg>;
 }
+
+/** The xBloom machine (for its connection status), so it never looks like a web link. */
+export const Machine = mk(<>
+  <rect x="5" y="3.5" width="14" height="17" rx="2.4" /><path d="M5 8.5h14" /><path d="M9.5 11.5h5l-1 3h-3z" />
+  <path d="M8.5 17.2h7" /><circle cx="16.3" cy="6" r=".6" fill="currentColor" />
+</>);
+/** An outside assistant's reply (ChatGPT, Claude…), distinct from the in-app smart lab sparkle. */
+export const Chat = mk(<>
+  <path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.2 3.2V16.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z" />
+  <path d="M8 10h8M8 13h5" />
+</>);
+/** Adjust a recipe (from a rating). */
+export const Tune = mk(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>);

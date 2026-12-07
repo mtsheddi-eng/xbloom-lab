@@ -59,7 +59,7 @@ export function XbloomCard() {
       </div>
     </> : <>
       <p className="muted small" style={{ margin: 0 }}>اربط حساب xBloom عشان ترسل وصفاتكم لتطبيق xBloom الرسمي بكل إعداداتها، وتستورد وصفات من روابطه. ما يحتاج ذكاء اصطناعي.</p>
-      <button className="btn primary block" onClick={() => setConnectOpen(true)}><I.LinkI size={18} />ربط حساب xBloom</button>
+      <button className="btn primary block" onClick={() => setConnectOpen(true)}><I.Machine size={18} />ربط حساب xBloom</button>
     </>}
     {conn?.scope === 'household' && conn.status === 'connected' && !(personal?.status === 'connected') && d.members.length > 1 && <p className="muted small" style={{ margin: 0 }}>هذا حساب {d.profileOf(conn.connected_by)?.display_name ?? 'المنزل'}، وإرسالك يروح له. تبي وصفاتك تروح لحسابك أنت؟ اضغط «اربط حسابك الخاص» — حسابه يبقى مربوط له.</p>}
     {personal && household && personal.status === 'connected' && <p className="muted small" style={{ margin: 0 }}>ترسل من حسابك الخاص؛ {d.partner?.display_name ?? 'الطرف الآخر'} يرسل من حساب المنزل.</p>}

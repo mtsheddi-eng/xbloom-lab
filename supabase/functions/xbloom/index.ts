@@ -194,7 +194,11 @@ function shareIdFromUrl(u: string): string | null {
   try {
     const url = new URL(u.trim());
     if (!/(^|\.)xbloom\.com$/i.test(url.hostname)) return null;
-    return url.searchParams.get("id") ?? url.searchParams.get("recipeId") ?? null;
+    // id may sit in the query or after the hash (#/?id=…); a raw "+" in a copied link arrives as a space
+    const pick = (q: URLSearchParams) => q.get("id") ?? q.get("recipeId") ?? q.get("tableIdOfRSA");
+    const h = url.hash.includes("?") ? new URLSearchParams(url.hash.slice(url.hash.indexOf("?") + 1)) : null;
+    const id = pick(url.searchParams) ?? (h ? pick(h) : null);
+    return id ? id.trim().replace(/ /g, "+") : null;
   } catch { return null; }
 }
 async function verifyShare(link: string, tableId: number): Promise<boolean> {

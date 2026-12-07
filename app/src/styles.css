@@ -428,3 +428,14 @@ details.set > summary .set-sum { flex: 1; display: inline-flex; align-items: cen
 details.set > summary svg { flex: none; transition: transform .15s; color: var(--text-2); }
 details.set[open] > summary svg { transform: rotate(-90deg); }
 details.set .set-body { padding: 4px 0 14px; border-top: var(--line); padding-top: 12px; }
+
+/* iPhone: a solid strip under the clock/battery so scrolled content never shows through it */
+body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 40; pointer-events: none; }
+/* centre camera sits inside the bar (no part floats over the page) */
+.nav .snap { padding-bottom: 4px; justify-content: center; }
+.nav .snap .fab { width: 50px; height: 40px; margin-top: 0; border-radius: 14px; box-shadow: 0 4px 12px rgba(60,75,45,.25); }
+.sticky-cta { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); }
+.rcard .nums { white-space: normal; overflow: visible; }
+.rcard .iced-line { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; margin-top: 1px; }
+.rcard .iced-line > span { display: inline-flex; align-items: center; gap: 3px; }
+.rcard .iced-line .hotc { color: var(--hot); } .rcard .iced-line .icec { color: var(--cold); }

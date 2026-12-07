@@ -222,15 +222,13 @@ try {
   await A.keyboard.press('Escape');
   await A.goto(APP + '/#/recipes/new'); await A.reload();
   await A.locator('.seg button', { hasText: 'رابط' }).click();
-  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D');
-  await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
+  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D'); // imports by itself
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
   rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
   // a real iced recipe link (shared from Rashf): xBloom has no ice field → detected as iced, ice suggested and editable, agitation kept
   await A.goto(APP + '/#/recipes/new'); await A.reload();
   await A.locator('.seg button', { hasText: 'رابط' }).click();
-  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=YF9p%2B4IxxqLobi9g9Pe9Og%3D%3D');
-  await A.getByRole('button', { name: 'استيراد الإعدادات من xBloom' }).click();
+  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=YF9p+4IxxqLobi9g9Pe9Og=='); // raw "+" as copied from some apps; imports by itself
   await waitText(A, 'استوردنا الإعدادات الفعلية', 30000);
   { const m = await A.locator('.card .mode-seg button[aria-pressed=true]').innerText(); const ice = await A.locator('input[aria-label="الثلج بالجرام"]').inputValue();
     const hot = await A.locator('.stat.hotw b').innerText();

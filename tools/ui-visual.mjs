@@ -31,11 +31,13 @@ const T = {
   ],
   recipes: [
     { id: 'r1', household_id: H, title: 'شلشلي — متوازنة', coffee_id: 'c1', kind: 'structured', source_type: 'paste_json', source_url: null, source_url_norm: null, source_label: null, mode: 'hot', tags: ['فاكهية', 'صباحية'], notes: null, parent_recipe_id: null, current_version_id: 'v2', archived_at: null, revision: 2, created_by: A, updated_by: A, created_at: ago(4), updated_at: ago(1) },
+    { id: 'r3', household_id: H, title: 'كولومبيا مثلجة', coffee_id: 'c2', kind: 'structured', source_type: 'xbloom_share', source_url: null, source_url_norm: null, source_label: null, mode: 'iced', tags: [], notes: null, parent_recipe_id: null, current_version_id: 'v3', archived_at: null, revision: 1, created_by: B, updated_by: B, created_at: ago(2), updated_at: ago(2) },
     { id: 'r2', household_id: H, title: 'وصفة من Collective', coffee_id: null, kind: 'link_only', source_type: 'link', source_url: 'https://share-h5.xbloom.com/?id=MTIz', source_url_norm: 'share-h5.xbloom.com?id=MTIz', source_label: 'xBloom', mode: null, tags: [], notes: null, parent_recipe_id: null, current_version_id: null, archived_at: null, revision: 1, created_by: B, updated_by: null, created_at: ago(2), updated_at: ago(2) },
   ],
   recipe_versions: [
     { id: 'v1', recipe_id: 'r1', household_id: H, version_no: 1, params: { ...P, grindSize: 64 }, fingerprint: 'x', goal: null, explanation: null, change_summary: null, equipment_snapshot: null, created_by: A, created_at: ago(4) },
     { id: 'v2', recipe_id: 'r1', household_id: H, version_no: 2, params: P, fingerprint: 'y', goal: null, explanation: null, change_summary: 'الطحنة 64 ← 62', equipment_snapshot: null, created_by: A, created_at: ago(1) },
+    { id: 'v3', recipe_id: 'r3', household_id: H, version_no: 1, params: { ...P, mode: 'iced', doseG: 20, brewWaterMl: 180, iceG: 120, grindSize: 56, pours: [{ volumeMl: 50, temperatureC: 93, flowMlS: 3, pattern: 'spiral', pauseAfterS: 35 }, { volumeMl: 130, temperatureC: 93, flowMlS: 3.5, pattern: 'circular', pauseAfterS: 0 }] }, fingerprint: 'z', goal: null, explanation: null, change_summary: null, equipment_snapshot: null, created_by: B, created_at: ago(2) },
   ],
   favorites: [{ user_id: A, recipe_id: 'r1', household_id: H }],
   brew_sessions: [
@@ -195,6 +197,10 @@ if (!EMPTY) {
   if (!(await page.locator('.sheet').count())) errors.push(`${W} brew ours: sheet not opened`);
   if (!(await page.locator('text=غيّر الوصفة').count())) errors.push(`${W} brew sheet: no «غيّر الوصفة»`);
   // suggestion for same coffee
+  // «وصفاتنا» on the brew screen: this coffee's recipes, then every other saved recipe can be picked directly
+  await go('brew?coffee=c3&src=ours', 'brew_ours', async () => { await page.waitForTimeout(300); });
+  { const n = await page.locator('.pick-row[role=radio]').count(); if (!n) errors.push(`${W} brew: saved recipes not offered for a coffee without recipes`);
+    if (n) { await page.locator('.pick-row[role=radio]').last().click(); if (!(await page.locator('.sticky-cta button:has-text("حضّر")').count())) errors.push(`${W} brew: picked recipe has no brew button`); } }
   await go('brew?coffee=c1&src=ref', 'ref_same');
   if (!(await page.locator('text=لنفس المحصول').count())) errors.push(`${W} ref: same-coffee reference not used`);
   // coffee without recipes → «وصفة مقترحة» by default, general rule, dose 21, brew button

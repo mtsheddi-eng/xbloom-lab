@@ -53,7 +53,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
     {list.length === 0
       ? (q ? <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب كلمة ثانية." />
         : showArchived ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" />
-        : <Empty icon={<I.BeanArt size={40} />} title="ما فيه محاصيل بعد" text="صوّر الكيس أو الصق بياناته أو اكتبها بنفسك."><button className="btn primary" onClick={() => setAdding(true)}><I.Plus size={18} />أضف أول محصول</button></Empty>)
+        : <Empty icon={<I.BagArt size={40} />} title="ما فيه محاصيل بعد" text="صوّر الكيس أو الصق بياناته أو اكتبها بنفسك."><button className="btn primary" onClick={() => setAdding(true)}><I.Plus size={18} />أضف أول محصول</button></Empty>)
       : list.map(c => <CoffeeListItem key={c.id} c={c} />)}
     <CoffeeForm open={adding} onClose={() => setAdding(false)} />
   </>);
@@ -249,7 +249,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         </div>}
 
         {!coffee && <div className="tiles three" role="group" aria-label="طريقة الإضافة">
-          <button className="tile" aria-pressed={method === 'photo'} onClick={() => setMethod('photo')}><I.Camera size={26} />صورة الكيس</button>
+          <button className="tile" aria-pressed={method === 'photo'} onClick={() => setMethod('photo')}><I.ScanBean size={26} />صورة الكيس</button>
           <button className="tile" aria-pressed={method === 'paste'} onClick={() => setMethod('paste')}><I.Clipboard size={26} />لصق البيانات</button>
           <button className="tile" aria-pressed={method === 'manual'} onClick={() => setMethod('manual')}><I.Pencil size={26} />يدويًا</button>
         </div>}
