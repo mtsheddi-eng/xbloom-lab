@@ -1,4 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+/* خط ثمانية: الملفات الرسمية كما هي من font.thmanyah.com بدون تعديل */
+@font-face { font-family: 'Thmanyah Sans'; src: url('/fonts/thmanyahsans-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Thmanyah Sans'; src: url('/fonts/thmanyahsans-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Thmanyah Sans'; src: url('/fonts/thmanyahsans-Bold.woff2') format('woff2'); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Thmanyah Sans'; src: url('/fonts/thmanyahsans-Black.woff2') format('woff2'); font-weight: 800 900; font-style: normal; font-display: swap; }
 
 /* ───────── design tokens (spec §15.1) ───────── */
 :root {
@@ -9,7 +13,7 @@
   --radius: 18px; --radius-sm: 12px; --line: 1px solid var(--sand);
   --shadow: 0 1px 1px rgba(64,49,40,.04), 0 6px 18px -8px rgba(64,49,40,.14);
   --tap: 46px; --nav-h: 68px;
-  --font: 'IBM Plex Sans Arabic', -apple-system, system-ui, 'Segoe UI', sans-serif;
+  --font: 'Thmanyah Sans', -apple-system, system-ui, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
