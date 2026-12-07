@@ -5,6 +5,7 @@ import { AuthScreen } from './screens/Auth';
 import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
+import { hiddenRatings, hideRating } from './lib/rateHide';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import * as I from './ui/icons';
@@ -24,8 +25,6 @@ function Page({ children }: { children: React.ReactNode }) {
 }
 
 const RATE_AFTER_MS = 15 * 60000, RATE_UNTIL_MS = 12 * 3600000;
-const dismissedKey = 'xbl-rate-dismissed';
-const readDismissed = (): string[] => { try { return JSON.parse(localStorage.getItem(dismissedKey) ?? '[]'); } catch { return []; } };
 
 /** 15 min after a brew: «قيّم قهوتك» on any screen (once per brew; × hides it). Also opens from a push notification link (?rate=<brew>). */
 function RatePrompt({ deepId }: { deepId?: string | null }) {
@@ -34,13 +33,13 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   const [open, setOpen] = useState<string | null>(deepId ?? null);
   useEffect(() => { const h = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(h); }, []);
   useEffect(() => { if (deepId) setOpen(deepId); }, [deepId]);
-  const gone = readDismissed();
+  const gone = hiddenRatings();
   const now = Date.now();
   const due = d.brews.find(b => b.created_by === d.uid && b.status === 'brewed' && !gone.includes(b.id)
     && now - new Date(b.confirmed_at ?? b.created_at).getTime() >= RATE_AFTER_MS && now - new Date(b.confirmed_at ?? b.created_at).getTime() < RATE_UNTIL_MS
     && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === d.uid));
   const sheetBrew = open ? d.brews.find(b => b.id === open) : undefined;
-  const hide = (id: string) => { try { localStorage.setItem(dismissedKey, JSON.stringify([...readDismissed(), id].slice(-40))); } catch { /* */ } tick(x => x + 1); };
+  const hide = (id: string) => { hideRating(id); tick(x => x + 1); };
   const title = (b: { recipe_id: string }) => d.recipes.find(r => r.id === b.recipe_id)?.title;
   return (<>
     {due && !sheetBrew && <div className="banner info rate-prompt" role="status" style={{ alignItems: 'center' }}>

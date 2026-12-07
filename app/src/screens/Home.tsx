@@ -9,17 +9,19 @@ import { RecipeCard, useVersion } from './Recipes';
 import { OriginLine } from '../ui/Origin';
 import type { Brew } from '../lib/supabase';
 import { activeConnection } from '../lib/xbloom';
+import { hiddenRatings, hideRating } from '../lib/rateHide';
 
 export function HomeScreen() {
   const d = useStore();
   const [quick, setQuick] = useState<string | null>(null); // recipe id brewed straight from home
   const [rebrew, setRebrew] = useState(false);
   const [rate, setRate] = useState<Brew | null>(null);
+  const [, bump] = useState(0);
   const uid = d.uid!;
 
   const pending = d.brews.filter(b => b.status === 'pending' && Date.now() - new Date(b.created_at).getTime() < 3 * 86400000);
   const toRate = d.brews.filter(b => b.status === 'brewed' && Date.now() - new Date(b.confirmed_at ?? b.created_at).getTime() < 3 * 86400000
-    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid)).slice(0, 3);
+    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid) && !hiddenRatings().includes(b.id)).slice(0, 3);
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs), [d, uid]);
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const lastVersion = useVersion(last?.recipe);
@@ -103,8 +105,9 @@ export function HomeScreen() {
 
     {(toRate.length > 0 || (last && lastVersion)) && <div className="list-card">
       {toRate.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); return (
-        <button key={b.id} className="row-item" onClick={() => setRate(b)}><span className="ri-ic warn"><I.Note size={18} /></span>
-          <span className="grow"><b className="ellipsis">قيّم «{r?.title}»</b><small>حُضّرت {relTime(b.confirmed_at ?? b.created_at)}</small></span><I.Chevron size={16} className="go" /></button>); })}
+        <div key={b.id} className="row-item"><button className="row-main" onClick={() => setRate(b)}><span className="ri-ic warn"><I.Note size={18} /></span>
+          <span className="grow"><b className="ellipsis">قيّم «{r?.title}»</b><small>حُضّرت {relTime(b.confirmed_at ?? b.created_at)}</small></span><I.Chevron size={16} className="go" /></button>
+        <button className="row-x" aria-label="إخفاء هذا التذكير" title="إخفاء" onClick={() => { hideRating(b.id); bump(x => x + 1); }}><I.Close size={16} /></button></div>); })}
       {last && lastVersion && <div className="row-item">
         <span className="ri-ic ok"><I.Check size={18} /></span>
         <span className="grow"><b className="ellipsis">{last.recipe.title}</b><small>آخر وصفة نجحت معك · {VERDICT_AR[last.tasting.verdict]} · {relTime(last.tasting.created_at)}</small></span>
