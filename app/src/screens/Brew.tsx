@@ -70,7 +70,7 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
 
   return (
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
-      footer={<button className="btn primary big block" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
+      footer={<button className="btn primary big block" disabled={busy || invalid} onClick={start}>{busy ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {params ? <div className="stack" style={{ gap: 6 }}>
@@ -85,7 +85,7 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
         </> : <div className="card flat stack" style={{ marginBottom: 0 }}>
           <div className="row between"><b>تطبيق xBloom</b><span className="small muted ltr">{conn?.account_hint}</span></div>
           {!shown && !syncBusy && <button className="btn primary block" disabled={invalid} onClick={send}><I.Share size={18} />أرسل الوصفة إلى xBloom</button>}
-          {invalid && !shown && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
+          {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
           {syncBusy && <div className="issue okay"><span className="spinner" /><span>جارٍ الإرسال والتحقق…</span></div>}
           {syncErr && <div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div>}
           {syncErr && <button className="btn block" onClick={send}>حاول مرة ثانية</button>}
