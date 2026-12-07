@@ -40,8 +40,10 @@ describe('iced recipes survive export → paste without losing anything', () => 
 describe('assistant request', () => {
   it('iced asks for a real iced recipe with hot water and ice', () => {
     const t = requestTemplate({ mode: 'iced', doseG: 20, brewWaterMl: 192, iceG: 128, strength: 1, note: 'لشخصين' });
-    expect(t).toContain('بارد'); expect(t).toContain('192 مل ماء حار'); expect(t).toContain('128 غ ثلج');
-    expect(t).toContain('"iceG": 128'); expect(t).toContain('"mode": "iced"'); expect(t).toContain('أقوى'); expect(t).toContain('لشخصين');
+    expect(t).toContain('بارد'); expect(t).toContain('الكوب كامل (ماء حار + ثلج): 320 مل'); expect(t).toContain('أنت تقرره');
+    expect(t).toContain('brewWaterMl + iceG = 320'); expect(t).toContain('"mode": "iced"');
+    // the split is not imposed: no ratio, no preset hot-water / ice amounts
+    expect(t).not.toContain('192 مل ماء حار'); expect(t).not.toContain('128 غ ثلج'); expect(t).not.toMatch(/٪|60\/40/); expect(t).toContain('أقوى'); expect(t).toContain('لشخصين');
     expect(t).toContain('ترطيب البن'); expect(t).toContain('لا تضف ترطيب الفلتر');
   });
   it('hot asks for hot with no ice', () => {

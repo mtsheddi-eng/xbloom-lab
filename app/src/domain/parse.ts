@@ -241,18 +241,20 @@ export function requestTemplate(ctx?: TemplateCtx): string {
     c.roastAgeDays != null && `عمر التحميص: ${c.roastAgeDays} يوم`,
   ].filter(Boolean).join('\n') + '\n' : '';
   const iced = ctx?.mode === 'iced';
-  const dose = ctx?.doseG ?? 18, water = ctx?.brewWaterMl ?? (iced ? 173 : 288), ice = iced ? (ctx?.iceG ?? 115) : 0;
-  const cup = water + ice;
+  const dose = ctx?.doseG ?? 18, hotWater = ctx?.brewWaterMl ?? 288;
+  const cup = iced ? (ctx?.brewWaterMl ?? 173) + (ctx?.iceG ?? 115) : hotWater;
+  // iced: only the totals are given. The split between hot water and ice is the assistant's call; the example below is only the format.
+  const exWater = iced ? Math.round(cup * 0.55) : hotWater, exIce = iced ? cup - exWater : 0;
   const amount = iced
     ? `النوع: بارد — Japanese iced / flash brew: الجهاز يصب ماء حار مباشرة على ثلج في السيرفر
 البن: ${dose} غ
-الكوب كامل (ماء حار + ثلج): ${cup} مل — قوة الكوب 1:${r1(cup / dose)}
-التوزيع المبدئي: ${water} مل ماء حار يصبه الجهاز + ${ice} غ ثلج في السيرفر (حوالي ${Math.round(ice / cup * 100)}٪ ثلج)`
+الكوب كامل (ماء حار + ثلج): ${cup} مل
+توزيع الماء الحار والثلج: أنت تقرره، ما أفرض عليك نسبة.`
     : `النوع: حار
 البن: ${dose} غ
-ماء التحضير: ${water} مل (النسبة 1:${r1(water / dose)})`;
+ماء التحضير: ${hotWater} مل (النسبة 1:${r1(hotWater / dose)})`;
   const icedRules = iced ? `
-صمّم وصفة باردة فعلية (مو وصفة حارة محوّلة): الصبات للماء الحار فقط ومجموعها يساوي brewWaterMl بالضبط، والثلج في iceG لوحده (لا تحسبه في الصبات ولا في brewWaterMl)، تقدر تعدّل التوزيع بين الماء الحار والثلج والطحنة إذا عندك سبب واضح، مع المحافظة على قوة الكوب قريبة من المطلوب.` : '';
+صمّم وصفة باردة فعلية (مو وصفة حارة محوّلة). أنت تقرر توزيع الماء الحار والثلج، والطحنة، والحرارة، وعدد الصبات وتفاصيلها، وكل شي ثاني حسب هذا البن. الشرط الوحيد: brewWaterMl + iceG = ${cup} بالضبط. الصبات للماء الحار فقط ومجموعها يساوي brewWaterMl، والثلج في iceG لوحده (لا تحسبه في الصبات ولا في brewWaterMl). الأرقام في الصيغة أدناه مثال للشكل فقط، لا تلتزم بها.` : '';
   return `صمّم لي وصفة قهوة لجهاز xBloom Studio مع قمع Omni Dripper 2.
 ${coffeeLines}${amount}
 القوة: ${STRENGTH_AR[String(ctx?.strength ?? 0) as '0']}
@@ -268,8 +270,8 @@ ${ctx?.reference ? refLines(ctx.reference) : ''}القيود: البن 1–31 غ
   "schemaVersion": 1,
   "mode": "${iced ? 'iced' : 'hot'}",
   "doseG": ${dose},
-  "brewWaterMl": ${water},
-  "iceG": ${ice},
+  "brewWaterMl": ${exWater},
+  "iceG": ${exIce},
   "postBrewWaterMl": 0,
   "grindSize": 60,
   "grindRpm": 80,

@@ -87,7 +87,7 @@ try {
 
   // ── A28: paste JSON (no AI) → preview → save
   await A.goto(APP + '/#/recipes/new?src=paste');
-  await A.locator('.coffee-pick').click(); await A.locator('.sheet .pick-row', { hasText: 'شلشلي' }).first().click();
+  await A.locator('.cs-item', { hasText: 'شلشلي' }).first().click();
   const json = JSON.stringify({ title: 'شلشلي — اختبار', schemaVersion: 1, mode: 'hot', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 62, grindRpm: 80,
     pours: [[54, 93, 40], [81, 92, 15], [81, 91, 15], [72, 89, 0]].map(([v, t, s]) => ({ volumeMl: v, temperatureC: t, flowMlS: 3.0, pattern: 'spiral', pauseAfterS: s })) });
   await A.locator('textarea').fill('هذي وصفتك:\n```json\n' + json + '\n```');
@@ -105,10 +105,15 @@ try {
   await waitText(A, 'فيه وصفة بنفس الإعدادات');
   rec('A30 duplicate recipe detected (non-blocking)', (await A.getByRole('button', { name: 'احفظها كتجربة جديدة' }).count()) === 1);
 
+  // A26b: rename the recipe from its title
+  await A.goto(recipeUrl); const origTitle = (await A.locator('h1 .title-edit').innerText()).trim(); await A.locator('.title-edit').click(); await A.locator('.sheet input').fill('شلشلي — اسم معدّل');
+  await A.locator('.sheet-foot .btn.primary').click(); await waitText(A, 'تم تغيير الاسم');
+  rec('A26b recipe renamed from the title', (await A.locator('h1 .title-edit').innerText()).includes('اسم معدّل'));
+  await A.locator('h1 .title-edit').click(); await A.locator('.sheet input').fill(origTitle); await A.locator('.sheet-foot .btn.primary').click(); await waitText(A, 'تم تغيير الاسم'); // put it back for the later steps
   // A27: link-only card
   await A.goto(APP + '/#/recipes/new');
-  await A.locator('.seg button', { hasText: 'رابط' }).click();
-  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=MTIzNDU2&utm_source=x');
+  await A.locator('.seg button', { hasText: 'لصق' }).click();
+  await A.locator('textarea').fill('https://share-h5.xbloom.com/?id=MTIzNDU2&utm_source=x');
   await A.locator('input[maxlength="120"]').fill('رابط من Collective');
   await A.getByRole('button', { name: 'حفظ الرابط' }).click();
   await waitText(A, 'رابط فقط — الإعدادات ما انقرأت بعد');
@@ -124,7 +129,7 @@ try {
   await A.goto(coffeeUrl); await waitText(A, '250');
   rec('A14 no deduction before confirm', (await A.getByText('250').count()) > 0);
   await A.goto(APP + '/#/home'); await waitText(A, 'حضّرت؟');
-  await Promise.all([A.getByRole('button', { name: 'تم التحضير' }).click(), B.getByRole('button', { name: 'تم التحضير' }).click()]);
+  await Promise.all([A.getByRole('button', { name: 'تم التحضير' }).click({ force: true }), B.getByRole('button', { name: 'تم التحضير' }).click({ force: true })]); // both phones at the same instant
   await waitText(A, 'كيف طلعت القهوة؟'); await waitText(B, 'كيف طلعت القهوة؟');
   // ── A17: two independent tastings
   await A.getByRole('button', { name: /ممتازة/ }).click(); await A.getByRole('button', { name: 'حلوة' }).click();
@@ -221,14 +226,14 @@ try {
   rec('brew sheet shows not-connected (no fake send)', (await A.getByRole('button', { name: 'أرسل الوصفة إلى xBloom' }).count()) === 0);
   await A.keyboard.press('Escape');
   await A.goto(APP + '/#/recipes/new'); await A.reload();
-  await A.locator('.seg button', { hasText: 'رابط' }).click();
-  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D'); // imports by itself
+  await A.locator('.seg button', { hasText: 'لصق' }).click();
+  await A.locator('textarea').fill('https://share-h5.xbloom.com/?id=bm90LWEtcmVhbC1pZA%3D%3D'); // imports by itself
   await waitText(A, 'ما لقينا الوصفة في xBloom', 30000);
   rec('import of a missing xBloom recipe reports not found (link-only fallback offered)', (await A.getByRole('button', { name: 'حفظ الرابط' }).count()) === 1);
   // a real iced recipe link (shared from Rashf): xBloom has no ice field → detected as iced, ice suggested and editable, agitation kept
   await A.goto(APP + '/#/recipes/new'); await A.reload();
-  await A.locator('.seg button', { hasText: 'رابط' }).click();
-  await A.locator('input[inputmode=url]').fill('https://share-h5.xbloom.com/?id=YF9p+4IxxqLobi9g9Pe9Og=='); // raw "+" as copied from some apps; imports by itself
+  await A.locator('.seg button', { hasText: 'لصق' }).click();
+  await A.locator('textarea').fill('https://share-h5.xbloom.com/?id=YF9p+4IxxqLobi9g9Pe9Og=='); // raw "+" as copied from some apps; imports by itself
   await waitText(A, 'استوردنا الإعدادات الفعلية', 30000);
   { const m = await A.locator('.card .mode-seg button[aria-pressed=true]').innerText(); const ice = await A.locator('input[aria-label="الثلج بالجرام"]').inputValue();
     const hot = await A.locator('.stat.hotw b').innerText();
@@ -257,7 +262,7 @@ try {
   await dupBtn.waitFor({ timeout: 4000 }).then(() => dupBtn.click(), () => {});
   await A.locator('.src-seg button[aria-pressed=true]', { hasText: 'مقترحة' }).waitFor({ timeout: 15000 }).then(() => true, () => false)
     .then(ok => rec('snap bag on brew screen → coffee saved and suggested recipe shown', ok));
-  await A.locator('.coffee-pick', { hasText: 'محمصة الكاميرا' }).count().then(n => rec('new coffee from photo is selected', n === 1));
+  await A.locator('.coffee-strip [aria-checked=true]').count().then(n => rec('new coffee from photo is selected', n === 1));
 
   // ── delete a brewed recipe after confirmation; partner sees it disappear; stock unchanged
   let dialogText = '';

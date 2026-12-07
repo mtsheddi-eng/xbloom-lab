@@ -1,5 +1,5 @@
 {
-  "run": "mxd1armx",
+  "run": "mxd8spqw",
   "results": [
     {
       "id": "A01 invite link created",
@@ -28,6 +28,11 @@
     },
     {
       "id": "A30 duplicate recipe detected (non-blocking)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "A26b recipe renamed from the title",
       "ok": true,
       "note": ""
     },
@@ -64,7 +69,7 @@
     {
       "id": "photo uploaded and visible to partner",
       "ok": true,
-      "note": "url(\"blob:http://localhost:4174/cd1e608e-aae2-4cfb-bf75-db87"
+      "note": "url(\"blob:http://localhost:4174/d63de613-f2d5-4e43-9d63-6eb3"
     },
     {
       "id": "iced defaults saved per person (20 g, 50 % ice of 288 → 144 g)",

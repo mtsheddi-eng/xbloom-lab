@@ -106,7 +106,7 @@ const overflowCheck = async (name) => {
     if (document.documentElement.scrollWidth > vw + 1) out.push('page-x-overflow');
     for (const el of document.querySelectorAll('button, input, select, textarea, .tag, .chip, h1, h2, b')) {
       const r = el.getBoundingClientRect();
-      if (r.width && (r.right > vw + 1 || r.left < -1) && !el.closest('.hscroll, .table-wrap')) out.push((el.textContent || el.tagName).trim().slice(0, 30));
+      if (r.width && (r.right > vw + 1 || r.left < -1) && !el.closest('.hscroll, .table-wrap, .coffee-strip')) out.push((el.textContent || el.tagName).trim().slice(0, 30));
     }
     return out.slice(0, 5);
   });
@@ -126,8 +126,8 @@ if (process.env.MOTION) {
   const must = (c, msg) => { if (!c) errors.push(`${W} MOTION ${msg}`); };
   // sheet: slides in, slides out, drag to dismiss
   await go('brew', 'm_brew');
-  const openSheet = async () => { await page.locator('.coffee-pick').click(); await page.waitForSelector('.sheet'); };
-  await page.locator('.coffee-pick').click(); await page.waitForTimeout(50);
+  const openSheet = async () => { await page.locator('.cs-item.add').click(); await page.waitForSelector('.sheet'); };
+  await openSheet(); await page.waitForTimeout(50);
   const t1 = await ty('.sheet'); await page.waitForTimeout(600); const t2 = await ty('.sheet');
   must(t1 > 40, `sheet not sliding in (ty@50ms=${t1})`); must(t2 === 0, `sheet not settled (${t2})`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(70);
@@ -283,10 +283,11 @@ if (!EMPTY) {
   if (!(await page.locator('button:has-text("احفظها بدون تحضير")').count())) errors.push(`${W} brew: no save-only`);
   await page.screenshot({ path: `${OUT}/${W}_ref_21g.png`, fullPage: true });
   // the four sources switch in place
-  await page.click('.seg button:has-text("رابط أو مساعد")'); await page.waitForTimeout(150);
-  if (!(await page.locator('input[inputmode=url]').count())) errors.push(`${W} brew: link source missing`);
-  await page.click('.sub-seg button:has-text("رد مساعد")'); await page.waitForTimeout(150);
-  if (!(await page.locator('textarea').count())) errors.push(`${W} brew: assistant source missing`);
+  await page.click('.seg button:has-text("لصق")'); await page.waitForTimeout(150);
+  if (!(await page.locator('textarea').count()) || !(await page.locator('button:has-text("لصق من الحافظة")').count())) errors.push(`${W} brew: one paste box missing`);
+  await page.fill('textarea', 'https://share-h5.xbloom.com/?id=MTIz'); await page.waitForTimeout(250);
+  if (!(await page.locator('input[inputmode=url]').count())) errors.push(`${W} brew: pasted link not recognised`);
+  await page.fill('input[inputmode=url]', ''); await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/${W}_brew_assistant.png`, fullPage: true });
   // coffee page and home lead here
   await go('coffee/c3', 'brew_norecipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
@@ -305,6 +306,18 @@ if (!EMPTY) {
   // recipe list: taste filters
   await go('recipes', 'recipes_taste', async () => { await page.click('.chips.scroll button:has-text("تعجبني")'); await page.waitForTimeout(200); });
   if ((await page.locator('.rcard').count()) < 1) errors.push(`${W} taste filter «تعجبني» empty`);
+  // cards: grams + total ml only, and each person's verdict as a labelled pill
+  await go('recipes', 'recipes_cards');
+  { const all = (await page.locator('.rcard').allInnerTexts()).join('\n');
+    if (/مل ماء حار|غ ثلج|1:\d/.test(all)) errors.push(`${W} cards: hot/ice split or ratio still shown`);
+    if (!/\d غ · \d+ مل/.test(all)) errors.push(`${W} cards: grams · total ml missing`);
+    if ((await page.locator('.rcard .tp').count()) < 2) errors.push(`${W} cards: per-person ratings missing`);
+    await overflowCheck('recipes_cards'); }
+  // renaming: the title itself is the button
+  await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(500);
+  await page.locator('.title-edit').click(); await page.waitForSelector('.sheet input'); await page.fill('.sheet input', 'اسم جديد'); await page.waitForTimeout(150);
+  if (await page.locator('.sheet-foot .btn.primary').isDisabled()) errors.push(`${W} rename: save disabled after typing`);
+  await page.screenshot({ path: `${OUT}/${W}_rename.png` }); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 }
 // duplicate coffee is caught before saving
 if (!EMPTY) {
@@ -336,6 +349,7 @@ if (!EMPTY) {
 }
 // paste flow + duplicate-safe preview
 await page.goto(`http://localhost:${PORT}/#/recipes/new?src=paste`); await page.reload(); await page.waitForTimeout(400);
+await page.locator('details.fold > summary', { hasText: 'ما عندك رد' }).click(); await page.waitForTimeout(500);
 await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(200);
 await page.screenshot({ path: `${OUT}/${W}_ask_iced.png`, fullPage: true });
 if (!(await page.locator('text=ثلج').count())) errors.push(`${W} assistant iced amounts missing`);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { brewRatio, cupMl, cupRatio, derive, ICE, ICE_PRESETS, icedWarnings, iceShareOf, steps, type BrewView } from '../domain/brew';
+import { cupMl, derive, ICE, ICE_PRESETS, icedWarnings, iceShareOf, steps, type BrewView } from '../domain/brew';
 import { SAFE, validate, type BrewMode, type RecipeParams } from '../domain/recipe';
 import { IssueList, NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
@@ -92,8 +92,6 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
       </>}
 
       <div className="facts small">
-        <span>نسبة التحضير <b className="num">1:{cupRatio(P)}</b></span>
-        {iced && <span>الماء الحار وحده <b className="num">1:{brewRatio(P)}</b></span>}
         <span>طحنة <b className="num">{P.grindSize}</b></span>
       </div>
       {showSteps && <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>}

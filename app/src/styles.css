@@ -340,18 +340,7 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .rcard .meta { font-size: 13px; color: var(--text-2); display: flex; align-items: center; gap: 5px; min-width: 0; }
 .rcard .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; min-width: 0; }
 .rcard .nums { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rcard .nums .hotc { color: var(--hot); }
-.rcard .nums .icec { color: var(--cold); }
 .rcard .warnc { font-size: 13px; color: var(--warn); }
-.taste-dots { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.taste-dots .td { position: relative; display: inline-flex; }
-.taste-dots .td .avatar { width: 22px; height: 22px; }
-.taste-dots .td .avatar-art { width: 22px; height: 22px; }
-.taste-dots .td i { position: absolute; bottom: -1px; inset-inline-start: -1px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--surface); }
-.taste-dots .td.great i { background: #4f8a3f; }
-.taste-dots .td.ok i { background: #c9962a; }
-.taste-dots .td.needs_work i { background: #c0533f; }
-.taste-dots .both { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: #3f6b35; margin-inline-start: 2px; }
 .rcard .quick-brew { position: static; top: 12px; inset-inline-end: 12px; order: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary); box-shadow: none; }
 .rcard .quick-brew:active { background: var(--primary); color: var(--on-primary); }
 /* home: one compact card for reminders */
@@ -387,17 +376,9 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .card > .amount, .sheet .amount { background: none; padding: 0; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-2); justify-content: center; }
 /* brew screen: coffee in one line, sub-choices, result line, folds */
-.coffee-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 14px; border: var(--line); background: var(--surface); text-align: start; cursor: pointer; color: var(--text); min-height: 60px; }
-.coffee-pick .grow { min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; }
-.coffee-pick .grow b { font-size: 15px; }
-.coffee-pick .grow small { grid-column: 1 / -1; color: var(--text-2); font-size: 12.5px; }
-.coffee-pick .change { color: var(--primary); font-weight: 600; font-size: 14px; flex: none; }
 .pick-row .thumb.xs { width: 40px; height: 40px; }
 .pick-row .grow { display: grid; flex-direction: column; gap: 2px; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; }
 .pick-row .grow > .small { grid-column: 1 / -1; }
-.sub-seg { display: flex; gap: 8px; }
-.sub-seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 12px; border: var(--line); background: var(--surface); color: var(--text-2); font-size: 14px; cursor: pointer; }
-.sub-seg button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); font-weight: 700; background: var(--primary-soft); }
 .result { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
 .result-line { display: flex; justify-content: space-around; gap: 8px; font-size: 14px; color: var(--text-2); }
 .result-line b { color: var(--text); font-size: 16px; }
@@ -438,9 +419,6 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 .nav .snap .fab { width: 50px; height: 40px; margin-top: 0; border-radius: 14px; box-shadow: 0 4px 12px rgba(60,75,45,.25); }
 .sticky-cta { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); }
 .rcard .nums { white-space: normal; overflow: visible; }
-.rcard .iced-line { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; margin-top: 1px; }
-.rcard .iced-line > span { display: inline-flex; align-items: center; gap: 3px; }
-.rcard .iced-line .hotc { color: var(--hot); } .rcard .iced-line .icec { color: var(--cold); }
 
 /* ───────── motion: short, soft, GPU-only (opacity / transform). These stay on even with the phone's reduced-motion setting. ───────── */
 :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.4, .64, 1); }
@@ -524,3 +502,30 @@ details > summary svg { transition: transform .35s var(--ease); }
 /* inputs respond to focus */
 input, textarea, select { transition: border-color .25s, box-shadow .3s, background-color .25s; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 4px var(--primary-soft); }
+
+/* coffee strip: every coffee is one small chip, swipe sideways to find yours */
+.coffee-strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 16px 8px; margin-inline: -16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.coffee-strip::-webkit-scrollbar { display: none; }
+.cs-item { flex: none; scroll-snap-align: center; display: inline-flex; align-items: center; gap: 8px; max-width: 168px; min-height: 44px; padding: 4px 14px 4px 10px; border-radius: 999px; border: var(--line); background: var(--surface); color: var(--text); font-size: 14.5px; font-weight: 600; cursor: pointer; transition: transform .16s var(--ease), background-color .25s, border-color .25s, color .25s, box-shadow .25s; }
+.cs-item:active { transform: scale(.95); }
+.cs-item[aria-checked="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; animation: pop .3s var(--ease-spring); }
+.cs-item.add { border-style: dashed; color: var(--primary); background: transparent; }
+.cs-item.ghost { color: var(--text-2); background: transparent; }
+.cs-item .ellipsis { max-width: 112px; }
+
+/* ratings: one labelled pill per person */
+.taste-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.tp { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12.5px; border: 1px solid transparent; white-space: nowrap; }
+.tp .avatar, .tp .avatar-art { width: 20px; height: 20px; }
+.tp .who-n { color: var(--text-2); }
+.tp b { font-weight: 700; }
+.tp.great { background: #e4efdf; color: #3f6b35; border-color: #cfe2c5; }
+.tp.ok { background: var(--gold-bg); color: #7a5a17; border-color: #ecdcb0; }
+.tp.needs_work { background: var(--warn-bg); color: var(--warn); border-color: rgba(160,90,40,.25); }
+.tp.none { background: transparent; color: var(--text-3, #9a8f83); border: 1px dashed #d9d0c2; }
+.tp.none .who-n, .tp.none b { color: var(--text-3, #9a8f83); font-weight: 500; }
+.tp.great .who-n { color: #3f6b35; } .tp.ok .who-n { color: #7a5a17; } .tp.needs_work .who-n { color: var(--warn); }
+.rcard > .taste-row { grid-column: 1 / -1; }
+/* the recipe title is tappable to rename */
+.title-edit { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.title-edit svg { flex: none; color: var(--text-2); opacity: .8; }
