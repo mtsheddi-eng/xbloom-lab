@@ -312,7 +312,7 @@ if (!EMPTY) {
   await go('recipes', 'recipes_cards');
   { const all = (await page.locator('.rcard').allInnerTexts()).join('\n');
     if (/مل ماء حار|غ ثلج|1:\d/.test(all)) errors.push(`${W} cards: hot/ice split or ratio still shown`);
-    if (!/\d غ · \d+ مل/.test(all)) errors.push(`${W} cards: grams · total ml missing`);
+    if (/\d غ · \d+ مل/.test(all)) errors.push(`${W} cards: grams · ml should not be shown`);
     if ((await page.locator('.rcard .tp').count()) < 2) errors.push(`${W} cards: per-person ratings missing`);
     await overflowCheck('recipes_cards'); }
   // renaming: the title itself is the button
