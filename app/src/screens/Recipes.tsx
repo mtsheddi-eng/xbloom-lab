@@ -158,19 +158,16 @@ export function RecipesScreen() {
     </div>
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <div className="chips scroll hscroll" role="radiogroup" aria-label="عرض">
-        {([['all', 'الكل'], ['fav', 'المفضلة'], ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
-          <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} role="radio" aria-checked={taste === k} aria-pressed={taste === k} onClick={() => setTaste(k)}>
-            {k === 'fav' && <I.Star size={16} filled={taste === 'fav'} />}{l}</button>)}
+      <div className="chips scroll hscroll filters" role="group" aria-label="الفلاتر">
+        <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />حار</button>
+        <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />بارد</button>
+        <span className="sep" aria-hidden />
+        {([['fav', 'المفضلة'], ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
+          <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} aria-pressed={taste === k} onClick={() => setTaste(taste === k ? 'all' : k)}>
+            {k === 'fav' && <I.Star size={15} filled={taste === 'fav'} />}{l}</button>)}
       </div>
-      <div className="row between" style={{ margin: '10px 0 12px', gap: 10 }}>
-        <div className="temp-seg" role="radiogroup" aria-label="حار أو بارد">
-          <button role="radio" aria-checked={mode === 'all'} aria-pressed={mode === 'all'} onClick={() => setMode('all')}>الكل</button>
-          <button className="hot" role="radio" aria-checked={mode === 'hot'} aria-pressed={mode === 'hot'} onClick={() => setMode('hot')}><I.Flame size={16} />حار</button>
-          <button className="iced" role="radio" aria-checked={mode === 'iced'} aria-pressed={mode === 'iced'} onClick={() => setMode('iced')}><I.Snow size={16} />بارد</button>
-        </div>
-        <span className="muted small" style={{ textAlign: 'end' }}>{list.length} وصفة{filtered && <><br /><button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></>}</span>
-      </div>
+      {filtered && <div className="row between small muted" style={{ margin: '-2px 2px 8px' }}><span><span className="num">{list.length}</span> وصفة</span>
+        <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></div>}
     </>}
     {list.length === 0
       ? (d.recipes.length === 0

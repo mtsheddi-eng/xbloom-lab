@@ -126,6 +126,7 @@ await go('recipes', 'recipes');
 await go('brew', 'brew');
 if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.nav .snap input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
 await go('settings', 'settings');
+await go('settings', 'settings_open', async () => { await page.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; })); await page.waitForTimeout(200); });
 await go('recipes/new', 'add_recipe');
 await go('coffees', 'coffee_add', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); });
 await go('coffees', 'coffee_add_manual', async () => { await page.click('.topbar .btn.primary, .empty .btn.primary'); await page.click('text=يدويًا'); });
@@ -160,7 +161,7 @@ if (!EMPTY) {
     if (!(await page.locator('.split .ice small').innerText()).includes('السيرفر')) errors.push(`${W} ice must say it goes in the server`); }
   await page.locator('input[aria-label="إجمالي الماء والثلج"]').fill('400'); await page.waitForTimeout(200);
   { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} iced cup 400 → dose ${g}, want 25`); }
-  await page.locator('.amount .chip', { hasText: '50/50' }).click(); await page.waitForTimeout(150);
+  await page.locator('.amount details.fold > summary', { hasText: 'التوزيع' }).click(); await page.locator('.amount .chip', { hasText: '50/50' }).click(); await page.waitForTimeout(150);
   { const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 200) errors.push(`${W} iced 50% of 400 → ice ${ice}, want 200`); }
   await page.locator('.amount .chip', { hasText: 'مخصص' }).click(); await page.click('button[aria-label="ثلج أكثر"]'); await page.waitForTimeout(150);
   { const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 220) errors.push(`${W} custom 55% of 400 → ice ${ice}, want 220`); }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { StoreProvider, useStore } from './lib/store';
 import { ToastProvider, useRoute, go } from './ui/kit';
 import { AuthScreen } from './screens/Auth';
@@ -7,7 +7,7 @@ import { HomeScreen } from './screens/Home';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import * as I from './ui/icons';
-import { SettingsScreen } from './screens/Settings';
+const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
 // capture invite links before auth: #/join/<token>
 (() => {
@@ -44,7 +44,7 @@ function Shell() {
     case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
     case 'recipe': screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} autoBrew={params.get('brew') === '1'} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <AddRecipeScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
-    case 'settings': screen = <SettingsScreen />; tab = 'home'; break;
+    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }
 

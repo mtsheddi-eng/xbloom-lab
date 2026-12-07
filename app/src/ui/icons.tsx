@@ -116,3 +116,20 @@ export function IcedArt({ size = 56, on = false }: { size?: number; on?: boolean
     <path d="M38 4l-4 16" stroke={ice} strokeWidth="2.6" strokeLinecap="round" />
   </svg>;
 }
+
+/** Placeholder for a coffee without a photo: a drawn bag, coloured per coffee so the shelf doesn't look the same everywhere. */
+const BAG_COLORS = [['#b9643f', '#f3d9c9'], ['#6f8a5b', '#dde8d2'], ['#c4923a', '#f4e4c1'], ['#7d5a86', '#e7dbea'], ['#4f6f86', '#d6e3ec'], ['#a85563', '#f1d9dd']] as const;
+export function BagArt({ seed = '', size = 40 }: { seed?: string; size?: number }) {
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [c, bg] = BAG_COLORS[h % BAG_COLORS.length];
+  return <svg width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden focusable={false}>
+    <ellipse cx="20" cy="43.5" rx="13" ry="2" fill="#000" opacity=".08" />
+    <path d="M8.5 8.5h23l1.8 31.6a2 2 0 0 1-2 2.1H8.7a2 2 0 0 1-2-2.1z" fill={c} />
+    <path d="M9.6 3.5h20.8l1.1 5H8.5z" fill={c} opacity=".75" />
+    <path d="M8.5 8.5h23" stroke="#000" strokeOpacity=".12" strokeWidth="1" />
+    <rect x="12" y="18" width="16" height="15" rx="2.5" fill={bg} />
+    <ellipse cx="20" cy="25.5" rx="3.2" ry="4.6" transform="rotate(30 20 25.5)" fill={c} />
+    <path d="M18.3 28.6c1.4-1 1.6-2.2 2-3.4.4-1.2 1.1-2.1 2.4-3" stroke={bg} strokeWidth="1.1" fill="none" strokeLinecap="round" />
+    <circle cx="27" cy="13" r="1.6" fill={bg} opacity=".85" />
+  </svg>;
+}

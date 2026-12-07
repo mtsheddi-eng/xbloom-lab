@@ -73,15 +73,20 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
           <div className="part ice"><I.Snow size={16} /><span><b className="num">{P.iceG}</b> غ</span><small>ثلج — في السيرفر قبل التشغيل</small></div>
         </div>
         {P.postBrewWaterMl > 0 && <div className="small muted">+ <span className="num">{P.postBrewWaterMl}</span> مل ماء تضيفه بعد التحضير</div>}
-        <div className="split-opts" role="group" aria-label="توزيع الماء والثلج">
-          {ICE_PRESETS.map(v => <button key={v} type="button" className="chip sm" aria-pressed={!custom && preset === v} onClick={() => { setCustom(false); setShare(v); }}>
-            <span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
-          <button type="button" className="chip sm" aria-pressed={custom || preset === undefined} onClick={() => setCustom(true)}>مخصص</button>
-        </div>
-        {(custom || preset === undefined) && <div className="row between small"><span className="muted">الثلج <b className="num">{Math.round(share * 100)}٪</b> من الإجمالي</span>
-          <div className="row" style={{ gap: 6 }}>
-            <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={share <= ICE.min + 1e-6} onClick={() => setShare(share - ICE.step)}><I.Minus size={18} /></button>
-            <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={share >= ICE.max - 1e-6} onClick={() => setShare(share + ICE.step)}><I.Plus size={18} /></button></div></div>}
+        <details className="fold">
+          <summary><span>التوزيع</span><span className="grow" /><b className="num">{Math.round((1 - share) * 100)}/{Math.round(share * 100)}</b><I.Chevron size={16} /></summary>
+          <div className="stack" style={{ gap: 8, paddingBottom: 6 }}>
+            <div className="split-opts" role="group" aria-label="توزيع الماء والثلج">
+              {ICE_PRESETS.map(v => <button key={v} type="button" className="chip sm" aria-pressed={!custom && preset === v} onClick={() => { setCustom(false); setShare(v); }}>
+                <span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
+              <button type="button" className="chip sm" aria-pressed={custom || preset === undefined} onClick={() => setCustom(true)}>مخصص</button>
+            </div>
+            {(custom || preset === undefined) && <div className="row between small"><span className="muted">الثلج <b className="num">{Math.round(share * 100)}٪</b> من الإجمالي</span>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={share <= ICE.min + 1e-6} onClick={() => setShare(share - ICE.step)}><I.Minus size={18} /></button>
+                <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={share >= ICE.max - 1e-6} onClick={() => setShare(share + ICE.step)}><I.Plus size={18} /></button></div></div>}
+          </div>
+        </details>
         {warns.map(w => <div key={w} className="issue warning small"><I.Alert size={16} /><span>{w}</span></div>)}
       </>}
 

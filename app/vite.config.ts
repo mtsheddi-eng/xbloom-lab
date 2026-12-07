@@ -7,6 +7,8 @@ const BASE = process.env.XBL_BASE ?? '/';
 
 export default defineConfig({
   base: BASE,
+  // libraries in their own files: an app update re-downloads only our code, not React or Supabase
+  build: { rollupOptions: { output: { manualChunks: { react: ['react', 'react-dom'], supabase: ['@supabase/supabase-js'] } } } },
   plugins: [
     react(),
     VitePWA({

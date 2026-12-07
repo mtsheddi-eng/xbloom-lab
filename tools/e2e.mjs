@@ -50,6 +50,7 @@ try {
   await A.getByRole('button', { name: 'إنشاء المنزل' }).click();
   await waitText(A, 'وش نشرب اليوم؟');
   await A.goto(APP + '/#/settings');
+  await A.waitForTimeout(600); await A.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   await A.getByRole('button', { name: 'إرسال رابط دعوة' }).click();
   const invite = (await A.locator('pre.code').first().textContent({ timeout: 10000 })).trim().replace('https://xbloom-lab.netlify.app', APP).replace(/^http:\/\/localhost:4174/, APP);
   rec('A01 invite link created', /#\/join\/[A-Za-z0-9_-]{24,}$/.test(invite), invite.replace(/join\/.*/, 'join/…'));
@@ -174,17 +175,19 @@ try {
 
   // ── A05: my prefs don't change partner's
   await A.goto(APP + '/#/settings');
+  await A.waitForTimeout(600); await A.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   await A.locator('.pref-block.hot .field', { hasText: 'البن (غ)' }).locator('input').fill('15');
   await A.locator('.mode-seg button', { hasText: 'بارد' }).click();
   await A.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').fill('20');
   await A.locator('.pref-block.iced .chip', { hasText: '50/50' }).click();
   await A.getByRole('button', { name: 'حفظ', exact: true }).nth(0).click();
   await A.waitForTimeout(1200);
-  await A.reload(); await A.waitForTimeout(1500);
+  await A.reload(); await A.waitForTimeout(1500); await A.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   const aIce = await A.locator('.pref-block.iced .split .ice b').innerText();
   const aIcedDose = await A.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
   rec('iced defaults saved per person (20 g, 50 % ice of 288 → 144 g)', aIcedDose === '20' && aIce === '144', `dose=${aIcedDose} ice=${aIce}`);
   await B.goto(APP + '/#/settings'); await B.waitForTimeout(1500);
+  await B.waitForTimeout(600); await B.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   const bDose = await B.locator('.pref-block.hot .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
   const bIced = await B.locator('.pref-block.iced .field', { hasText: 'البن (غ)' }).locator('input').inputValue();
   const bMode = await B.locator('.mode-seg button[aria-pressed=true]').innerText();
@@ -204,6 +207,7 @@ try {
 
   // ── xBloom (live server, no real account): connect form, honest rejection, brew sheet state, import from link
   await A.goto(APP + '/#/settings'); await A.reload();
+  await A.waitForTimeout(600); await A.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   await A.getByRole('button', { name: 'ربط حساب xBloom' }).click();
   await A.locator('.sheet input[type=email]').fill('nobody-' + RUN + '@example.com');
   await A.locator('.sheet input[type=password]').fill('wrong-password');
@@ -273,6 +277,7 @@ try {
 
   // ── A24: sign out clears cached data and token
   await A.goto(APP + '/#/settings');
+  await A.waitForTimeout(600); await A.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; }));
   await A.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await A.getByRole('button', { name: 'حساب جديد', exact: true }).waitFor({ timeout: 15000 });
   await A.waitForTimeout(2000); // give any late refresh a chance to (wrongly) write back

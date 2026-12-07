@@ -32,9 +32,10 @@ const ART: Record<AvatarKey, { bg: string; fg: string; draw: ReactNode }> = {
     <circle cx="11.5" cy="20" r="4.3" fill="#c8463e" strokeWidth={1.6} /><circle cx="20.6" cy="19.4" r="4.3" fill="#d9574d" strokeWidth={1.6} />
     <circle cx="10.2" cy="18.6" r="1" fill="#fff" stroke="none" opacity=".7" /><circle cx="19.3" cy="18" r="1" fill="#fff" stroke="none" opacity=".7" /></> },
   kettle: { bg: '#e7e4df', fg: '#4a4440', draw: <>
-    <path d="M10 13h11v8.5a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3z" fill="#fff" fillOpacity=".6" strokeWidth={1.9} strokeLinejoin="round" />
-    <path d="M10.5 13c0-2 2.2-3.2 5-3.2s5 1.2 5 3.2" {...S} /><path d="M15.5 9.8V8.6" {...S} />
-    <path d="M10 15.5c-2.2 0-3.4-2-4.6-5.8" {...S} /><path d="M21 14.5h.8a2.6 2.6 0 0 1 0 5.2H21" {...S} /></> },
+    <path d="M10 14h11l1.4 8.6a2 2 0 0 1-2 2.4h-9.8a2 2 0 0 1-2-2.4z" fill="#fff" fillOpacity=".65" strokeWidth={1.9} strokeLinejoin="round" />
+    <path d="M11 14c.5-2.1 2.3-3.2 4.5-3.2s4 1.1 4.5 3.2" {...S} /><circle cx="15.5" cy="9.6" r="1.1" fill="#4a4440" stroke="none" />
+    <path d="M9.3 22.2C6.6 21.4 5.6 18 5.3 13.3" {...S} /><path d="M5.3 13.3l-1.2-.9" {...S} />
+    <path d="M21.4 15h.9c2.2 0 3.2 1.6 3.2 3.7s-1 3.4-3 3.6" {...S} /></> },
 };
 
 export const isAvatarKey = (k: unknown): k is AvatarKey => typeof k === 'string' && (AVATARS as readonly string[]).includes(k);

@@ -16,7 +16,7 @@ import { BrewSheet } from './Brew';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
   const url = useSignedUrl(c?.photo_paths?.[0]);
-  return <div className={`thumb ${size ?? ''}${url ? ' has-photo' : ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BeanArt size={size === 'xs' ? 26 : size === 'sm' ? 30 : 40} />}</div>;
+  return <div className={`thumb ${size ?? ''}${url ? ' has-photo' : ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BagArt seed={c?.id ?? c?.name ?? ''} size={size === 'xs' ? 24 : size === 'sm' ? 30 : 46} />}</div>;
 }
 
 export function CoffeeTile({ c }: { c: Coffee }) {

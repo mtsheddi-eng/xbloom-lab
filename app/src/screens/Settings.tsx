@@ -6,6 +6,7 @@ import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
+import { activeConnection } from '../lib/xbloom';
 import { AVATARS, AVATAR_AR, AvatarArt } from '../ui/avatars';
 import { SAFE } from '../domain/recipe';
 import { ICE, ICE_PRESETS } from '../domain/brew';
@@ -37,6 +38,7 @@ export function SettingsScreen() {
   const eq = d.equipment.find(e => e.is_default);
   const [eqRev, setEqRev] = useState(eq?.revision ?? 0);
   const [eqF, setEqF] = useState({ filter: eq?.filter ?? '', water: eq?.water ?? '', server: eq?.server ?? '' });
+  const xbOn = activeConnection(d, d.uid)?.status === 'connected';
   const myRole = d.members.find(m => m.user_id === d.uid)?.role;
   const full = d.members.length >= (d.household?.max_members ?? 2);
 
@@ -77,8 +79,10 @@ export function SettingsScreen() {
   return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('home')}><I.Back /></button><h1 className="grow">الإعدادات</h1></div>
 
-    <div className="section-t">ملفي</div>
-    <div className="card stack">
+    <details className="card set">
+      <summary><b>ملفي</b><span className="set-sum"><Avatar p={d.me} />{d.me?.display_name}</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
+
       <div className="row"><Avatar p={d.me} lg /><div className="grow"><b>{d.me?.display_name}</b><div className="muted small ltr" style={{ textAlign: 'right' }}>{d.session?.user.email}</div></div></div>
       <div>
         <div className="muted small" style={{ marginBottom: 8 }}>صورتي</div>
@@ -89,10 +93,12 @@ export function SettingsScreen() {
       </div>
       <Field label="اسمي"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
       <button className="btn block" disabled={busy || !name.trim() || name === d.me?.display_name} onClick={() => saveProfile({ display_name: name.trim() })}>حفظ الاسم</button>
-    </div>
+      </div>
+    </details>
+    <details className="card set">
+      <summary><b>تفضيلات التحضير</b><span className="set-sum">{d.prefs.mode === 'iced' ? 'أفضّل البارد' : 'أفضّل الحار'}</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
 
-    <div className="section-t">إعداداتي الافتراضية (لي فقط)</div>
-    <div className="card stack">
       <div className="muted small">أفضّل عادةً</div>
       <div className={`mode-seg ${mode === 'iced' ? 'is-iced' : 'is-hot'}`}><Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} label="أفضّل عادةً" /></div>
       <p className="muted small" style={{ margin: 0 }}>نبدأ فيه الاقتراحات و«حضّر» من الرئيسية، وتقدر تغيّره في كل تحضير.</p>
@@ -128,10 +134,12 @@ export function SettingsScreen() {
       <Field label="سعة المق (مل)"><NumInput value={mug} onChange={setMug} /></Field>
       <p className="muted small">الكمية في الكوب أقل من ماء التحضير لأن البن والفلتر يحتفظان بجزء منه.</p>
       <button className="btn primary block" disabled={busy} onClick={savePrefs}>حفظ</button>
-    </div>
+      </div>
+    </details>
+    <details className="card set">
+      <summary><b>المنزل: {d.household?.name}</b><span className="set-sum">{d.members.length} {d.members.length === 1 ? 'عضو' : 'أعضاء'}</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
 
-    <div className="section-t">المنزل: {d.household?.name}</div>
-    <div className="card stack">
       {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span><span className="tag">{m.role === 'owner' ? 'منشئ المنزل' : 'عضو'}</span></div>)}
       {d.isOwner && !full && <>
         <button className="btn primary block" disabled={busy} onClick={makeInvite}>إرسال رابط دعوة</button>
@@ -140,30 +148,38 @@ export function SettingsScreen() {
         <p className="muted small" style={{ margin: 0 }}>الرابط لمرة وحدة، وينتهي بعد 3 أيام. إنشاء رابط جديد يلغي السابق.</p>
       </>}
       {full && <p className="muted small">المنزل مكتمل (عضوان).</p>}
-    </div>
+      </div>
+    </details>
+    <details className="card set">
+      <summary><b>الأدوات المنزلية</b><span className="set-sum">xBloom Studio · Omni</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
 
-    <div className="section-t">الأدوات المنزلية (مشتركة)</div>
-    <div className="card stack">
       <dl className="kv"><dt>الجهاز</dt><dd>xBloom Studio</dd><dt>القمع</dt><dd>Omni Dripper 2</dd></dl>
       <Field label="الفلتر (اختياري)"><input value={eqF.filter} onChange={e => setEqF(s => ({ ...s, filter: e.target.value }))} /></Field>
       <Field label="الماء (اختياري)"><input value={eqF.water} onChange={e => setEqF(s => ({ ...s, water: e.target.value }))} /></Field>
       <Field label="السيرفر (اختياري)"><input value={eqF.server} onChange={e => setEqF(s => ({ ...s, server: e.target.value }))} /></Field>
       <button className="btn block" disabled={busy} onClick={saveEq}>حفظ الأدوات</button>
-    </div>
+      </div>
+    </details>
+    <details className="card set">
+      <summary><b>الربط والذكاء</b><span className="set-sum">{xbOn ? 'xBloom مربوط' : 'xBloom غير مربوط'}</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
 
-    <div className="section-t">الربط والذكاء</div>
-    <div className="card stack">
       <XbloomCard />
       <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} />
       <div className="row between"><b>المختبر الذكي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'مفعّل' : 'غير مفعّل'}</span></div>
       <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة بزر «تحسين ذكي». اختياري — كل شيء ثاني يشتغل بدونه.' : 'اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه.'}</p>
-    </div>
+      </div>
+    </details>
+    <details className="card set">
+      <summary><b>البيانات</b><span className="set-sum">تصدير · خروج</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body">
 
-    <div className="section-t">البيانات</div>
-    <div className="card stack">
       <button className="btn block" onClick={exportData}><I.Share size={18} />تصدير نسخة من بياناتنا</button>
       <button className="btn danger block" onClick={() => d.signOut()}>تسجيل الخروج</button>
-    </div>
+      </div>
+    </details>
+
     <p className="center muted small">xBloom Lab — تطبيق شخصي غير رسمي، غير تابع لشركة xBloom.</p>
   </>);
 }
