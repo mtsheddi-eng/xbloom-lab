@@ -115,11 +115,9 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
       <div className="body">
         <div className="title-row"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
-        <div className="meta">{coffee ? <><OriginLine c={coffee} size={13} /><span className="ellipsis" dir="auto">{[showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name}</span></> : 'بدون محصول'}</div>
-        <div className="line">
+        <div className="meta">{coffee ? <><OriginLine c={coffee} size={13} /><span className="ellipsis" dir="auto">{[showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name}</span></> : <span className="ellipsis">بدون محصول</span>}
           {p ? <span className="nums"><span className="num">{p.doseG}</span> غ · <span className="num">{cupMl(p)}</span> مل</span>
-            : r.kind === 'link_only' ? <span className="warnc">رابط فقط</span> : null}
-        </div>
+            : r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
         {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
       </div>
       {v && <button type="button" className="quick-brew" aria-label={`حضّر ${r.title}`} onClick={e => { e.stopPropagation(); go(`recipe/${r.id}?brew=1`); }}><I.Dripper size={20} /></button>}

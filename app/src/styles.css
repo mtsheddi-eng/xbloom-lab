@@ -549,3 +549,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .rcard.is-iced { background: linear-gradient(0deg, rgba(225,236,245,.55), rgba(225,236,245,.55)), var(--surface); box-shadow: inset 3px 0 0 var(--cold), var(--shadow); }
 [dir="rtl"] .rcard.is-iced { box-shadow: inset -3px 0 0 var(--cold), var(--shadow); }
 .rcard.is-iced .mode-badge { border-color: #E9F0F7; }
+
+/* tighter recipe card */
+.rcard { padding: 9px 12px; margin-bottom: 6px; gap: 10px; }
+.rcard .meta .nums { margin-inline-start: auto; flex: none; color: var(--text); font-weight: 600; padding-inline-start: 6px; }
+.rcard .meta .nums.warnc { color: var(--warn); }
+.rcard .body { gap: 1px; }
+.rcard > .taste-row { margin-top: 2px; gap: 5px; }
+.rcard .tp { min-height: 24px; font-size: 12px; padding: 1px 8px 1px 6px; }
+.rcard .tp .avatar, .rcard .tp img, .rcard .tp svg { max-width: 18px; max-height: 18px; }

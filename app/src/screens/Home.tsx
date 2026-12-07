@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { prefFor, useStore } from '../lib/store';
-import { brewTarget, DESCRIPTORS, lastSuccess, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { Avatar, go } from '../ui/kit';
 import * as I from '../ui/icons';
 import { CoffeeTile, Thumb } from './Coffees';
@@ -22,7 +22,7 @@ export function HomeScreen() {
   const pending = d.brews.filter(b => b.status === 'pending' && Date.now() - new Date(b.created_at).getTime() < 3 * 86400000);
   const toRate = d.brews.filter(b => b.status === 'brewed' && Date.now() - new Date(b.confirmed_at ?? b.created_at).getTime() < 3 * 86400000
     && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid) && !hiddenRatings().includes(b.id)).slice(0, 3);
-  const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs), [d, uid]);
+  const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const lastVersion = useVersion(last?.recipe);
   const available = d.coffees.filter(c => !c.archived_at);
@@ -82,7 +82,6 @@ export function HomeScreen() {
         ? suggestion
           ? <>
               <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Dripper size={22} />{d.prefs.mode === 'iced' ? 'حضّرها باردة' : 'حضّرها'}</button>
-              <button className="link-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 6, color: '#F8F5EF' }} onClick={() => go('brew')}>أو اختر محصول ثاني</button>
             </>
           : <button className="btn big block" onClick={() => go('brew')}><I.Dripper size={22} />حضّر قهوة</button>
         : <button className="btn big block" onClick={() => go('coffees?add=1')}><I.Plus size={22} />أضف أول محصول</button>}

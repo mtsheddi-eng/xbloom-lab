@@ -60,7 +60,10 @@ export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mod
 }
 
 /** Today's coffee from actual stock + my own ratings (never from country of origin). */
-export function suggestCoffee(d: Data, uid: string, prefs: Prefs): { coffee: Coffee; reason: string } | null {
+/** Counts app launches (per device): the home suggestion rotates among the good candidates each time the app is opened. */
+export const launchRot: number = (() => { try { const n = (Number(localStorage.getItem('xbl-launch')) || 0) + 1; localStorage.setItem('xbl-launch', String(n)); return n; } catch { return 0; } })();
+
+export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { coffee: Coffee; reason: string } | null {
   const scored = d.coffees.filter(c => !c.archived_at).map(c => {
     const lot = activeLot(d, c.id);
     if (!lot) return null;
@@ -83,7 +86,10 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs): { coffee: Cof
     return { coffee: c, reason: reasons.join(' · ') || 'متوفرة في البيت', score };
   }).filter(Boolean) as { coffee: Coffee; reason: string; score: number }[];
   scored.sort((a, b) => b.score - a.score);
-  return scored[0] ?? null;
+  if (!scored.length) return null;
+  // rotate among the strong candidates (within 1.2 points of the best, at most 4) so the home card isn't stuck on one coffee
+  const pool = scored.filter(x => x.score >= scored[0].score - 1.2).slice(0, 4);
+  return pool[rot % pool.length];
 }
 
 export function lowStock(d: Data, dose: number): { coffee: Coffee; lot: Lot }[] {
