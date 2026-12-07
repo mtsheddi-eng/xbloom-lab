@@ -85,7 +85,10 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {params ? <div className="stack" style={{ gap: 6 }}>
-          <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
+          <details className="fold">
+            <summary><span>تفاصيل التحضير</span><span className="grow" /><span className="muted small">طحنة <b className="num">{P.grindSize}</b></span><I.Chevron size={16} /></summary>
+            <ol className="brew-steps small" style={{ paddingBottom: 6 }}>{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
+          </details>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div> : plan.P && <BrewPlan orig={version.params} {...plan} P={plan.P} showSteps />}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}

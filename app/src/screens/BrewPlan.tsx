@@ -92,10 +92,12 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
         {warns.map(w => <div key={w} className="issue warning small"><I.Alert size={16} /><span>{w}</span></div>)}
       </>}
 
-      <div className="facts small">
-        <span>طحنة <b className="num">{P.grindSize}</b></span>
-      </div>
-      {showSteps && <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>}
+      {showSteps
+        ? <details className="fold">
+          <summary><span>تفاصيل التحضير</span><span className="grow" /><span className="muted small">طحنة <b className="num">{P.grindSize}</b></span><I.Chevron size={16} /></summary>
+          <ol className="brew-steps small" style={{ paddingBottom: 6 }}>{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
+        </details>
+        : <div className="facts small"><span>طحنة <b className="num">{P.grindSize}</b></span></div>}
 
       {P.mode !== orig.mode && <div className="small muted">{orig.mode === 'hot' ? 'الأصل حار: نفس القوة، جزء من الماء صار ثلج، ترطيب البن كما هو، وطحن أنعم.' : 'الأصل بارد: نفس القوة، الثلج صار ماء، ترطيب البن كما هو، وطحن أخشن.'}</div>}
       {changed && <div className="row between small"><span style={{ color: 'var(--primary)' }}>لهذا التحضير فقط — الوصفة المحفوظة ما تتغير.</span>

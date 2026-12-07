@@ -237,6 +237,8 @@ if (!EMPTY) {
   await page.click('button[aria-label="ثلج أقل"]'); await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/${W}_recipe_iced_more.png` });
   await page.click('.sticky-cta button'); await page.waitForTimeout(300);
+  if (await page.locator('.sheet .brew-steps').first().isVisible()) errors.push(`${W} brew details should start closed`);
+  await page.locator('.sheet details.fold summary', { hasText: 'تفاصيل التحضير' }).first().click(); await page.waitForTimeout(150);
   if (!(await page.locator('.sheet .brew-steps li').first().innerText()).includes('200 غ ثلج')) errors.push(`${W} brew sheet iced steps`);
   await page.screenshot({ path: `${OUT}/${W}_recipe_iced_sheet.png` });
   await go('recipe/r1', 'edit_sheet', async () => { await page.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await page.click('button:has-text("تعديل الوصفة")'); });
