@@ -446,8 +446,8 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 
 /* ───────── motion: short, soft, GPU-only (opacity / transform). Everything is switched off by prefers-reduced-motion above. ───────── */
 :root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.4, .64, 1); }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-@keyframes pop { 0% { transform: scale(.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes pop { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes sheet-out { from { transform: translateY(var(--dy, 0px)); } to { transform: translateY(100%); } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -457,47 +457,73 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 @keyframes steam-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* sheets */
-.sheet { animation: sheet-in .34s var(--ease); will-change: transform; }
-.sheet-bg.closing { animation: fade-out .23s ease-in forwards; pointer-events: none; }
-.sheet-bg.closing .sheet { animation: sheet-out .23s cubic-bezier(.4, 0, 1, 1) forwards; }
+.sheet { animation: sheet-in .5s cubic-bezier(.16, 1, .3, 1); will-change: transform; }
+.sheet-bg.closing { animation: fade-out .28s ease-in forwards; pointer-events: none; }
+.sheet-bg.closing .sheet { animation: sheet-out .28s cubic-bezier(.4, 0, 1, 1) forwards; }
 .sheet-head { touch-action: none; cursor: grab; }
 
 /* pages fade in (opacity only: a transform here would break position:fixed children such as the sticky action bar) */
-.page { animation: fade .24s ease-out; }
+.page { animation: fade .3s ease-out; }
 
 /* sliding segmented indicator */
 .seg.has-ind > button { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; }
 .seg.has-ind > button[aria-pressed="true"] { background: transparent !important; }
 .seg-ind { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: var(--iw); transform: translateX(var(--ix)); background: var(--surface); border-radius: 10px; box-shadow: var(--shadow); pointer-events: none; }
-.seg.anim .seg-ind { transition: transform .3s var(--ease), width .3s var(--ease), background-color .25s; }
+.seg.anim .seg-ind { transition: transform .45s cubic-bezier(.34, 1.25, .5, 1), width .45s cubic-bezier(.34, 1.25, .5, 1), background-color .3s; }
 .mode-seg.is-hot .seg-ind { background: var(--hot-bg); }
 .mode-seg.is-iced .seg-ind { background: var(--cold-bg); }
 .seg button { transition: color .2s; }
 
 /* press feedback + entrance for tappable cards */
 .rcard, .coffee-tile, .tile, .btn, .chip, .quick-brew, .icon-btn { transition: transform .16s var(--ease), box-shadow .2s, background-color .2s, border-color .2s, color .2s; -webkit-tap-highlight-color: transparent; }
-.rcard:active, .coffee-tile:active, .tile:active { transform: scale(.985); }
-.btn:active, .quick-brew:active, .icon-btn:active { transform: scale(.96); }
+.rcard:active, .coffee-tile:active, .tile:active { transform: scale(.972); }
+.btn:active, .quick-brew:active, .icon-btn:active { transform: scale(.94); }
 .chip:active { transform: scale(.95); }
-.rcard { animation: rise .38s var(--ease) backwards; }
-.rcard:nth-child(2) { animation-delay: .04s; } .rcard:nth-child(3) { animation-delay: .08s; } .rcard:nth-child(4) { animation-delay: .12s; }
-.rcard:nth-child(5) { animation-delay: .16s; } .rcard:nth-child(6) { animation-delay: .2s; } .rcard:nth-child(7) { animation-delay: .24s; } .rcard:nth-child(n+8) { animation-delay: .28s; }
-.coffee-tile { animation: rise .38s var(--ease) backwards; }
-.coffee-tile:nth-child(2) { animation-delay: .05s; } .coffee-tile:nth-child(3) { animation-delay: .1s; } .coffee-tile:nth-child(n+4) { animation-delay: .15s; }
+.rcard { animation: rise .55s var(--ease) backwards; }
+.rcard:nth-child(2) { animation-delay: .07s; } .rcard:nth-child(3) { animation-delay: .14s; } .rcard:nth-child(4) { animation-delay: .21s; }
+.rcard:nth-child(5) { animation-delay: .28s; } .rcard:nth-child(6) { animation-delay: .35s; } .rcard:nth-child(7) { animation-delay: .42s; } .rcard:nth-child(n+8) { animation-delay: .48s; }
+.coffee-tile { animation: rise .55s var(--ease) backwards; }
+.coffee-tile:nth-child(2) { animation-delay: .08s; } .coffee-tile:nth-child(3) { animation-delay: .16s; } .coffee-tile:nth-child(n+4) { animation-delay: .24s; }
 .chip[aria-pressed="true"], .tile[aria-pressed="true"], .unit-seg button[aria-pressed="true"] { animation: pop .28s var(--ease-spring); }
 
 /* hot ↔ iced: the cups swap with a gentle lift, steam drifts in, ice drops into the glass, numbers glide */
-.mode-switch button svg { transition: transform .3s var(--ease-spring); }
-.mode-switch button[aria-checked="true"] svg { transform: translateY(-2px) scale(1.08); }
+.mode-switch button svg { transition: transform .5s var(--ease-spring); }
+.mode-switch button[aria-checked="true"] svg { transform: translateY(-3px) scale(1.14); }
 .mode-switch svg * { transition: fill .3s, stroke .3s, opacity .3s; }
 .steam-wrap path { animation: steam-in .5s var(--ease) backwards; }
 .ice-cubes.on rect { transform-box: fill-box; transform-origin: center; animation: cube-in .45s var(--ease-spring) backwards; }
 .ice-cubes.on rect:nth-child(2) { animation-delay: .08s; } .ice-cubes.on rect:nth-child(3) { animation-delay: .16s; }
-.split .part { animation: rise .32s var(--ease) backwards; }
-.split .part.ice { animation-delay: .08s; }
+.split .part { animation: rise .5s var(--ease) backwards; }
+.split .part.ice { animation-delay: .12s; }
 .big-step .val .num, .split .num { font-variant-numeric: tabular-nums; }
 
 /* success: the toast rises and its check draws itself */
-.toast { animation: toast-in .3s var(--ease); }
+.toast { animation: toast-in .45s var(--ease-spring); }
 .toast:not(.err) svg { animation: pop .45s var(--ease-spring) .05s backwards; }
 .toast:not(.err) svg path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .42s ease-out .12s forwards; }
+
+/* screens build up block by block (the fixed action bar and spacers stay put) */
+.page > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)) { animation: rise .6s var(--ease) backwards; }
+.page > *:nth-child(2) { animation-delay: .06s; } .page > *:nth-child(3) { animation-delay: .12s; } .page > *:nth-child(4) { animation-delay: .18s; }
+.page > *:nth-child(5) { animation-delay: .24s; } .page > *:nth-child(6) { animation-delay: .3s; } .page > *:nth-child(n+7) { animation-delay: .36s; }
+/* sheet content cascades in after the sheet lands */
+.sheet-body > * { animation: rise .5s var(--ease) .12s backwards; }
+.sheet-body > *:nth-child(2) { animation-delay: .18s; } .sheet-body > *:nth-child(3) { animation-delay: .24s; } .sheet-body > *:nth-child(n+4) { animation-delay: .3s; }
+/* folds open with a soft reveal, chevrons turn smoothly */
+@keyframes fold-in { from { opacity: 0; transform: translateY(-10px); } }
+details[open] > *:not(summary) { animation: fold-in .45s var(--ease); }
+details > summary svg { transition: transform .35s var(--ease); }
+/* tabs: whatever follows the tab bar rises in when you switch */
+.src-seg ~ * { animation: rise .5s var(--ease) backwards; }
+/* bottom bar: the active pill glides between tabs */
+.nav-in { position: relative; }
+.nav-ind { position: absolute; z-index: 0; left: 0; top: 0; width: 54px; height: 30px; border-radius: 999px; background: var(--primary-soft); transform: translate(calc(var(--nx) - 27px), var(--ny)); pointer-events: none; }
+.nav-in.anim .nav-ind { transition: transform .5s cubic-bezier(.34, 1.3, .5, 1); }
+.nav button, .nav .snap { position: relative; z-index: 1; }
+.nav button[aria-current="page"] .pill { background: transparent; }
+.nav button[aria-current="page"] svg { animation: pop .5s var(--ease-spring); }
+.nav .pill { transition: none; }
+/* inputs respond to focus */
+input, textarea, select { transition: border-color .25s, box-shadow .3s, background-color .25s; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 4px var(--primary-soft); }
+html { scroll-behavior: smooth; }

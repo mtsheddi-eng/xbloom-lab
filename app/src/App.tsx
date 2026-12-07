@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StoreProvider, useStore } from './lib/store';
 import { ToastProvider, useRoute, go } from './ui/kit';
 import { AuthScreen } from './screens/Auth';
@@ -22,6 +22,15 @@ function Shell() {
   const [bag, setBag] = useState<File[] | null>(null); // centre camera: snap the bag → coffee saved → suggested recipe
   useEffect(() => { const on = () => setUpdate(true); window.addEventListener('xbl-update', on); return () => window.removeEventListener('xbl-update', on); }, []);
 
+  const navRef = useRef<HTMLDivElement>(null);
+  const [navPos, setNavPos] = useState<{ x: number; y: number } | null>(null);
+  const [navAnim, setNavAnim] = useState(false);
+  const placeNav = () => {
+    const nav = navRef.current, b = nav?.querySelector<HTMLElement>('button[aria-current="page"]'), pill = b?.querySelector<HTMLElement>('.pill');
+    setNavPos(b && pill ? { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + pill.offsetTop } : null);
+  };
+  useLayoutEffect(placeNav, [route.join("/"), d.ready, d.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const r = requestAnimationFrame(() => setNavAnim(true)); window.addEventListener('resize', placeNav); return () => { cancelAnimationFrame(r); window.removeEventListener('resize', placeNav); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
 
   if (!d.ready) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
@@ -55,7 +64,8 @@ function Shell() {
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
       <div className="page" key={`${head}/${rest[0] ?? ''}`}>{screen}</div>
     </main>
-    <nav className="nav" aria-label="التنقل الرئيسي"><div className="nav-in">
+    <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
+      {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
       {([['home', I.House, 'الرئيسية'], ['coffees', I.BeanBag, 'محاصيلنا'], ['snap', I.ScanBean, 'صوّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر']] as const).map(([k, Ic, l]) =>
         k === 'snap'
           ? <label key={k} className="snap" aria-label="صوّر كيس البن"><span className="fab"><Ic size={26} strokeWidth={2} /></span><span>{l}</span>

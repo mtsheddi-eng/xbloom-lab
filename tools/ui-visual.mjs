@@ -157,6 +157,18 @@ if (process.env.MOTION) {
   const fin = await page.locator('.split .part.ice .num').first().textContent();
   must(mid !== fin && Number(fin) > 0, `ice number does not glide (mid=${mid} fin=${fin})`);
   must(/^\d+$/.test(fin), 'ice number not an integer');
+  // bottom bar: indicator sits under the active tab and glides when it changes
+  const navOk = async () => page.evaluate(() => { const i = document.querySelector('.nav-ind')?.getBoundingClientRect(), p = document.querySelector('.nav button[aria-current="page"] .pill')?.getBoundingClientRect(); return !!i && !!p && Math.abs((i.left + i.width / 2) - (p.left + p.width / 2)) < 2 && Math.abs(i.top - p.top) < 2; });
+  must(await navOk(), 'nav indicator not under active tab');
+  const n0 = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.nav-ind')).transform).m41);
+  await page.locator('.nav button', { hasText: 'محاصيلنا' }).click(); await page.waitForTimeout(80);
+  const nm = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.nav-ind')).transform).m41);
+  await page.waitForTimeout(700); const n1 = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.nav-ind')).transform).m41);
+  must(n0 !== n1 && nm !== n0 && nm !== n1, `nav indicator not gliding (${n0} ${nm} ${n1})`); must(await navOk(), 'nav indicator misaligned after switch');
+  // screens build up block by block; folds reveal
+  await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(900);
+  const casc = await page.evaluate(() => [...document.querySelector('.page').children].slice(0, 4).map(e => getComputedStyle(e).animationDelay).join());
+  must(/0s,0\.06s,0\.12s/.test(casc), `page cascade missing (${casc})`);
   // page fade on navigation
   await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(600);
   await page.locator('.nav a, .nav button', { hasText: 'وصفاتنا' }).first().click(); await page.waitForTimeout(40);

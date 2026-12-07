@@ -37,7 +37,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     if (open) { setMounted(true); setClosing(false); return; }
     if (!mounted) return;
     setClosing(true);
-    const h = setTimeout(() => { setMounted(false); setClosing(false); }, reduceMotion() ? 0 : 230);
+    const h = setTimeout(() => { setMounted(false); setClosing(false); }, reduceMotion() ? 0 : 290);
     return () => clearTimeout(h);
   }, [open, mounted]);
   useEffect(() => {
@@ -160,7 +160,7 @@ export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }
   useEffect(() => {
     if (cur.current === v) return;
     if (reduceMotion()) { cur.current = v; setShown(v); return; }
-    const from = cur.current, t0 = performance.now(), dur = 320; let raf = 0;
+    const from = cur.current, t0 = performance.now(), dur = 520; let raf = 0;
     const tick = (t: number) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       const val = k >= 1 ? v : Math.round(from + (v - from) * e);
