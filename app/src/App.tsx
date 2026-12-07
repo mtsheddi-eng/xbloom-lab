@@ -4,6 +4,7 @@ import { ToastProvider, useRoute, go } from './ui/kit';
 import { AuthScreen } from './screens/Auth';
 import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
+import { TastingSheet } from './screens/Brew';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import * as I from './ui/icons';
@@ -20,6 +21,33 @@ function Page({ children }: { children: React.ReactNode }) {
   const [entering, setEntering] = useState(true);
   useEffect(() => { const h = setTimeout(() => setEntering(false), 1300); return () => clearTimeout(h); }, []);
   return <div className="page" data-enter={entering || undefined}>{children}</div>;
+}
+
+const RATE_AFTER_MS = 15 * 60000, RATE_UNTIL_MS = 12 * 3600000;
+const dismissedKey = 'xbl-rate-dismissed';
+const readDismissed = (): string[] => { try { return JSON.parse(localStorage.getItem(dismissedKey) ?? '[]'); } catch { return []; } };
+
+/** 15 min after a brew: «قيّم قهوتك» on any screen (once per brew; × hides it). Also opens from a push notification link (?rate=<brew>). */
+function RatePrompt({ deepId }: { deepId?: string | null }) {
+  const d = useStore();
+  const [, tick] = useState(0);
+  const [open, setOpen] = useState<string | null>(deepId ?? null);
+  useEffect(() => { const h = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(h); }, []);
+  useEffect(() => { if (deepId) setOpen(deepId); }, [deepId]);
+  const gone = readDismissed();
+  const now = Date.now();
+  const due = d.brews.find(b => b.created_by === d.uid && b.status === 'brewed' && !gone.includes(b.id)
+    && now - new Date(b.confirmed_at ?? b.created_at).getTime() >= RATE_AFTER_MS && now - new Date(b.confirmed_at ?? b.created_at).getTime() < RATE_UNTIL_MS
+    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === d.uid));
+  const sheetBrew = open ? d.brews.find(b => b.id === open) : undefined;
+  const hide = (id: string) => { try { localStorage.setItem(dismissedKey, JSON.stringify([...readDismissed(), id].slice(-40))); } catch { /* */ } tick(x => x + 1); };
+  const title = (b: { recipe_id: string }) => d.recipes.find(r => r.id === b.recipe_id)?.title;
+  return (<>
+    {due && !sheetBrew && <div className="banner info rate-prompt" role="status" style={{ alignItems: 'center' }}>
+      <I.Note size={18} /><button className="grow link-btn" style={{ textAlign: 'start', minHeight: 0 }} onClick={() => setOpen(due.id)}>قيّم «{title(due)}» ونعدّلها لك</button>
+      <button className="icon-btn soft sm" aria-label="إخفاء" onClick={() => hide(due.id)}><I.Close size={16} /></button></div>}
+    {sheetBrew && <TastingSheet brew={sheetBrew} onClose={() => { setOpen(null); if (deepId) go('home'); }} />}
+  </>);
 }
 
 function Shell() {
@@ -58,7 +86,7 @@ function Shell() {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
     case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
-    case 'recipe': screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} autoBrew={params.get('brew') === '1'} />; tab = 'recipes'; break;
+    case 'recipe': screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} autoBrew={params.get('brew') === '1'} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <AddRecipeScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
     default: screen = <HomeScreen />; tab = 'home';
@@ -69,6 +97,7 @@ function Shell() {
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
+      <RatePrompt deepId={params.get('rate')} />
       <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>

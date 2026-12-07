@@ -1,0 +1,84 @@
+// Rating-reminder push for xBloom Lab (Deno edge function).
+// - subscribe / unsubscribe: the signed-in user's own device (Web Push subscription).
+// - tick: called once a minute by pg_cron (header x-cron-key); sends «قيّم قهوتك» for brews whose queue time has come
+//   and that the user has not rated yet. Dead subscriptions (404/410) are removed.
+// Secrets (Supabase function secrets): VAPID_PUBLIC, VAPID_PRIVATE, PUSH_CRON_KEY. Nothing secret is logged.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+const ALLOWED = ["https://mtsheddi-eng.github.io", "https://xbloom-lab.netlify.app", "http://localhost:5173", "http://localhost:4173", "http://localhost:4174"];
+const APP_URL = "https://mtsheddi-eng.github.io/xbloom-lab/";
+const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && ALLOWED.includes(o) ? o : ALLOWED[0], "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-key", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" });
+const log = (event: string, f: Record<string, unknown> = {}) => console.log(JSON.stringify({ event, ...f }));
+class Fail extends Error { constructor(public code: string, public status = 400) { super(code); } }
+
+const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "", VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "", CRON_KEY = Deno.env.get("PUSH_CRON_KEY") ?? "";
+if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails("mailto:noreply@example.com", VAPID_PUBLIC, VAPID_PRIVATE);
+
+async function userOf(req: Request): Promise<string> {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) throw new Fail("not_authenticated", 401);
+  const { data, error } = await svc.auth.getUser(token);
+  if (error || !data.user) throw new Fail("not_authenticated", 401);
+  return data.user.id;
+}
+const okEndpoint = (e: unknown) => typeof e === "string" && e.length < 600 && /^https:\/\//.test(e);
+
+async function tick() {
+  const { data: due } = await svc.from("push_due").select("brew_session_id, user_id").is("sent_at", null).lte("send_at", new Date().toISOString()).limit(25);
+  let sent = 0;
+  for (const row of due ?? []) {
+    // claim first (a second tick can't double-send)
+    const { data: claimed } = await svc.from("push_due").update({ sent_at: new Date().toISOString() }).eq("brew_session_id", row.brew_session_id).is("sent_at", null).select("brew_session_id");
+    if (!claimed?.length) continue;
+    const { data: brew } = await svc.from("brew_sessions").select("id, status, recipe_id").eq("id", row.brew_session_id).maybeSingle();
+    if (!brew || brew.status === "cancelled") continue;
+    const { data: rated } = await svc.from("tastings").select("id").eq("brew_session_id", brew.id).eq("user_id", row.user_id).maybeSingle();
+    if (rated) continue;
+    const { data: rec } = await svc.from("recipes").select("title").eq("id", brew.recipe_id).maybeSingle();
+    const { data: subs } = await svc.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", row.user_id);
+    const payload = JSON.stringify({ title: "قيّم قهوتك ☕", body: `كيف طلعت «${(rec?.title ?? "قهوتك").slice(0, 40)}»؟ قيّمها ونعدّلها لك.`, url: `${APP_URL}#/home?rate=${brew.id}`, tag: `rate-${brew.id}` });
+    for (const s of subs ?? []) {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600 }); sent++; }
+      catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await svc.from("push_subscriptions").delete().eq("id", s.id);
+        log("push.fail", { code: code ?? null });
+      }
+    }
+  }
+  log("push.tick", { due: due?.length ?? 0, sent });
+  return { due: due?.length ?? 0, sent };
+}
+
+Deno.serve(async (req) => {
+  const h = cors(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: h });
+  if (req.method !== "POST") return new Response("method", { status: 405, headers: h });
+  try {
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const action = String(body.action ?? "");
+    let out: Record<string, unknown>;
+    if (action === "tick") {
+      if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) throw new Fail("forbidden", 403);
+      out = await tick();
+    } else if (action === "subscribe") {
+      const uid = await userOf(req);
+      const s = body.subscription as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
+      if (!okEndpoint(s?.endpoint) || !s?.keys?.p256dh || !s?.keys?.auth) throw new Fail("bad_subscription");
+      const { error } = await svc.from("push_subscriptions").upsert({ user_id: uid, endpoint: s!.endpoint, p256dh: s!.keys!.p256dh, auth: s!.keys!.auth }, { onConflict: "endpoint" });
+      if (error) throw new Fail("db_error", 500);
+      out = { subscribed: true };
+    } else if (action === "unsubscribe") {
+      const uid = await userOf(req);
+      if (okEndpoint(body.endpoint)) await svc.from("push_subscriptions").delete().eq("user_id", uid).eq("endpoint", body.endpoint as string);
+      out = { subscribed: false };
+    } else throw new Fail("unknown_action");
+    return new Response(JSON.stringify({ ok: true, ...out }), { headers: { ...h, "Content-Type": "application/json" } });
+  } catch (e) {
+    const f = e instanceof Fail ? e : new Fail("server_error", 500);
+    if (!(e instanceof Fail)) log("error", { message: String((e as Error)?.message ?? e).slice(0, 120) });
+    return new Response(JSON.stringify({ ok: false, code: f.code }), { status: f.status, headers: { ...h, "Content-Type": "application/json" } });
+  }
+});

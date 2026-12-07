@@ -590,7 +590,7 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
 }
 
 // ───────────────────────── recipe detail ─────────────────────────
-export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean }) {
+export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?: boolean; improve?: boolean }) {
   const d = useStore();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -601,6 +601,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   const [tagRev, setTagRev] = useState(0);
   const [brewing, setBrewing] = useState(false);
   const [autoDone, setAutoDone] = useState(false);
+  const [improveDone, setImproveDone] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // quick brew (from a card or home) starts on my own hot/iced; opening the page shows the recipe as written
   const plan = useBrewView(v?.params, autoBrew ? d.prefs.mode : undefined, prefFor(d.prefs, 'iced').iceShare);   // mode + amount for this brew only (recipe stays as saved)
@@ -617,6 +618,7 @@ export function RecipeDetail({ id, autoBrew }: { id: string; autoBrew?: boolean 
   if (autoBrew && !autoDone && v && !brewing) { setAutoDone(true); setBrewing(true); }
   const by = ratingsByUser(d, r.id);
   const myLast = d.uid ? by[d.uid] : undefined;
+  if (improve && !improveDone && v && myLast) { setImproveDone(true); const fb = feedbackTweak(myLast.descriptors); if (fb) { setEditRev(r.revision); setEditingRaw(applyTweak(v.params, fb.tweak)); } }
   const notMine = !!d.uid && r.created_by !== d.uid;
   const { P, changed } = plan;
   const amountIssues = changed && P ? validate(P).filter(x => x.severity === 'error') : [];

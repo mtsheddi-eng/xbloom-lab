@@ -10,6 +10,7 @@ import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
+import { feedbackTweak } from '../domain/refEngine';
 import { BrewPlan, useBrewView } from './BrewPlan';
 
 /**
@@ -167,6 +168,7 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
   const stars = mine?.stars ?? null; // stars kept for older tastings; verdict + descriptors are enough
   const [note, setNote] = useState(mine?.note ?? '');
   const [busy, setBusy] = useState(false);
+  const [fix, setFix] = useState<string | null>(null); // after saving a not-great verdict: what we can adjust for them
   const r = d.recipes.find(x => x.id === brew.recipe_id);
 
   const save = async () => {
@@ -178,9 +180,18 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
         ? await supabase.from('tastings').update(row).eq('id', mine.id)
         : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
       if (error) throw error;
-      await d.reload(['tastings']); toast('تم حفظ تقييمك'); onClose();
+      await d.reload(['tastings']); toast('تم حفظ تقييمك');
+      const fb = verdict !== 'great' ? feedbackTweak(desc) : null;
+      if (fb) setFix(fb.notes[0]); else onClose();
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
+
+  if (fix) return (
+    <Sheet open onClose={onClose} title="نعدّلها لك؟"
+      footer={<div className="row"><button className="btn ghost" onClick={onClose}>لاحقًا</button><button className="btn primary" onClick={() => { onClose(); go(`recipe/${brew.recipe_id}?improve=1`); }}><I.Tune size={18} />عدّلها لي</button></div>}>
+      <div className="stack"><div className="muted small">{r?.title}</div><p style={{ margin: 0 }}>{fix}</p>
+        <p className="muted small" style={{ margin: 0 }}>نفتح لك التعديل المقترح تشوفه قبل الحفظ. الوصفة الأصلية ما تتغير إلا إذا حفظته.</p></div>
+    </Sheet>);
 
   return (
     <Sheet open onClose={onClose} title="كيف طلعت القهوة؟"

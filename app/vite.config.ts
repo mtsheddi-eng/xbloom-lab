@@ -29,6 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-sw.js'],
         navigateFallback: `${BASE}index.html`,
         globPatterns: ['**/*.{js,css,html,png,ico,svg,woff2}'],
         globIgnores: ['**/assets/*.svg'], // flags: cached on first view instead of precached

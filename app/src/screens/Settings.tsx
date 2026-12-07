@@ -10,6 +10,27 @@ import { activeConnection } from '../lib/xbloom';
 import { AVATARS, AVATAR_AR, AvatarArt } from '../ui/avatars';
 import { SAFE } from '../domain/recipe';
 import { ICE, ICE_PRESETS } from '../domain/brew';
+import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
+
+function PushToggle() {
+  const toast = useToast();
+  const [st, setSt] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushState().then(setSt); }, []);
+  if (!st) return null;
+  const toggle = async () => {
+    setBusy(true);
+    try { if (st === 'on') { await disablePush(); setSt('off'); } else { const r = await enablePush(); setSt(r); if (r === 'on') toast('تم. بيجيك تنبيه بعد التحضير بربع ساعة تقريبًا.'); } }
+    catch { toast('ما قدرنا نفعّل الإشعار. جرّب مرة ثانية.', 'err'); } finally { setBusy(false); }
+  };
+  const hint = st === 'needs-install' ? 'على الآيفون: افتح التطبيق من أيقونة الشاشة الرئيسية (مشاركة ← إضافة للشاشة الرئيسية) ثم فعّل الإشعار.'
+    : st === 'denied' ? 'الإشعارات محظورة لهذا التطبيق. فعّلها من إعدادات الجوال ثم ارجع.' : st === 'unsupported' ? 'هذا المتصفح ما يدعم الإشعارات.' : 'بعد ما تبدأ التحضير بربع ساعة يجيك تنبيه «قيّم قهوتك»، وتعدّلها لك.';
+  return (<div className="stack" style={{ gap: 8 }}>
+    <div className="row between"><b>تنبيه التقييم</b><span className={`tag ${st === 'on' ? 'ok' : ''}`}>{st === 'on' ? 'مفعّل' : 'غير مفعّل'}</span></div>
+    <p className="muted small" style={{ margin: 0 }}>{hint}</p>
+    {(st === 'on' || st === 'off') && <button className="btn block" disabled={busy} onClick={toggle}>{busy ? <span className="spinner" /> : st === 'on' ? 'إيقاف التنبيه' : 'تفعيل التنبيه'}</button>}
+  </div>);
+}
 
 
 export function SettingsScreen() {
@@ -165,6 +186,8 @@ export function SettingsScreen() {
       <summary><b>الربط والذكاء</b><span className="set-sum">{xbOn ? 'xBloom مربوط' : 'xBloom غير مربوط'}</span><I.Chevron size={18} /></summary>
       <div className="stack set-body">
 
+      {import.meta.env.VITE_PUSH === '1' && <><PushToggle />
+      <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} /></>}
       <XbloomCard />
       <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} />
       <div className="row between"><b>المختبر الذكي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'مفعّل' : 'غير مفعّل'}</span></div>
