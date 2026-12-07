@@ -2,17 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { cupMl, derive, ICE } from './brew';
 import { hasErrors, validate, type RecipeParams } from './recipe';
 
-// Mirrors supabase/functions/xbloom `check` + `isDerivedFrom` (keep in sync): what the server will accept to send to xBloom.
-const serverCheck = (p: RecipeParams) => {
-  const e: string[] = [];
-  if (p.doseG < 1 || p.doseG > 31) e.push('dose'); if (p.grindSize < 40 || p.grindSize > 120) e.push('grind');
-  if (!p.pours.length || p.pours.length > 8) e.push('pours');
-  for (const x of p.pours) { if (x.volumeMl <= 0 || x.temperatureC < 40 || x.temperatureC > 95 || x.flowMlS < 3 || x.flowMlS > 3.5 || x.pauseAfterS < 0 || x.pauseAfterS > 255) e.push('pour'); }
-  if (Math.abs(p.pours.reduce((s, x) => s + x.volumeMl, 0) - p.brewWaterMl) > 0.5) e.push('sum');
-  return e;
-};
-const serverDerived = (b: RecipeParams, a: RecipeParams) => b.pours.length === a.pours.length && b.grindRpm === a.grindRpm && Math.abs(b.grindSize - a.grindSize) <= 6
-  && b.pours.every((x, i) => { const y = a.pours[i]; return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && !!x.vibrateBefore === !!y.vibrateBefore && !!x.vibrateAfter === !!y.vibrateAfter; });
+// The very same rules the edge function runs before sending anything to xBloom.
+import { check, isDerivedFrom, type Params } from '../../../supabase/functions/xbloom/brewcheck';
+const serverCheck = (p: RecipeParams) => check(p as unknown as Params);
+const serverDerived = (b: RecipeParams, a: RecipeParams) => isDerivedFrom(b as unknown as Params, a as unknown as Params);
 
 let seed = 20261208; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 const ri = (a: number, b: number) => Math.round(a + rnd() * (b - a));

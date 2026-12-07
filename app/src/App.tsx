@@ -6,6 +6,7 @@ import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
 import { hiddenRatings, hideRating } from './lib/rateHide';
+import { supabase } from './lib/supabase';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import * as I from './ui/icons';
@@ -33,10 +34,20 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   const [open, setOpen] = useState<string | null>(deepId ?? null);
   useEffect(() => { const h = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(h); }, []);
   useEffect(() => { if (deepId) setOpen(deepId); }, [deepId]);
+  // A brew still «pending» 15 min after it started is confirmed automatically (stock deducted; a short stock is zeroed). Only my own brews.
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    const t = Date.now();
+    for (const b of d.brews) {
+      if (b.status !== 'pending' || b.created_by !== d.uid || tried.current.has(b.id) || t - new Date(b.created_at).getTime() < RATE_AFTER_MS) continue;
+      tried.current.add(b.id);
+      void (async () => { try { const { error } = await supabase.rpc('confirm_brew', { p_session_id: b.id, p_allow_shortfall: true }); if (!error) await d.reload(['brews', 'lots']); } catch { /* retried on next launch */ } })();
+    }
+  });
   const gone = hiddenRatings();
   const now = Date.now();
   const due = d.brews.find(b => b.created_by === d.uid && b.status === 'brewed' && !gone.includes(b.id)
-    && now - new Date(b.confirmed_at ?? b.created_at).getTime() >= RATE_AFTER_MS && now - new Date(b.confirmed_at ?? b.created_at).getTime() < RATE_UNTIL_MS
+    && now - new Date(b.created_at).getTime() >= RATE_AFTER_MS && now - new Date(b.created_at).getTime() < RATE_UNTIL_MS
     && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === d.uid));
   const sheetBrew = open ? d.brews.find(b => b.id === open) : undefined;
   const hide = (id: string) => { hideRating(id); tick(x => x + 1); };

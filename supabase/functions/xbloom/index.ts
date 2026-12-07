@@ -13,6 +13,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { Buffer } from "node:buffer";
 import { constants, publicEncrypt } from "node:crypto";
+import { check, isDerivedFrom, PATTERN_TO_X, type Params } from "./brewcheck.ts";
 
 const API_BASE = "https://client-api.xbloom.com";
 const SHARE_BASE = "https://share-h5.xbloom.com";
@@ -23,7 +24,6 @@ const RSA_PUBLIC_KEY_B64 =
   "J1VBbCv90yBSOhVxO+QIDAQAB";
 const RSA_PEM = `-----BEGIN PUBLIC KEY-----\n${RSA_PUBLIC_KEY_B64.match(/.{1,64}/g)!.join("\n")}\n-----END PUBLIC KEY-----`;
 const API_HEADERS = { "Content-Type": "application/json", "Referer": `${SHARE_BASE}/`, "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" };
-const PATTERN_TO_X: Record<string, number> = { centered: 1, spiral: 2, circular: 3 };
 const PATTERN_FROM_X: Record<number, string> = { 1: "centered", 2: "spiral", 3: "circular" };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -100,41 +100,6 @@ interface XSession { memberId: number; token: string }
 const authBase = (s: XSession) => ({ interfaceVersion: 20240918, skey: "testskey", phoneType: "Android", memberId: s.memberId, clientType: 2, languageType: 1, token: s.token });
 
 // ───────── recipe mapping ─────────
-interface Pour { volumeMl: number; temperatureC: number; flowMlS: number; pattern: string; pauseAfterS: number; vibrateBefore?: boolean; vibrateAfter?: boolean }
-interface Params { schemaVersion: 1; mode: "hot" | "iced"; doseG: number; brewWaterMl: number; iceG: number; postBrewWaterMl: number; grindSize: number; grindRpm: number; pours: Pour[] }
-
-/** Server-side guard (mirrors the client validator; the client one is authoritative for UX). */
-function check(p: Params): string[] {
-  const e: string[] = [];
-  const n = (v: unknown) => typeof v === "number" && Number.isFinite(v);
-  if (!n(p.doseG) || p.doseG < 1 || p.doseG > 31) e.push("dose_out_of_range");
-  if (!n(p.grindSize) || p.grindSize < 40 || p.grindSize > 120) e.push("grind_out_of_range");
-  if (!n(p.grindRpm) || p.grindRpm < 60 || p.grindRpm > 120) e.push("rpm_out_of_range");
-  if (!Array.isArray(p.pours) || !p.pours.length || p.pours.length > 8) e.push("pours_invalid");
-  else {
-    for (const x of p.pours) {
-      if (!n(x.volumeMl) || x.volumeMl <= 0) e.push("pour_volume");
-      if (!n(x.temperatureC) || x.temperatureC < 40 || x.temperatureC > 95) e.push("pour_temperature");
-      if (!n(x.flowMlS) || x.flowMlS < 3 || x.flowMlS > 3.5) e.push("pour_flow");
-      if (!(x.pattern in PATTERN_TO_X)) e.push("pour_pattern");
-      if (!n(x.pauseAfterS) || x.pauseAfterS < 0 || x.pauseAfterS > 255) e.push("pour_pause");
-    }
-    const sum = p.pours.reduce((s, x) => s + x.volumeMl, 0);
-    if (Math.abs(sum - p.brewWaterMl) > 0.5) e.push("pour_sum_mismatch");
-  }
-  return [...new Set(e)];
-}
-
-/** `b` is `a` as brewed this time: another amount and/or hot ↔ iced (worked out by the app's brew engine).
- *  Everything that defines the recipe's character must match: pours count, temperatures, flow, pattern and pauses;
- *  the grind may move a few steps (iced grinds finer). Volumes are free but still pass check(). */
-function isDerivedFrom(b: Params, a: Params): boolean {
-  if (!b || !Array.isArray(b.pours) || b.pours.length !== a.pours.length) return false;
-  if (b.mode !== "hot" && b.mode !== "iced") return false;
-  if (b.grindRpm !== a.grindRpm || Math.abs(b.grindSize - a.grindSize) > 6) return false;
-  return b.pours.every((x, i) => { const y = a.pours[i];
-    return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && !!x.vibrateBefore === !!y.vibrateBefore && !!x.vibrateAfter === !!y.vibrateAfter; });
-}
 
 const ratioOf = (p: Params) => Math.round((p.brewWaterMl / p.doseG) * 100) / 100;
 const pourList = (p: Params) => p.pours.map((x, i) => ({
@@ -375,13 +340,15 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const scaled = !!override && JSON.stringify(override) !== JSON.stringify(orig); // ANY difference (amounts, split, pours, grind) is its own recipe
   if (scaled && !isDerivedFrom(override!, orig)) throw new Fail("not_a_scale", 422);
   const p = (scaled ? override : v.params) as Params;
-  const modeTag = scaled && p.mode !== orig.mode ? (p.mode === "iced" ? " · Iced" : " · Hot") : "";
-  const suffix = scaled ? `${modeTag} · ${p.doseG}g` : "";
+  // the name tells what is NOT sent to xBloom: the ice (xBloom only gets the hot water), plus hot/dose when this is a resized brew
+  const iceTag = p.mode === "iced" ? ` · Ice ${p.iceG}g` : "";
+  const modeTag = scaled && p.mode === "hot" && orig.mode !== "hot" ? " · Hot" : "";
+  const suffix = `${modeTag}${iceTag}${scaled ? ` · ${p.doseG}g` : ""}`;
   const sendName = cleanName(`${cleanName(rec?.title ?? "xBloom Lab").slice(0, 40 - suffix.length).trim()}${suffix}`); // the suffix always survives the 40-char limit
   const errs = check(p);
   if (errs.length) throw new Fail("invalid_recipe:" + errs.join(","), 422);
   const session = await sessionFor(conn);
-  const key = scaled ? `${v.id}:${conn.id}:${p.mode}:${p.doseG}:${p.brewWaterMl}:${p.grindSize}` : `${v.id}:${conn.id}`;
+  const key = scaled ? `${v.id}:${conn.id}:${p.mode}:${p.doseG}:${p.brewWaterMl}:${p.iceG}:${p.grindSize}` : `${v.id}:${conn.id}`;
   const now = () => new Date().toISOString();
 
   // already in the account? (no duplicates; re-use if it still exists)

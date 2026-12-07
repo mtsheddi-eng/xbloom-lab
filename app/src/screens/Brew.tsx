@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, DESCRIPTORS, fmtG, relTime, VERDICT_AR } from '../lib/insights';
@@ -49,8 +49,17 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
     finally { setSyncBusy(false); d.reload(['xbloomMappings', 'xbloomJobs', 'xbloomConnections']); }
   };
   const low = lot?.remaining_g != null && lot.remaining_g < P.doseG;
+  // Connected: the recipe is prepared in the background so «افتح في xBloom» is one tap. Re-prepared whenever any brew value changes.
+  const sig = sigOf(P), have = !!shown && shown.status !== 'sending';
+  useEffect(() => {
+    if (!connected || invalid || have || syncBusy || syncErr) return;
+    const h = setTimeout(() => { void send(); }, 900);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, invalid, have, sig, syncBusy, syncErr]);
+  useEffect(() => { setSyncErr(null); }, [sig]);
 
-  const start = async () => {
+  const start = async (opened = false) => {
     if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
     setBusy(true);
     try {
@@ -63,14 +72,16 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
       });
       if (error) throw error;
       await d.reload(['brews']);
-      toast('سجّلنا نية التحضير. بعد ما تخلص اضغط «تم التحضير».');
-      onClose(); go('home');
+      toast('سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.');
+      setTimeout(() => { onClose(); go('home'); }, opened ? 150 : 0);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
   return (
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
-      footer={<button className="btn primary big block" disabled={busy || invalid} onClick={start}>{busy ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
+      footer={connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
+        ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
+        : <button className="btn primary big block" disabled={busy || invalid || (connected && syncBusy)} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {params ? <div className="stack" style={{ gap: 6 }}>
@@ -82,22 +93,16 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
             <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>
-        </> : <div className="card flat stack" style={{ marginBottom: 0 }}>
-          <div className="row between"><b>تطبيق xBloom</b><span className="small muted ltr">{conn?.account_hint}</span></div>
-          {!shown && !syncBusy && <button className="btn primary block" disabled={invalid} onClick={send}><I.Share size={18} />أرسل الوصفة إلى xBloom</button>}
+        </> : <div className="xb-state">
           {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
-          {syncBusy && <div className="issue okay"><span className="spinner" /><span>جارٍ الإرسال والتحقق…</span></div>}
-          {syncErr && <div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div>}
-          {syncErr && <button className="btn block" onClick={send}>حاول مرة ثانية</button>}
-          {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال لنفس الوصفة شغال الحين (يمكن من الجوال الثاني). انتظر ثواني ثم <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button>.</span></div>}
-          {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال، وما نعرف إذا وصلت. ما نعيد الإنشاء أعمى — <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button> وبنبحث عنها في حسابك أولًا.</span></div>}
-          {(shown?.status === 'synced_verified' || shown?.status === 'synced_unverified') && <>
-            <div className={`issue ${shown.status === 'synced_verified' ? 'okay' : 'warning'}`}>{shown.status === 'synced_verified' ? <I.Check size={18} /> : <I.Info size={18} />}
-              <span>{shown.status === 'synced_verified' ? (shown.reused ? 'الوصفة موجودة في حسابك وكل إعداداتها مطابقة.' : 'تمت المزامنة والتحقق: الوصفة في «وصفاتي» بتطبيق xBloom وكل الإعدادات مطابقة.') : 'تمت المزامنة دون تحقق كامل — بعض القيم مختلفة:'}</span></div>
-            {shown.status === 'synced_unverified' && shown.diffs && shown.diffs.length > 0 && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
-            {shown.share_url && shown.status === 'synced_verified' && <a className="btn block" href={shown.share_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />افتح الوصفة في xBloom</a>}
-            <p className="muted small" style={{ margin: 0 }}>{shown.share_verified ? 'الرابط يفتح نفس الوصفة. ' : ''}ابدأ التحضير من تطبيق xBloom، ثم ارجع واضغط «بدأت التحضير». الإرسال ما يشغّل الجهاز.</p>
-          </>}
+          {!invalid && (syncBusy || (!have && !syncErr)) && <div className="issue okay"><span className="spinner" /><span>نجهّز الوصفة في xBloom ونتحقق منها…</span></div>}
+          {syncErr && <><div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div><button className="btn block" onClick={send}>حاول مرة ثانية</button></>}
+          {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button></span></div>}
+          {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال شغال الحين. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button></span></div>}
+          {shown?.status === 'synced_verified' && <div className="issue okay"><I.Check size={18} /><span>مطابقة في xBloom: <span className="num">{P.doseG}</span> غ · <span className="num">{P.brewWaterMl}</span> مل · طحن <span className="num">{P.grindSize}</span>{P.mode === 'iced' && <> · ثلج <span className="num">{P.iceG}</span> غ بالكوب</>}</span></div>}
+          {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>لم نتأكد من تطابق xBloom. لا تعتمد عليها قبل المراجعة:</span></div>
+            {shown.diffs && shown.diffs.length > 0 && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
+            <button className="btn block" onClick={send}>أعد الإرسال والتحقق</button></>}
         </div>}
         {recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
         {lots.length > 0 && <div className="lot-pick"><span className="muted small">من أي عبوة؟</span>
@@ -106,7 +111,7 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
             <button type="button" role="radio" className="chip sm" aria-checked={!lotId} aria-pressed={!lotId} onClick={() => setLotId('')}>بدون خصم</button>
           </div></div>}
         {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ.</span></div>}
-        <p className="muted small" style={{ margin: 0 }}>البن ينخصم لما تضغط «تم التحضير».</p>
+        <p className="muted small" style={{ margin: 0 }}>الإرسال ما يشغّل الجهاز. البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>
       </div>
     </Sheet>
   );
@@ -148,11 +153,11 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
       {shortfall !== null ? <div className="stack">
         <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(shortfall)}</span> غ فقط. نكمل ونصفّر العبوة؟</span></div>
         <div className="row"><button className="btn primary grow" disabled={busy} onClick={() => confirmBrew(true)}>نعم، صفّرها</button><button className="btn grow" onClick={() => setShortfall(null)}>رجوع</button></div>
-      </div> : <div className="row">
+      </div> : <div className="stack" style={{ gap: 8 }}><span className="small muted">يتثبّت تلقائيًا بعد ربع ساعة من البدء.</span><div className="row">
         <button className="btn primary grow" disabled={busy} onClick={() => confirmBrew()}>تم التحضير</button>
         <button className="btn grow" disabled={busy} onClick={cancel}>إلغاء</button>
         <button className="btn ghost" onClick={() => setHidden(true)}>لاحقًا</button>
-      </div>}
+      </div></div>}
     </div>}
   </>);
 }
