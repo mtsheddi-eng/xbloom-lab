@@ -558,3 +558,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .rcard > .taste-row { margin-top: 2px; gap: 5px; }
 .rcard .tp { min-height: 24px; font-size: 12px; padding: 1px 8px 1px 6px; }
 .rcard .tp .avatar, .rcard .tp img, .rcard .tp svg { max-width: 18px; max-height: 18px; }
+
+.rcard.is-hot { background: linear-gradient(0deg, rgba(246,228,218,.5), rgba(246,228,218,.5)), var(--surface); box-shadow: inset 3px 0 0 var(--hot), var(--shadow); }
+[dir="rtl"] .rcard.is-hot { box-shadow: inset -3px 0 0 var(--hot), var(--shadow); }
+.rcard.is-hot .mode-badge { border-color: #F8EBE3; }

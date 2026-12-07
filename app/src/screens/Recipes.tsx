@@ -109,7 +109,7 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
   const iced = r.mode === 'iced';
   const showName = coffee && !r.title.startsWith(baseName(coffee.name)); // no coffee name twice
   return (
-    <div className={`rcard${iced ? ' is-iced' : ''}`} role="link" tabIndex={0} onClick={() => go(`recipe/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') go(`recipe/${r.id}`); }}>
+    <div className={`rcard${iced ? ' is-iced' : r.kind === 'link_only' ? '' : ' is-hot'}`} role="link" tabIndex={0} onClick={() => go(`recipe/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') go(`recipe/${r.id}`); }}>
       <div className="rc-thumb" role="img" aria-label={r.kind === 'link_only' ? 'رابط' : iced ? 'بارد' : 'حار'}>
         <Thumb c={coffee} size="xs" />
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
