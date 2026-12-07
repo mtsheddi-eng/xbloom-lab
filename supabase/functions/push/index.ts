@@ -2,7 +2,8 @@
 // - subscribe / unsubscribe: the signed-in user's own device (Web Push subscription).
 // - tick: called once a minute by pg_cron (header x-cron-key); sends «قيّم قهوتك» for brews whose queue time has come
 //   and that the user has not rated yet. Dead subscriptions (404/410) are removed.
-// Secrets (Supabase function secrets): VAPID_PUBLIC, VAPID_PRIVATE, PUSH_CRON_KEY. Nothing secret is logged.
+// Keys: generated here on first use and kept in public.push_config (service role only, RLS on, no client policies) — they never
+// pass through any client or AI. The cron key is created by the migration. Nothing secret is logged.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -13,8 +14,19 @@ const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && ALLOWE
 const log = (event: string, f: Record<string, unknown> = {}) => console.log(JSON.stringify({ event, ...f }));
 class Fail extends Error { constructor(public code: string, public status = 400) { super(code); } }
 
-const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "", VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "", CRON_KEY = Deno.env.get("PUSH_CRON_KEY") ?? "";
-if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails("mailto:noreply@example.com", VAPID_PUBLIC, VAPID_PRIVATE);
+let vapid: { publicKey: string; privateKey: string } | null = null;
+async function config(): Promise<{ vapid: { publicKey: string; privateKey: string }; cronKey: string }> {
+  const read = async () => Object.fromEntries(((await svc.from("push_config").select("key, value")).data ?? []).map(r => [r.key, r.value as string]));
+  let c = await read();
+  if (!c.vapid_public || !c.vapid_private) {
+    const k = webpush.generateVAPIDKeys();
+    await svc.from("push_config").upsert([{ key: "vapid_public", value: k.publicKey }, { key: "vapid_private", value: k.privateKey }], { onConflict: "key", ignoreDuplicates: true });
+    c = await read(); // another instance may have won the race: always use what is stored
+  }
+  vapid = { publicKey: c.vapid_public, privateKey: c.vapid_private };
+  webpush.setVapidDetails("mailto:noreply@example.com", vapid.publicKey, vapid.privateKey);
+  return { vapid, cronKey: c.cron_key ?? "" };
+}
 
 async function userOf(req: Request): Promise<string> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -26,6 +38,7 @@ async function userOf(req: Request): Promise<string> {
 const okEndpoint = (e: unknown) => typeof e === "string" && e.length < 600 && /^https:\/\//.test(e);
 
 async function tick() {
+  await config();
   const { data: due } = await svc.from("push_due").select("brew_session_id, user_id").is("sent_at", null).lte("send_at", new Date().toISOString()).limit(25);
   let sent = 0;
   for (const row of due ?? []) {
@@ -61,8 +74,12 @@ Deno.serve(async (req) => {
     const action = String(body.action ?? "");
     let out: Record<string, unknown>;
     if (action === "tick") {
-      if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) throw new Fail("forbidden", 403);
+      const { cronKey } = await config();
+      if (!cronKey || req.headers.get("x-cron-key") !== cronKey) throw new Fail("forbidden", 403);
       out = await tick();
+    } else if (action === "key") {
+      await userOf(req);
+      out = { publicKey: (await config()).vapid.publicKey };
     } else if (action === "subscribe") {
       const uid = await userOf(req);
       const s = body.subscription as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
