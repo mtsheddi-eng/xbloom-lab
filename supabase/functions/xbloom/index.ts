@@ -372,7 +372,7 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   // optional: the same recipe resized to another amount (not saved in the app; sent to xBloom under its own name)
   const override = body.params as Params | undefined;
   const orig = v.params as Params;
-  const scaled = !!override && (override.doseG !== orig.doseG || override.brewWaterMl !== orig.brewWaterMl || override.mode !== orig.mode || override.grindSize !== orig.grindSize);
+  const scaled = !!override && JSON.stringify(override) !== JSON.stringify(orig); // ANY difference (amounts, split, pours, grind) is its own recipe
   if (scaled && !isDerivedFrom(override!, orig)) throw new Fail("not_a_scale", 422);
   const p = (scaled ? override : v.params) as Params;
   const modeTag = scaled && p.mode !== orig.mode ? (p.mode === "iced" ? " · Iced" : " · Hot") : "";
@@ -393,8 +393,10 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   }
   if (map) {
     const found = list.find(r => String(r.tableId) === String(map.external_recipe_id));
-    if (found) return { status: map.verified ? "synced_verified" : "synced_unverified", reused: true, share_url: map.share_url, share_verified: map.share_verified, diffs: map.diffs };
-    await svc.from("external_recipe_mappings").delete().eq("id", map.id); // deleted in the official app → send again
+    // re-used only if it STILL matches the saved settings (it may have been edited in the xBloom app since)
+    const still = found ? compare(p, String(found.theName ?? ""), found).rows.filter(x => x.field !== "name").every(x => x.ok) : false;
+    if (found && still) return { status: map.verified ? "synced_verified" : "synced_unverified", reused: true, share_url: map.share_url, share_verified: map.share_verified, diffs: map.diffs };
+    await svc.from("external_recipe_mappings").delete().eq("id", map.id); // deleted or changed in the official app → send again
   }
 
   // job row = lock against double taps / two phones (idempotency key is deterministic per version+account)
@@ -404,8 +406,8 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const payload = createPayload(session, sendName, p, stamp);
 
   // unknown outcome from a previous try → reconcile by looking for an identical recipe before creating again
-  const twin = list.find(r => r.theName === payload.theName && Number(r.dose) === p.doseG && Number(r.grinderSize) === p.grindSize
-    && ((r.pourList as unknown[] | undefined)?.length ?? -1) === p.pours.length && !map);
+  // a twin must match EVERY setting (volumes, temps, flow, grind…), not only name/dose — otherwise a stale recipe with other amounts would be reused
+  const twin = map ? undefined : list.find(r => r.theName === payload.theName && compare(p, sendName, r).allMatch);
   if (job && job.status === "unknown" && twin) {
     return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, "reconciled", !scaled);
   }

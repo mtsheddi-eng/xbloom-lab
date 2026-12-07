@@ -58,10 +58,11 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
   };
   const keepAmount = { doseG: view.doseG, cupMl: view.cupMl };
   const issues = changed ? validate(P).filter(x => x.severity === 'error' || x.field === 'doseG') : [];
-  const share = Math.round(iceShareOf(P) * 20) / 20;
-  const preset = ICE_PRESETS.find(x => Math.abs(x - share) < 0.01);
+  const share = iceShareOf(P); // exact — what is shown is what is sent
+  const preset = ICE_PRESETS.find(x => Math.abs(x - share) < 0.005);
   const [custom, setCustom] = useState(false);
   const setShare = (v: number) => setView({ ...keepAmount, mode: view.mode, iceShare: Math.max(ICE.min, Math.min(ICE.max, Math.round(v * 20) / 20)) });
+  const stepShare = (dir: 1 | -1) => setShare(Math.round(share * 20) / 20 + dir * ICE.step);
   const warns = icedWarnings(P);
   return (
     <div className="amount">
@@ -75,7 +76,7 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
         </div>
         {P.postBrewWaterMl > 0 && <div className="small muted">+ <span className="num">{P.postBrewWaterMl}</span> مل ماء تضيفه بعد التحضير</div>}
         <details className="fold">
-          <summary><span>التوزيع</span><span className="grow" /><b className="num">{Math.round((1 - share) * 100)}/{Math.round(share * 100)}</b><I.Chevron size={16} /></summary>
+          <summary><span>التوزيع</span><span className="grow" /><b className="num">{100 - Math.round(share * 100)}/{Math.round(share * 100)}</b><I.Chevron size={16} /></summary>
           <div className="stack" style={{ gap: 8, paddingBottom: 6 }}>
             <div className="split-opts" role="group" aria-label="توزيع الماء والثلج">
               {ICE_PRESETS.map(v => <button key={v} type="button" className="chip sm" aria-pressed={!custom && preset === v} onClick={() => { setCustom(false); setShare(v); }}>
@@ -84,8 +85,8 @@ export function BrewPlan({ orig, P, view, setView, changed, reset, showSteps = f
             </div>
             {(custom || preset === undefined) && <div className="row between small"><span className="muted">الثلج <b className="num">{Math.round(share * 100)}٪</b> من الإجمالي</span>
               <div className="row" style={{ gap: 6 }}>
-                <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={share <= ICE.min + 1e-6} onClick={() => setShare(share - ICE.step)}><I.Minus size={18} /></button>
-                <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={share >= ICE.max - 1e-6} onClick={() => setShare(share + ICE.step)}><I.Plus size={18} /></button></div></div>}
+                <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={share <= ICE.min + 1e-6} onClick={() => stepShare(-1)}><I.Minus size={18} /></button>
+                <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={share >= ICE.max - 1e-6} onClick={() => stepShare(1)}><I.Plus size={18} /></button></div></div>}
           </div>
         </details>
         {warns.map(w => <div key={w} className="issue warning small"><I.Alert size={16} /><span>{w}</span></div>)}

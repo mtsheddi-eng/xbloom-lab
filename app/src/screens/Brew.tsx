@@ -34,14 +34,16 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
   const conn = activeConnection(d, d.uid);
   const connected = conn?.status === 'connected';
   const mapping = scaled ? undefined : mappingFor(d, version.id, conn?.id);
-  const [sync, setSync] = useState<SyncResult | null>(null);
+  const [syncRaw, setSync] = useState<{ sig: string; r: SyncResult } | null>(null);
+  const sigOf = (q: typeof P) => JSON.stringify([version.id, q.mode, q.doseG, q.brewWaterMl, q.iceG, q.grindSize, q.grindRpm, q.pours]);
+  const sync = syncRaw && syncRaw.sig === sigOf(P) ? syncRaw.r : null; // a result for other amounts is never shown
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncErr, setSyncErr] = useState<string | null>(null);
   const invalid = hasErrors(validate(P));
   const shown: SyncResult | null = sync ?? (mapping ? { status: mapping.verified ? 'synced_verified' : 'synced_unverified', share_url: mapping.share_url ?? undefined, share_verified: mapping.share_verified, diffs: mapping.diffs ?? [], reused: true } : null);
   const send = async () => {
     setSyncBusy(true); setSyncErr(null);
-    try { setSync(await xb<SyncResult>({ action: 'sync', recipe_version_id: version.id, ...(scaled ? { params: P } : {}) })); }
+    try { const sig = sigOf(P); const r = await xb<SyncResult>({ action: 'sync', recipe_version_id: version.id, ...(scaled ? { params: P } : {}) }); setSync({ sig, r }); }
     catch (e) { setSyncErr(xbMessage(e)); }
     finally { setSyncBusy(false); d.reload(['xbloomMappings', 'xbloomJobs', 'xbloomConnections']); }
   };
@@ -92,11 +94,11 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
             <div className={`issue ${shown.status === 'synced_verified' ? 'okay' : 'warning'}`}>{shown.status === 'synced_verified' ? <I.Check size={18} /> : <I.Info size={18} />}
               <span>{shown.status === 'synced_verified' ? (shown.reused ? 'الوصفة موجودة في حسابك وكل إعداداتها مطابقة.' : 'تمت المزامنة والتحقق: الوصفة في «وصفاتي» بتطبيق xBloom وكل الإعدادات مطابقة.') : 'تمت المزامنة دون تحقق كامل — بعض القيم مختلفة:'}</span></div>
             {shown.status === 'synced_unverified' && shown.diffs && shown.diffs.length > 0 && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
-            {shown.share_url && <a className="btn block" href={shown.share_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />افتح الوصفة في xBloom</a>}
+            {shown.share_url && shown.status === 'synced_verified' && <a className="btn block" href={shown.share_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />افتح الوصفة في xBloom</a>}
             <p className="muted small" style={{ margin: 0 }}>{shown.share_verified ? 'الرابط يفتح نفس الوصفة. ' : ''}ابدأ التحضير من تطبيق xBloom، ثم ارجع واضغط «بدأت التحضير». الإرسال ما يشغّل الجهاز.</p>
           </>}
         </div>}
-        {recipe.source_url && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
+        {recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
         {lots.length > 0 && <div className="lot-pick"><span className="muted small">من أي عبوة؟</span>
           <div className="chips" role="radiogroup" aria-label="من أي عبوة؟" style={{ margin: 0 }}>
             {lots.map(l => <button key={l.id} type="button" role="radio" className="chip sm" aria-checked={lotId === l.id} aria-pressed={lotId === l.id} onClick={() => setLotId(l.id)}>{l.remaining_g == null ? 'عبوة' : <><span className="num">{fmtG(l.remaining_g)}</span> غ</>}</button>)}
