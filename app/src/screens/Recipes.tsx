@@ -114,7 +114,7 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
         <Thumb c={coffee} size="xs" />
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
       <div className="body">
-        <div className="title-row"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
+        <div className="title-row"><span className="title" dir="auto">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
         <div className="meta">{coffee ? <><OriginLine c={coffee} size={13} /><span className="ellipsis" dir="auto">{[showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name}</span></> : <span className="ellipsis">بدون محصول</span>}
           {!p && r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
         {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
@@ -471,14 +471,14 @@ export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDos
         {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>{coffees.length ? 'اختر المحصول فوق، ونجهّز لك وصفته من وصفات المحمصة ووصفاتكم وتقييماتكم.' : 'أضف محصولك، ونجهّز لك وصفته.'}</span></div> : <>
           {amountControls}
           {sug && <div className="result">
-            <div className="result-line"><span>طحنة <b className="num">{params.grindSize}</b></span><span><b className="num">{Math.round(params.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, params.brewWaterMl))}</b>°</span><span><b className="num">{params.pours.length}</b> صبات</span><span>نسبة <b className="num">1:{cupRatio(params)}</b></span></div>
             <div className={`basis ${sug.basis === 'general' ? 'gen' : ''}`}>{sug.basis === 'general' ? <I.Info size={14} /> : <I.Check size={14} />}<span>{sug.label}</span></div>
             {smart && <div className="basis"><I.Sparkle size={14} /><span className="grow">تعديل ذكي: {smart.reason || 'أبقاها كما هي'}</span><button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setSmart(null)}>تراجع</button></div>}
           </div>}
           {tasteFold}
           {sug && <details className="fold">
-            <summary><span>التفاصيل</span><span className="grow" /><small className="muted">الاسم، المراجع، الصبات</small><I.Chevron size={16} /></summary>
+            <summary><span>التفاصيل</span><span className="grow" /><small className="muted">الطحنة، الحرارة، الصبات، الاسم</small><I.Chevron size={16} /></summary>
             <div className="stack" style={{ gap: 12, paddingTop: 10 }}>
+            <div className="result-line" style={{ padding: 0 }}><span>طحنة <b className="num">{params.grindSize}</b></span><span><b className="num">{Math.round(params.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, params.brewWaterMl))}</b>°</span><span><b className="num">{params.pours.length}</b> صبات</span><span>نسبة <b className="num">1:{cupRatio(params)}</b></span></div>
               <Field label="اسم الوصفة"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} /></Field>
               {sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
                 {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => go(`recipe/${x.recipe.id}`)}>

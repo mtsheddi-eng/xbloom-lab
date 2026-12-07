@@ -562,3 +562,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .rcard.is-hot { background: linear-gradient(0deg, rgba(246,228,218,.5), rgba(246,228,218,.5)), var(--surface); box-shadow: inset 3px 0 0 var(--hot), var(--shadow); }
 [dir="rtl"] .rcard.is-hot { box-shadow: inset -3px 0 0 var(--hot), var(--shadow); }
 .rcard.is-hot .mode-badge { border-color: #F8EBE3; }
+
+/* long recipe titles wrap to two lines instead of being cut */
+.rcard .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; min-width: 0; }
