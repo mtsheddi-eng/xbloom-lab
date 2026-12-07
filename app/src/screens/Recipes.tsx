@@ -106,11 +106,13 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
   const by = ratingsByUser(d, r.id);
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
   const p = v?.params;
+  const iced = r.mode === 'iced';
   const showName = coffee && !r.title.startsWith(baseName(coffee.name)); // no coffee name twice
   return (
-    <div className="rcard" role="link" tabIndex={0} onClick={() => go(`recipe/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') go(`recipe/${r.id}`); }}>
-      <div className={`ic ${r.kind === 'link_only' ? 'link' : r.mode === 'iced' ? 'iced' : 'hot'}`} role="img" aria-label={r.kind === 'link_only' ? 'رابط' : r.mode === 'iced' ? 'بارد' : 'حار'}>
-        {r.kind === 'link_only' ? <I.LinkI size={20} /> : r.mode === 'iced' ? <I.IcedArt size={30} on /> : <I.HotArt size={30} on />}</div>
+    <div className={`rcard${iced ? ' is-iced' : ''}`} role="link" tabIndex={0} onClick={() => go(`recipe/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') go(`recipe/${r.id}`); }}>
+      <div className="rc-thumb" role="img" aria-label={r.kind === 'link_only' ? 'رابط' : iced ? 'بارد' : 'حار'}>
+        <Thumb c={coffee} size="xs" />
+        <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
       <div className="body">
         <div className="title-row"><span className="title ellipsis">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
         <div className="meta">{coffee ? <><OriginLine c={coffee} size={13} /><span className="ellipsis" dir="auto">{[showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name}</span></> : 'بدون محصول'}</div>
