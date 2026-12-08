@@ -22,7 +22,7 @@ export type TasteGoal = 'متوازنة' | 'حلاوة أكثر' | 'فاكهية
 export interface TuneCoffee { roast: number | null; process: 'washed' | 'natural' | 'honey' | 'anaerobic' | null; flavors: Set<string> }
 /** What one person's own tastings of this coffee (same hot/iced) keep saying. */
 export interface Learned { grind: number; cupPct: number; notes: string[] }
-export type Basis = 'تشغيلي' | 'خبرة' | 'تقييماتك';
+export type Basis = 'تشغيلي' | 'خبرة' | 'تجريبي' | 'تقييماتك';   // تجريبي: the 4:6 pour split, adapted to the Omni Dripper 2, not proven for every coffee
 export interface TuneNote { text: string; basis: Basis }
 
 export const STRENGTH_STEP = 0.07;   // ±7 % of the cup at the same grams (start value)
@@ -88,18 +88,25 @@ export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Str
     case 'حلاوة أكثر':
       p = shiftFront(p, 0.12);
       p = { ...p, pours: p.pours.map((x, i) => i === 0 ? { ...x, pauseAfterS: x.pauseAfterS + 10 } : x) };
-      notes.push({ text: 'للحلاوة: ترطيب أطول وصبة ثانية أكبر', basis: 'خبرة' });
+      notes.push({ text: 'للحلاوة: ترطيب أطول وصبة ثانية أكبر', basis: 'تجريبي' });
       break;
     case 'حموضة أقل':
       p = shiftFront(p, lowAcid ? 0.08 : 0.15);
       if (!lowAcid) { if (canHeat) p = temp(p, 1); else grind -= 1; }
-      notes.push({ text: lowAcid ? 'محصولك حموضته قليلة أصلًا: تعديل خفيف في توزيع الصب' : `لحموضة أقل: صبة ثانية أكبر و${canHeat ? 'حرارة +1' : 'طحن أنعم درجة'}`, basis: 'خبرة' });
+      notes.push({ text: lowAcid ? 'محصولك حموضته قليلة أصلًا: تعديل خفيف في توزيع الصب' : `لحموضة أقل: صبة ثانية أكبر و${canHeat ? 'حرارة +1' : 'طحن أنعم درجة'}`, basis: 'تجريبي' });
       break;
     case 'فاكهية':
-      if (!fruity) { p = shiftFront(p, -0.03); notes.push({ text: 'محصولك ما فيه إيحاءات فاكهية واضحة: تعديل خفيف فقط', basis: 'خبرة' }); break; }
-      p = shiftFront(p, -0.12);
-      if (canHeat && !natural) p = temp(p, 1);
-      notes.push({ text: `للفاكهية: ترطيب أكبر${canHeat && !natural ? ' وحرارة +1' : ''}`, basis: 'خبرة' });
+      // fruit is not acidity: only a washed coffee's bright fruit gets the front-loaded (brighter) split and heat;
+      // a natural's jammy fruit is kept by gentler late pours instead (front-loading would only add sourness)
+      if (!fruity) { notes.push({ text: 'محصولك ما فيه إيحاءات فاكهية واضحة، فما غيّرنا الوصفة', basis: 'خبرة' }); break; }
+      if (natural || c.process === 'honey') {
+        p = { ...p, pours: p.pours.map((x, i) => i === p.pours.length - 1 && i >= 2 ? { ...x, pattern: 'centered' as const } : x) };
+        notes.push({ text: 'للفاكهية: آخر صبة في الوسط بهدوء، بدون رفع الحموضة', basis: 'خبرة' });
+      } else {
+        p = shiftFront(p, -0.08);
+        if (canHeat) p = temp(p, 1);
+        notes.push({ text: `للفاكهية: ترطيب أكبر${canHeat ? ' وحرارة +1' : ''}`, basis: 'تجريبي' });
+      }
       break;
     case 'وضوح': {
       p = merge(p);

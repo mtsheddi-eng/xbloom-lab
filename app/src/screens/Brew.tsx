@@ -77,11 +77,13 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
+  // proven different in xBloom (read back, fields differ) → no brewing from here; could not read back → said plainly, never shown as a match
+  const mismatch = connected && shown?.status === 'synced_unverified' && (shown.diffs ?? []).some(x => x.field !== 'readback');
   return (
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
       footer={connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
         ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
-        : <button className="btn primary big block" disabled={busy || invalid || (connected && syncBusy)} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
+        : <button className="btn primary big block" disabled={busy || invalid || mismatch || (connected && syncBusy)} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
         {params ? <div className="stack" style={{ gap: 6 }}>
@@ -103,8 +105,8 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
           {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button></span></div>}
           {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال شغال الحين. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button></span></div>}
           {shown?.status === 'synced_verified' && <div className="issue okay"><I.Check size={18} /><span>مطابقة في xBloom: <span className="num">{P.doseG}</span> غ · <span className="num">{P.brewWaterMl}</span> مل · طحن <span className="num">{P.grindSize}</span>{P.mode === 'iced' && <> · ثلج <span className="num">{P.iceG}</span> غ بالكوب</>}</span></div>}
-          {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>لم نتأكد من تطابق xBloom. لا تعتمد عليها قبل المراجعة:</span></div>
-            {shown.diffs && shown.diffs.length > 0 && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
+          {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>{mismatch ? 'الوصفة في xBloom تختلف عن المعروضة هنا، فأوقفنا التحضير. أعد الإرسال:' : 'تعذّر التحقق من الوصفة في xBloom، فما نقدر نقول إنها مطابقة. راجعها في التطبيق قبل التشغيل.'}</span></div>
+            {mismatch && shown.diffs && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.filter(x => x.field !== 'readback').map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
             <button className="btn block" onClick={send}>أعد الإرسال والتحقق</button></>}
         </div>}
         {recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}

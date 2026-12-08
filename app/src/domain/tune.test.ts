@@ -34,7 +34,7 @@ describe('tune', () => {
   });
   it('a coffee with no fruit gets only a light touch for «فاكهية»', () => {
     const b = generalBaseline(BR, 18).params; const t = tune(b, { coffee: BR, goal: 'فاكهية' });
-    expect(t.params.grindSize).toBe(b.grindSize); expect(t.params.pours[0].temperatureC).toBe(b.pours[0].temperatureC);
+    expect(t.params).toEqual(tune(b, { coffee: BR }).params);
     expect(t.notes[0].text).toMatch(/ما فيه/);
   });
   it('each taste has its own method', () => {
@@ -49,6 +49,16 @@ describe('tune', () => {
     const b = withIceShare(toIced(generalBaseline(ET, 12).params, 0.5), 0.5);
     const p = tune(b, { coffee: ET, goal: 'قوام أعلى', strength: 1 }).params;
     expect(p.pours.length).toBe(b.pours.length); expect(p.pours.every(x => x.volumeMl >= 10)).toBe(true);
+  });
+  it('fruit is not acidity: a fruity natural is not front-loaded', () => {
+    const NAT = profileOf({ id: 'n', name: 'Guji', country: 'إثيوبيا', process: 'طبيعية', roast_level: 'فاتحة', flavor_notes: ['توت'] });
+    const b = generalBaseline(NAT, 18).params; const p = tune(b, { coffee: NAT, goal: 'فاكهية' }).params;
+    expect(p.pours[0].volumeMl).toBe(b.pours[0].volumeMl); expect(p.pours[p.pours.length - 1].pattern).toBe('centered');
+  });
+  it('back to medium + balanced is exactly the base', () => {
+    const b = generalBaseline(ET, 18).params;
+    expect(tune(b, { coffee: ET, strength: 0, goal: 'متوازنة' }).params.pours).toEqual(tune(b, { coffee: ET }).params.pours);
+    expect(tune(b, { coffee: ET }).params.brewWaterMl).toBe(b.brewWaterMl);
   });
   it('learning needs two tastings that agree', () => {
     expect(learnFrom([['حامضة بزيادة']])).toBeNull();

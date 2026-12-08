@@ -40,7 +40,8 @@ export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, dos
   const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
   // what I keep saying about THIS coffee in THIS mode (never other coffees), newest first
   const want = opts.mode ?? d.prefs.mode;
-  const mineHere = tastings.filter(t => t.user_id === d.uid && recipes.find(r => r.id === t.recipe_id && r.coffee_id === coffeeId && (r.params?.mode ?? 'hot') === want))
+  const since = d.prefs.learnReset?.[coffeeId] ?? '';   // «تصفير»: tastings before this are not learned from
+  const mineHere = tastings.filter(t => t.user_id === d.uid && t.created_at > since && recipes.find(r => r.id === t.recipe_id && r.coffee_id === coffeeId && (r.params?.mode ?? 'hot') === want))
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(t => t.descriptors);
   return suggest({ target, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG, goal, iceShare: prefFor(d.prefs, 'iced').iceShare, learned: learnFrom(mineHere), ...opts });
 }

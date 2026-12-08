@@ -108,7 +108,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const refDoseOk = refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG;
   const sug = useMemo(() => kind === 'ref' && coffeeObj ? suggestFor(d, coffeeObj.id, refDoseOk, goal, { mode: brewMode, strength: cupUser != null ? 0 : strength, ...(iceShareUser != null ? { iceShare: iceShareUser } : {}), ...(tuneFrom ? { base: tuneFrom } : {}) }) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kind, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, refDoseOk, goal, brewMode, strength, cupUser, iceShareUser, tuneFrom]);
+    [kind, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs, refDoseOk, goal, brewMode, strength, cupUser, iceShareUser, tuneFrom]);
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
   useEffect(() => { if (!sug) return; setParams(sug.params); setParamsKey(sugKey); setConflict(null); setNear(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,8 +134,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const setCup = (ml: number) => { setCupUser(Math.round(ml)); if (kind === 'ref') setStrength(0); };
   // from a saved recipe: customise THAT recipe (it stays as saved; the result is a new one)
   const toRef = () => { if (kind !== 'ref') { if (kind === 'ours' && oursRec && oursV) setTuneFrom({ id: oursRec.id, title: oursRec.title, params: oursV.params }); setForceRef(true); setPickId(null); setNameEdit(null); } };
-  const pickStrength = (v: -1 | 0 | 1) => { if (kind !== 'ref' && v === 0) return; setCupUser(null); setStrength(v); toRef(); };
-  const pickTaste = (g: Goal) => { const next = kind === 'ref' && goal === g ? 'متوازنة' : g; if (kind !== 'ref' && next === 'متوازنة') return; setGoal(next); toRef(); };
+  // back to medium + balanced on a customised saved recipe → the saved recipe itself, exactly as saved
+  const backToSaved = (s: number, g: Goal) => { if (!tuneFrom || s !== 0 || g !== 'متوازنة') return false; setPickId(tuneFrom.id); setForceRef(false); setTuneFrom(null); setNameEdit(null); return true; };
+  const pickStrength = (v: -1 | 0 | 1) => { if (kind !== 'ref' && v === 0) return; setCupUser(null); setStrength(v); if (!backToSaved(v, goal)) toRef(); };
+  const pickTaste = (g: Goal) => { const next = kind === 'ref' && goal === g ? 'متوازنة' : g; if (kind !== 'ref' && next === 'متوازنة') return; setGoal(next); if (!backToSaved(strength, next)) toRef(); };
   const tasteWord = TASTE_TILES.find(([g]) => g === goal)?.[1];
 
   // name: a saved recipe keeps its own; a new one shows an editable name that is clearly marked as suggested until the user types
@@ -367,7 +369,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
         </div>}
-        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
+        {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { ...(d.prefs.learnReset ?? {}), [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
+        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : b === 'تجريبي' ? 'تجريبي' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
         <div className="row between bp-sheet-links">
           <button type="button" className="link-btn" onClick={() => kind === 'pasted' ? setPasted(p => p ? { ...p, params: p.orig } : p) : (sug && setParams(sug.params))}>رجّع الأصل</button>
           {!saveOnly && <button type="button" className="link-btn" disabled={busy || !canGo} onClick={() => void commit(false)}>احفظها بدون تحضير</button>}
