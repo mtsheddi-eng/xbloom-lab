@@ -80,13 +80,16 @@ function Shell() {
   const params = new URLSearchParams(rest.length ? rest[rest.length - 1].split('?')[1] ?? '' : query);
   const sub = rest[0]?.split('?')[0];
   const brewProps = { coffeeId: params.get('coffee') ?? undefined, initialMode: params.get('src') ?? params.get('mode') ?? undefined, initialGoal: params.get('goal') ?? undefined,
-    initialDose: params.get('dose') ? Number(params.get('dose')) : undefined, initialBrew: params.get('brew') ?? undefined, initialStrength: params.get('str') ? Number(params.get('str')) : undefined };
+    initialDose: params.get('dose') ? Number(params.get('dose')) : undefined, initialBrew: params.get('brew') ?? undefined, initialStrength: params.get('str') ? Number(params.get('str')) : undefined,
+    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? undefined, autoConfirm: params.get('go') === '1' };
   let screen: JSX.Element; let tab = page;
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
     case 'recipes': screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
-    case 'recipe': screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} autoBrew={params.get('brew') === '1'} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
+    // old «recipe/…?brew=1» links: brewing always happens on «حضّر»
+    case 'recipe': if (params.get('brew') === '1') { screen = <BrewScreen key={query + (rest[0] ?? '')} recipeId={sub} />; tab = 'brew'; break; }
+      screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
     default: screen = <HomeScreen />; tab = 'home';

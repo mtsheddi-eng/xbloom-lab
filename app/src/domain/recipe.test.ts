@@ -208,3 +208,14 @@ describe('same recipe in substance', () => {
     expect(sameParams(a, { ...a, grindSize: 63 })).toBe(false);
   });
 });
+
+import { iceMatches } from '../../../supabase/functions/xbloom/brewcheck';
+describe('xBloom link: ice is checked from the name, everything else by content', () => {
+  it('iced needs exactly its ice in the name; hot needs none', () => {
+    expect(iceMatches({ mode: 'iced', iceG: 120 }, 'شلشلي — قوية · Ice 120g')).toBe(true);
+    expect(iceMatches({ mode: 'iced', iceG: 120 }, 'شلشلي — قوية · Ice 115g')).toBe(false);
+    expect(iceMatches({ mode: 'iced', iceG: 120 }, 'شلشلي — قوية')).toBe(false);   // unknown ice → not used
+    expect(iceMatches({ mode: 'hot', iceG: 0 }, 'شلشلي · Ice 120g')).toBe(false);
+    expect(iceMatches({ mode: 'hot', iceG: 0 }, 'any name at all')).toBe(true);
+  });
+});

@@ -12,7 +12,6 @@ import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { coffeeHaystack, matches } from '../domain/search';
 import { RecipeCard } from './Recipes';
-import { BrewSheet } from './Brew';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
   const url = useSignedUrl(c?.photo_paths?.[0]);
@@ -308,7 +307,6 @@ export function CoffeeDetail({ id }: { id: string }) {
   const c = d.coffees.find(x => x.id === id);
   const [edit, setEdit] = useState(false);
   const [lotSheet, setLotSheet] = useState<'add' | Lot | null>(null);
-  const [brewing, setBrewing] = useState(false);
   const { run } = useAction();
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const lots = d.lots.filter(l => l.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -337,8 +335,8 @@ export function CoffeeDetail({ id }: { id: string }) {
       </details>
     </div>
 
-    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => best ? setBrewing(true) : go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>
-    <p className="small muted center" style={{ margin: '6px 0 0' }}>{best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
+    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>
+    <p className="small muted center" style={{ margin: '6px 0 0' }}>{d.prefs.lastBrew?.[c.id] ? 'بآخر اختياراتك لهذا المحصول' : best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
 
     <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
@@ -367,7 +365,6 @@ export function CoffeeDetail({ id }: { id: string }) {
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
     </div>
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
-    {brewing && best?.version && <BrewSheet recipe={best.recipe} version={best.version} onClose={() => setBrewing(false)} />}
     {lotSheet && <LotSheet coffee={c} lot={lotSheet === 'add' ? undefined : lotSheet} onClose={() => setLotSheet(null)} />}
   </>);
 }

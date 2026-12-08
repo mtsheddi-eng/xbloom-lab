@@ -245,7 +245,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 
 .rcard .meta .origin { flex: none; font-size: 13px; }
 /* recipe page: amount for this brew */
-.amount { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border-radius: 16px; padding: 12px; }
 .chip.sm { min-height: 30px; padding: 4px 10px; font-size: 13px; color: var(--primary); }
 .topbar h1.grow { min-width: 0; flex: 1; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin-bottom: 10px; min-width: 0; }
@@ -264,7 +263,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .split .part small { grid-column: 1 / -1; font-size: 12px; line-height: 1.35; }
 .split .hotw { background: var(--hot-bg); color: var(--hot); }
 .split .ice { background: var(--cold-bg); color: var(--cold); }
-.amount .chips { display: flex; gap: 6px; flex-wrap: nowrap; }
 .mode-seg.is-iced ~ .row .chip[aria-pressed="true"] { background: var(--cold); border-color: var(--cold); color: #fff; }
 .facts b { color: var(--text); }
 .brew-steps { margin: 0; padding-inline-start: 20px; line-height: 1.75; color: var(--text); }
@@ -285,10 +283,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .ice-input input { width: 100%; text-align: center; font-weight: 700; min-height: 38px; border: 0; background: var(--surface); border-radius: 10px; }
 .ice-input span { font-size: 13px; white-space: nowrap; }
 /* hot / iced as drawn cups */
-.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mode-switch button:active { transform: scale(.98); }
-.mode-switch button.hot[aria-checked="true"] { background: var(--hot-bg); border-color: var(--hot); color: var(--hot); }
-.mode-switch button.iced[aria-checked="true"] { background: var(--cold-bg); border-color: var(--cold); color: var(--cold); }
 .steam { animation: steam 2.4s ease-in-out infinite; }
 .steam.s2 { animation-delay: .4s; }
 .steam.s3 { animation-delay: .8s; }
@@ -297,17 +291,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 }
 
 /* one amount: cup in ml or coffee in g */
-.cup-amount { display: flex; flex-direction: column; gap: 6px; }
-.cup-amount .lbl { font-weight: 600; color: var(--text-2); }
-.unit-seg { display: inline-flex; background: var(--sand-2, #efe6da); border-radius: 10px; padding: 2px; }
-.unit-seg button { border: 0; background: transparent; min-height: 30px; min-width: 40px; border-radius: 8px; font-size: 14px; color: var(--text-2); cursor: pointer; }
-.unit-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: var(--shadow); }
-.big-step { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 10px; }
-.big-step .val { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.big-step .val > :first-child { flex: 1; min-width: 0; }
-.big-step .val input { width: 100%; text-align: center; font-weight: 800; font-size: 28px; min-height: 56px; border: var(--line); border-radius: 14px; background: var(--surface); -webkit-appearance: none; appearance: none; }
-.big-step .val span { color: var(--text-2); font-size: 15px; width: 26px; text-align: center; flex: none; }
-.cup-amount .sub { text-align: center; }
 .nav-in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--nav-h); padding: 0 6px; }
 .nav .snap { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; font-weight: 600; color: var(--primary); cursor: pointer; padding-bottom: 6px; position: relative; }
 .nav .snap input { display: none; }
@@ -371,9 +354,6 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .verdict.needs_work { background: var(--warn-bg); color: var(--warn); }
 .improve { display: flex; align-items: center; gap: 8px; width: 100%; background: var(--primary-soft); color: var(--primary); border: 0; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; text-align: start; cursor: pointer; margin: 4px 0; }
 .people-foot { padding: 8px 0 6px; border-top: var(--line); }
-.mode-switch button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; border-radius: 16px; border: var(--line); border-width: 1.5px; background: var(--surface); color: var(--text-2); font-size: 16px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
-.mode-switch svg { width: 36px; height: 36px; }
-.card > .amount, .sheet .amount { background: none; padding: 0; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-2); justify-content: center; }
 /* brew screen: coffee in one line, sub-choices, result line, folds */
 .pick-row .thumb.xs { width: 40px; height: 40px; }
@@ -463,15 +443,11 @@ body::before { content: ''; position: fixed; top: 0; inset-inline: 0; height: en
 .chip[aria-pressed="true"], .tile[aria-pressed="true"], .unit-seg button[aria-pressed="true"] { animation: pop .28s var(--ease-spring); }
 
 /* hot ↔ iced: the cups swap with a gentle lift, steam drifts in, ice drops into the glass, numbers glide */
-.mode-switch button svg { transition: transform .5s var(--ease-spring); }
-.mode-switch button[aria-checked="true"] svg { transform: translateY(-3px) scale(1.14); }
-.mode-switch svg * { transition: fill .3s, stroke .3s, opacity .3s; }
 .steam-wrap path { animation: steam-in .5s var(--ease) backwards; }
 .ice-cubes.on rect { transform-box: fill-box; transform-origin: center; animation: cube-in .45s var(--ease-spring) backwards; }
 .ice-cubes.on rect:nth-child(2) { animation-delay: .08s; } .ice-cubes.on rect:nth-child(3) { animation-delay: .16s; }
 .split .part { animation: rise .5s var(--ease) backwards; }
 .split .part.ice { animation-delay: .12s; }
-.big-step .val .num, .split .num { font-variant-numeric: tabular-nums; }
 
 /* success: the toast rises and its check draws itself */
 .toast { animation: toast-in .45s var(--ease-spring); }
@@ -644,7 +620,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-line-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp-line-t small { font-size: 11.5px; color: var(--text-2); }
 .bp-line .bp-facts { min-height: 42px; }
-.bp-cta::before { content: ""; position: absolute; z-index: -1; inset: -14px -18px calc(-1 * (12px + env(safe-area-inset-bottom))) -18px; background: linear-gradient(to bottom, transparent, var(--bg) 14px); pointer-events: none; }
+.sticky-cta::before { content: ""; position: absolute; z-index: -1; inset: -14px -18px calc(-1 * (12px + env(safe-area-inset-bottom))) -18px; background: linear-gradient(to bottom, transparent, var(--bg) 14px); pointer-events: none; }
 .bp-cta-space { height: 100px; }
 .rc-tabs { margin-bottom: 10px; }
 .bp-inline { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 700; }
@@ -660,3 +636,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 }
 .topbar > .row { flex: none; }
 @media (max-width: 380px) { .coffee-strip { margin-inline: -14px; padding-inline: 14px; } }
+.brew-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--text); }
+.brew-sum span { white-space: nowrap; }
+.rd-sum { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.rd-sum .mode-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; padding: 2px 9px; font-size: 12.5px; font-weight: 700; }
+.rd-sum .mode-tag.hot { background: var(--hot-bg); color: var(--hot); }
+.rd-sum .mode-tag.iced { background: var(--cold-bg); color: var(--cold); }

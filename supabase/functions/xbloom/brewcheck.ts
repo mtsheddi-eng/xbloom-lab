@@ -37,3 +37,8 @@ export function isDerivedFrom(b: Params, a: Params): boolean {
     return x.temperatureC === y.temperatureC && x.flowMlS === y.flowMlS && x.pattern === y.pattern && x.pauseAfterS === y.pauseAfterS && !!x.vibrateBefore === !!y.vibrateBefore && !!x.vibrateAfter === !!y.vibrateAfter; });
 }
 
+
+/** xBloom has no ice field: an iced recipe carries its ice in the name (« · Ice 129g»). */
+export const iceFromName = (name: unknown): number | null => { const m = String(name ?? "").match(/Ice (\d+)g/); return m ? Number(m[1]) : null; };
+/** A recipe in xBloom fits these settings' ice only if its name says exactly this ice (iced) or no ice at all (hot). */
+export const iceMatches = (p: Pick<Params, "mode" | "iceG">, name: unknown) => { const n = iceFromName(name); return p.mode === "iced" ? n === p.iceG : n === null; };

@@ -13,7 +13,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { Buffer } from "node:buffer";
 import { constants, publicEncrypt } from "node:crypto";
-import { check, isDerivedFrom, PATTERN_TO_X, type Params } from "./brewcheck.ts";
+import { check, iceFromName, iceMatches, isDerivedFrom, PATTERN_TO_X, type Params } from "./brewcheck.ts";
 
 const API_BASE = "https://client-api.xbloom.com";
 const SHARE_BASE = "https://share-h5.xbloom.com";
@@ -121,7 +121,10 @@ function createPayload(s: XSession, name: string, p: Params, stamp: number) {
 function compare(p: Params, name: string, r: Record<string, unknown>) {
   const rows: { field: string; sent: unknown; stored: unknown; ok: boolean }[] = [];
   const add = (field: string, sent: unknown, stored: unknown, ok?: boolean) => rows.push({ field, sent, stored, ok: ok ?? Number(sent) === Number(stored) });
-  add("name", cleanName(name), r.theName, cleanName(name) === r.theName);
+  // the name is only information: matching is by content. The ice is the one exception — xBloom has no ice field,
+  // so an iced recipe carries it in its name (« · Ice 129g»); a link is never used for another (or an unknown) ice amount.
+  add("name", cleanName(name), r.theName, true);
+  add("iceG (name)", p.mode === "iced" ? p.iceG : 0, iceFromName(r.theName) ?? 0, iceMatches(p, r.theName));
   add("doseG", p.doseG, r.dose);
   add("ratio", ratioOf(p), r.grandWater, Math.abs(Number(r.grandWater) - ratioOf(p)) < 0.011);
   add("brewWaterMl (dose×ratio)", p.brewWaterMl, Math.round(Number(r.dose) * Number(r.grandWater) * 10) / 10, Math.abs(Number(r.dose) * Number(r.grandWater) - p.brewWaterMl) <= 1);
@@ -361,7 +364,7 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   if (map) {
     const found = list.find(r => String(r.tableId) === String(map.external_recipe_id));
     // re-used only if it STILL matches the saved settings (it may have been edited in the xBloom app since)
-    const still = found ? compare(p, String(found.theName ?? ""), found).rows.filter(x => x.field !== "name").every(x => x.ok) : false;
+    const still = found ? compare(p, String(found.theName ?? ""), found).allMatch : false;
     if (found && still) return { status: map.verified ? "synced_verified" : "synced_unverified", reused: true, share_url: map.share_url, share_verified: map.share_verified, diffs: map.diffs };
     await svc.from("external_recipe_mappings").delete().eq("id", map.id); // deleted or changed in the official app → send again
   }
@@ -374,12 +377,9 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
 
   // unknown outcome from a previous try → reconcile by looking for an identical recipe before creating again
   // a twin must match EVERY setting (volumes, temps, flow, grind…), not only name/dose — otherwise a stale recipe with other amounts would be reused
-  const twin = map ? undefined : list.find(r => r.theName === payload.theName && compare(p, sendName, r).allMatch);
-  if (job && job.status === "unknown" && twin) {
-    return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, "reconciled", !scaled);
-  }
-  // the same amount was sent before → reuse that xBloom recipe instead of creating a duplicate
-  if (scaled && twin) return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, "reused", false);
+  // a recipe in the account with exactly this content (and, iced, this ice in its name) is reused — never a duplicate
+  const twin = list.find(r => compare(p, sendName, r).allMatch);
+  if (twin) return await finish(ctx, conn, v.id, key, Number(twin.tableId), p, sendName, list, job?.status === "unknown" ? "reconciled" : "reused", !scaled);
 
   if (job) {
     const { data: locked } = await svc.from("sync_jobs").update({ status: "sending", attempts: (job.attempts ?? 0) + 1, error: null, updated_at: now(), requested_by: ctx.uid })

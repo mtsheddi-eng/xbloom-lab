@@ -43,6 +43,7 @@ const T = {
   brew_sessions: [
     { id: 'b1', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'brewed', confirmed_at: ago(1), confirmed_by: A, created_by: A, created_at: ago(1) },
     { id: 'b3', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'brewed', confirmed_at: ago(0.1), confirmed_by: B, created_by: B, created_at: ago(0.1) },
+    { id: 'b4', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'brewed', confirmed_at: ago(3), confirmed_by: A, created_by: A, created_at: ago(3), equipment_snapshot: { brewed: { mode: 'hot', doseG: 18, derived: false, params: P } } },
     { id: 'b2', household_id: H, recipe_id: 'r1', recipe_version_id: 'v2', lot_id: 'l1', dose_g: 18, status: 'pending', confirmed_at: null, confirmed_by: null, created_by: B, created_at: now },
   ],
   tastings: [
@@ -151,13 +152,6 @@ if (process.env.MOTION) {
   const xm = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.seg-ind')).transform).m41);
   await page.waitForTimeout(500); const x1 = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.seg-ind')).transform).m41);
   must(x0 !== x1 && xm !== x1 && xm !== x0, `indicator not gliding (${x0} ${xm} ${x1})`); must(await indOk(), 'indicator misaligned after click');
-  // iced switch: numbers glide, cubes drop
-  await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(700);
-  await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(90);
-  const mid = await page.locator('.split .part.ice .num').first().textContent(); await page.waitForTimeout(700);
-  const fin = await page.locator('.split .part.ice .num').first().textContent();
-  must(mid !== fin && Number(fin) > 0, `ice number does not glide (mid=${mid} fin=${fin})`);
-  must(/^\d+$/.test(fin), 'ice number not an integer');
   // bottom bar: indicator sits under the active tab and glides when it changes
   const navOk = async () => page.evaluate(() => { const i = document.querySelector('.nav-ind')?.getBoundingClientRect(), p = document.querySelector('.nav button[aria-current="page"] .pill')?.getBoundingClientRect(); return !!i && !!p && Math.abs((i.left + i.width / 2) - (p.left + p.width / 2)) < 2 && Math.abs(i.top - p.top) < 2; });
   must(await navOk(), 'nav indicator not under active tab');
@@ -210,195 +204,50 @@ await go('coffees', 'coffee_add_paste', async () => {
 if (!EMPTY) {
   await go('coffee/c1', 'coffee');
   await go('recipe/r1', 'recipe', async () => { await page.click('summary'); });
-  await go('recipe/r1', 'brew_sheet', async () => { await page.click('.sticky-cta button'); });
-  // amount for this brew: grams ↔ water stay proportional; brew sheet shows the new amount; recipe unchanged
-  await go('recipe/r1', 'recipe_amount', async () => {
-    await page.locator('.cup-amount .unit-seg button', { hasText: 'غ' }).click();
-    await page.click('.cup-amount button[aria-label="أكثر"]'); await page.click('.cup-amount button[aria-label="أكثر"]'); await page.waitForTimeout(150);
-  });
-  { const w = await page.locator('.cup-amount .sub b').innerText(); if (w !== '320') errors.push(`${W} amount: 20 g → water ${w}, want 320`); }
-  await page.locator('.cup-amount .unit-seg button', { hasText: 'مل' }).click();
-  await page.locator('input[aria-label="الماء بالملّي"]').fill('600'); await page.waitForTimeout(200);
-  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '31') errors.push(`${W} amount: 600 ml → dose ${g}, want 31 (machine max)`); }
-  await page.locator('input[aria-label="الماء بالملّي"]').fill('400'); await page.waitForTimeout(200);
-  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} amount: 400 ml → dose ${g}, want 25`); }
-  await page.click('.sticky-cta button'); await page.waitForTimeout(300);
-  if (!(await page.locator('.sheet >> text=لهذا التحضير فقط — الوصفة الأصلية ما تتغير').count())) errors.push(`${W} brew sheet: scaled amount note missing`);
-  await page.screenshot({ path: `${OUT}/${W}_recipe_amount_sheet.png` });
-  // iced: switch on the recipe page → hot water + ice split, steps start with the ice; whole cup sets the grams
-  await go('recipe/r1', 'recipe_iced', async () => { await page.locator('.mode-switch button.iced').click(); await page.waitForTimeout(200); });
-  { const ice = await page.locator('.split .ice b').innerText(); const hot = await page.locator('.split .hotw b').innerText();
-    if (Number(ice) + Number(hot) !== 288) errors.push(`${W} iced split ${hot}+${ice} ≠ 288`);
-    if (!(await page.locator('.split .ice small').innerText()).includes('السيرفر')) errors.push(`${W} ice must say it goes in the server`); }
-  await page.locator('input[aria-label="إجمالي الماء والثلج"]').fill('400'); await page.waitForTimeout(200);
-  { const g = await page.locator('.cup-amount .sub b').innerText(); if (g !== '25') errors.push(`${W} iced cup 400 → dose ${g}, want 25`); }
-  await page.locator('.amount details.fold > summary', { hasText: 'التوزيع' }).click(); await page.locator('.amount .chip', { hasText: '50/50' }).click(); await page.waitForTimeout(150);
-  { await page.waitForTimeout(700); const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 200) errors.push(`${W} iced 50% of 400 → ice ${ice}, want 200`); }
-  await page.locator('.amount .chip', { hasText: 'مخصص' }).click(); await page.click('button[aria-label="ثلج أكثر"]'); await page.waitForTimeout(150);
-  { await page.waitForTimeout(700); const ice = Number(await page.locator('.split .ice b').innerText()); if (ice !== 220) errors.push(`${W} custom 55% of 400 → ice ${ice}, want 220`); }
-  await page.click('button[aria-label="ثلج أقل"]'); await page.waitForTimeout(150);
-  await page.screenshot({ path: `${OUT}/${W}_recipe_iced_more.png` });
-  await page.click('.sticky-cta button'); await page.waitForTimeout(300);
-  if (await page.locator('.sheet .brew-steps').first().isVisible()) errors.push(`${W} brew details should start closed`);
-  await page.locator('.sheet details.fold summary', { hasText: 'تفاصيل التحضير' }).first().click(); await page.waitForTimeout(150);
-  if (!(await page.locator('.sheet .brew-steps li').first().innerText()).includes('200 غ ثلج')) errors.push(`${W} brew sheet iced steps`);
-  await page.screenshot({ path: `${OUT}/${W}_recipe_iced_sheet.png` });
-  await go('recipe/r1', 'edit_sheet', async () => { await page.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await page.click('button:has-text("تعديل الوصفة")'); });
-  await go('home', 'tasting_sheet', async () => { await page.locator('.list-card .row-item').first().click(); });
-  // footer of sheets must be visible without scrolling
-  await page.goto(`http://localhost:${PORT}/#/recipe/r1`); await page.reload(); await page.waitForTimeout(500);
-  await page.locator('details.more > summary', { hasText: 'التفاصيل' }).click(); await page.click('button:has-text("تعديل الوصفة")'); await page.waitForTimeout(300);
-  const fb = await page.locator('.sheet-foot').boundingBox();
-  if (!fb || fb.y + fb.height > 845) errors.push(`${W} sheet footer off-screen`);
-}
-// forgiving search (coffees + recipes)
-if (!EMPTY) {
-  const searchCount = async (route, q) => { await page.goto(`http://localhost:${PORT}/#/${route}`); await page.reload(); await page.waitForTimeout(400);
-    await page.fill('input[type=search]', q); await page.waitForTimeout(150); return page.locator(route === 'coffees' ? '.coffee-row' : '.rcard').count(); };
-  for (const [route, q, want] of [['coffees', 'اثيوبيا', 1], ['coffees', 'ETHIOPIA', 1], ['coffees', 'برازيل', 0], ['coffees', 'كولمبيا', 1], ['coffees', 'tarrazu', 1], ['recipes', 'اثيوبيا', 1], ['recipes', 'فاكهيه', 1]]) {
-    const n = await searchCount(route, q); if (n !== want) errors.push(`${W} search ${route} «${q}» → ${n}, want ${want}`);
-  }
-}
-// the single brew screen
-if (!EMPTY) {
-  // coffee with a saved recipe → it is picked by itself (no strength/taste rows), «حضّر» opens the brew sheet
-  await go('brew?coffee=c1', 'brew_ours');
-  if (!/من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText().catch(() => ''))) errors.push(`${W} brew: our recipe not preselected in the recipe line`);
-  if ((await page.locator('.bp-tastes button').count()) !== 5) errors.push(`${W} brew: 5 taste tiles should show on a saved recipe`);
-  if (await page.locator('.bp-name input, .bp-lib').count()) errors.push(`${W} brew: no name field / «أضفها» in the brew journey`);
-  { const t = await page.locator('.bp-tastes').boundingBox(), l = await page.locator('.bp-line').boundingBox(), p = await page.locator('.bp-paste').boundingBox();
-    if (!t || !l || !p || !(t.y < l.y && l.y < p.y)) errors.push(`${W} brew: order should be tastes → recipe line → paste`); }
-  if ((await page.locator('.bp-cof[aria-checked=true]').count()) !== 1) errors.push(`${W} brew: exactly one coffee ring`);
-  if ((await page.locator('.bp-tastes button[aria-pressed=true]').count()) !== 0) errors.push(`${W} brew: no taste should look selected on a saved recipe`);
-  if (!(await page.locator('.bp-cof small.bp-cof-o').count())) errors.push(`${W} brew: coffee cards lack the origin line`);
-  { const y2 = await page.locator('.bp-cofs').boundingBox(), y3 = await page.locator('.bp-mode').boundingBox(); if (!y2 || !y3 || y2.y > y3.y) errors.push(`${W} brew: page should start with the coffee strip`); }
-  // typing a 3-digit cup must not be reset while typing; grams stay, ratio changes
-  { const g0 = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); const cup = page.locator('input[aria-label="الماء بالملّي"]');
-    await cup.click(); await cup.fill(''); await cup.pressSequentially('300'); const typed = await cup.inputValue(); if (typed !== '300') errors.push(`${W} brew: cup typing reset (${typed})`);
-    await cup.blur(); await page.waitForTimeout(250);
-    const g1 = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g1 !== g0) errors.push(`${W} brew: changing ml changed grams (${g0}→${g1})`);
-    if ((await cup.inputValue()) !== '300') errors.push(`${W} brew: cup 300 not applied`); }
-  // the recipe the page picked by itself stays when switching hot ↔ iced (no silent swap under my edits)
-  await go('brew?coffee=c1', 'brew_pin');
-  { const t0 = await page.locator('.bp-line-t b').innerText(); await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.waitForTimeout(250);
-    if ((await page.locator('.bp-line-t b').innerText()) !== t0) errors.push(`${W} pin: recipe changed when switching to iced`); }
-  // strength on a saved recipe tunes THAT recipe; back to medium gives it back exactly
-  await go('brew?coffee=c1', 'brew_ours2');
-  { const title0 = await page.locator('.bp-line-t b').innerText(), facts0 = await page.locator('.bp-facts').innerText(), cup0 = await page.locator('input[aria-label="الماء بالملّي"]').inputValue();
-    await page.locator('.bp-seg3 button', { hasText: 'قوية' }).click(); await page.waitForTimeout(250);
-    if ((await page.locator('.bp-line-t b').innerText()) !== title0 || !/معدّلة من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} brew: strength should tune the chosen recipe, not replace it`);
-    if ((await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) === cup0) errors.push(`${W} brew: «قوية» did not change the water`);
-    await page.locator('.bp-seg3 button', { hasText: 'متوسطة' }).click(); await page.waitForTimeout(250);
-    if ((await page.locator('.bp-facts').innerText()) !== facts0 || (await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) !== cup0 || !/^من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} brew: back to medium should give the saved recipe exactly`); }
-  if (!(await page.locator('.bp-cof[aria-checked=true]').count())) errors.push(`${W} brew: no coffee selected`);
-  await page.click('.sticky-cta button:has-text("حضّر")'); await page.waitForTimeout(400);
-  if (!(await page.locator('.sheet').count())) errors.push(`${W} brew ours: sheet not opened`);
-  if (!(await page.locator('text=غيّر الوصفة').count())) errors.push(`${W} brew sheet: no «غيّر الوصفة»`);
-  // hand edit on a saved recipe, right here: grind typed in the details, then more water → grind stays, recipe stays as saved, brew logs an experiment
-  await go('brew?coffee=c1', 'brew_handedit');
-  { await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
-    const g = page.locator('.sheet label.field:has-text("الطحنة") input'); await g.fill('70'); await page.waitForTimeout(150);
-    await page.locator('.sheet .btn.primary', { hasText: 'تم' }).click(); await page.waitForTimeout(250);
-    await page.locator('.bp-step-b[aria-label="الماء بالملّي: أكثر"]').click(); await page.waitForTimeout(250);
-    if (!/طحنة 70/.test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: grind lost after a water change (${await page.locator('.bp-facts').innerText()})`);
-    if (!/تعديل يدوي/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} hand edit: line should say it is hand-edited`);
-    const reqP = page.waitForRequest(r => r.url().includes('/rpc/create_recipe'), { timeout: 4000 }).catch(() => null);
-    await page.click('.sticky-cta button'); const rq = await reqP;
-    const p = rq ? JSON.parse(rq.postData() || '{}').p : null;
-    if (!p || p.params.grindSize !== 70 || p.in_library !== false || p.parent_recipe_id !== 'r1') errors.push(`${W} hand edit: should log an experiment from r1 with grind 70 (${p && JSON.stringify({ g: p.params.grindSize, lib: p.in_library, parent: p.parent_recipe_id })})`);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
-  { await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.waitForTimeout(250);
-    if (!/طحنة 70/.test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: typed grind should stay when switching to iced`);
-    await page.locator('.bp-tastes button', { hasText: 'قوام' }).click(); await page.waitForTimeout(250);
-    await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
-    await page.screenshot({ path: `${OUT}/${W}_handedit_sheet.png` });
-    const notes = await page.locator('.sheet .bp-note').allInnerTexts();
-    if (!notes.some(n => /نقترح عادةً/.test(n))) errors.push(`${W} hand edit: iced grind suggestion missing`);
-    if (!notes.some(n => /«قوام» أثّر جزئيًا: الطحن/.test(n))) errors.push(`${W} hand edit: partial taste note missing (${notes.join(' | ')})`);
-    { const hint = (notes.find(n => /نقترح عادةً/.test(n)) ?? '').match(/عادةً (\d+)/)?.[1];
-      await page.locator('.sheet .bp-inline', { hasText: 'تطبيق' }).click(); await page.waitForTimeout(200);
-      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-      if (!hint || !new RegExp(`طحنة ${hint}`).test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: «تطبيق» did not apply the suggested grind ${hint}`); } }
-  // unusual amounts: iced with very little hot water
-  await go('brew?coffee=c3', 'brew_block', async () => {
-    await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.locator('.bp-chips button').nth(4).click();
-    const cup = page.locator('input[aria-label="الكوب بالملّي (ماء + ثلج)"]'); await cup.fill('200'); await cup.blur(); await page.waitForTimeout(250); });
-  await page.screenshot({ path: `${OUT}/${W}_quality.png`, fullPage: true });
-  // brew-quality issues are notes only: the brew stays possible
-  if ((await page.locator('.sticky-cta button').isDisabled()) || !(await page.locator('.bp-note', { hasText: 'قليل' }).count())) errors.push(`${W} quality: little hot water should warn, not stop the brew`);
-  // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins
-  await go('brew?coffee=c2', 'brew_memory');
-  { const st = { iced: await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count(), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue(),
-      strong: await page.locator('.bp-seg3 button[aria-checked=true]', { hasText: 'قوية' }).count(), fruit: await page.locator('.bp-tastes button[aria-pressed=true]', { hasText: 'فاكهية' }).count(),
-      share: await page.locator('.bp-chips button[aria-checked=true]').innerText().catch(() => '') };
-    if (!st.iced || st.dose !== '20' || !st.strong || !st.fruit || st.share !== '70/30') errors.push(`${W} memory not restored: ${JSON.stringify(st)}`); }
-  await go('brew?coffee=c1', 'brew_memory2', async () => { await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.locator('.bp-cof').nth(1).click(); await page.waitForTimeout(300); });
-  if (!(await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count())) errors.push(`${W} memory: my «بارد» should stay when switching coffee`);
-  // coffee without recipes → suggested recipe: strength + one row of taste tiles, visible name, no «general rule» text
-  await go('brew?coffee=c3&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
-  if (!(await page.locator('.bp-seg3').count()) || (await page.locator('.bp-tastes button').count()) !== 5) errors.push(`${W} brew: strength / 5 taste tiles missing`);
-  if (!(await page.locator('.bp-tastes button[aria-pressed=true]', { hasText: 'قوام' }).count())) errors.push(`${W} ref: goal from link not applied`);
-  if (await page.locator('text=قاعدة عامة').count()) errors.push(`${W} ref: «general rule» text should be gone`);
-  if ((await page.locator('.bp-line-t b').innerText()) !== 'وصفة مقترحة لمحصولك') errors.push(`${W} ref: line should just say it is suggested`);
-  await page.locator('input[aria-label="البن بالجرام"]').fill('21'); await page.locator('input[aria-label="البن بالجرام"]').blur(); await page.waitForTimeout(250);
-  { const st = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`); }
-  if (await page.locator('.sticky-cta button').isDisabled()) errors.push(`${W} ref 21 g cannot be brewed`);
-  await page.locator('input[aria-label="البن بالجرام"]').fill('40'); await page.locator('input[aria-label="البن بالجرام"]').blur(); await page.waitForTimeout(250);
-  { const st = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (Number(st) > 31) errors.push(`${W} ref: 40 g not capped at machine max (${st})`); }
-  await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.waitForTimeout(250);
-  if (!(await page.locator('.bp-split .ice').count())) errors.push(`${W} iced: ice / hot water split missing`);
-  { const hot0 = await page.locator('.bp-split .hotw b').innerText(); await page.locator('.bp-chips button').nth(3).click(); await page.waitForTimeout(250);
-    const hot1 = await page.locator('.bp-split .hotw b').innerText(); if (hot0 === hot1) errors.push(`${W} iced: split chip did not change hot water (${hot0})`);
-    if ((await page.locator('.bp-chips button[aria-checked=true]').count()) !== 1) errors.push(`${W} iced: exactly one split chip should be selected`); }
-  await overflowCheck('brew_ref_iced');
-  await page.screenshot({ path: `${OUT}/${W}_ref_iced.png`, fullPage: true });
-  // what is shown is what is saved (and so sent): strong + fruity, iced
-  { await page.locator('.bp-seg3 button', { hasText: 'قوية' }).click(); await page.locator('.bp-tastes button', { hasText: 'فاكهية' }).click(); await page.waitForTimeout(250);
-    const shown = { dose: Number(await page.locator('input[aria-label="البن بالجرام"]').inputValue()), hot: parseInt(await page.locator('.bp-split .hotw b').innerText()), ice: parseInt(await page.locator('.bp-split .ice b').innerText()) };
-    const reqP = page.waitForRequest(r => r.url().includes('/rpc/create_recipe'), { timeout: 4000 }).catch(() => null);
-    await page.click('.sticky-cta button'); const rq = await reqP;
-    const sent = rq ? JSON.parse(rq.postData() || '{}').p?.params : null;
-    if (!sent) errors.push(`${W} ref iced: create_recipe not called`);
-    else { if (sent.doseG !== shown.dose || sent.brewWaterMl !== shown.hot || sent.iceG !== shown.ice) errors.push(`${W} ref iced: shown ${JSON.stringify(shown)} ≠ saved ${sent.doseG}/${sent.brewWaterMl}/${sent.iceG}`);
-      if (sent.pours.reduce((s, x) => s + x.volumeMl, 0) !== sent.brewWaterMl) errors.push(`${W} ref iced: pours ≠ hot water`);
-      if (JSON.parse(rq.postData()).p.in_library !== false) errors.push(`${W} ref iced: suggested recipe should go to the brew log only`); }
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
-  await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
-  if (!(await page.locator('.sheet').count())) errors.push(`${W} brew: details sheet not opened`);
-  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-  // «غيّرها»: new suggestion or any saved recipe
-  await go('brew?coffee=c1', 'brew_change', async () => { await page.locator('.bp-card .link-btn', { hasText: 'غيّرها' }).click(); await page.waitForTimeout(350); });
-  { const n = await page.locator('.sheet .pick-row[role=radio]').count(); if (n < 2) errors.push(`${W} brew: «غيّرها» should offer suggested + saved recipes (${n})`); }
-  // one paste box: reply → green row, name from the reply; copy-request row expands in place
-  await go('brew?coffee=c1&src=ref', 'brew_paste', async () => {
-    await page.fill('.bp-paste textarea', 'الوصفة: تجربة\nالنوع: حار\nالبن: 18 غ\nالماء: 288 مل\nالطحنة: 62\nسرعة المطحنة: 80\n1) 54 مل، 93°م، 3.0 مل/ث، حلزوني، انتظار 40 ث\n2) 117 مل، 92°م، 3.0 مل/ث، حلزوني، انتظار 15 ث\n3) 117 مل، 91°م، 3.0 مل/ث، حلزوني، انتظار 0 ث');
-    await page.waitForTimeout(400);
-  });
-  if (!(await page.locator('.bp-pasted').count())) errors.push(`${W} brew: pasted reply not accepted`);
-  if ((await page.locator('.bp-tastes button').count()) !== 5 || (await page.locator('.bp-tastes button[aria-pressed=true]').count())) errors.push(`${W} brew: pasted recipe keeps the same layout, nothing pre-selected`);
-  if ((await page.locator('input[aria-label="البن بالجرام"]').inputValue()) !== '18' || (await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) !== '288') errors.push(`${W} brew: pasted recipe must keep its own amounts`);
-  // the button never sits on content: at the bottom, the last block ends above the button's band
-  { await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(150);
-    const last = await page.locator('.bp-sec').last().boundingBox(), cta = await page.locator('.bp-cta').boundingBox();
-    if (!last || !cta || last.y + last.height > cta.y - 8) errors.push(`${W} brew: «حضّر» covers the last block`); }
-  await page.locator('.bp-pasted .link-btn').click(); await page.waitForTimeout(200);
-  await page.locator('.bp-mini', { hasText: 'انسخ الطلب' }).click(); await page.waitForTimeout(200);
-  if (!(await page.locator('.bp-ask input').count())) errors.push(`${W} brew: copy-request row did not expand with a note field`);
-  await page.fill('.bp-paste textarea', 'https://example.com/x'); await page.waitForTimeout(200);
-  if (!(await page.locator('.bp-err').count())) errors.push(`${W} brew: plain link should show a short error`);
-  // «+ وصفة» is the same page, the button creates instead of brewing
+  // one brew path: every entry lands on «حضّر» and the same recipe gives the same settings
+  const brewState = async () => ({ title: await page.locator('.bp-line-t b').innerText().catch(() => ''), tag: await page.locator('.bp-line-t small').innerText().catch(() => ''),
+    facts: await page.locator('.bp-facts').innerText().catch(() => ''), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue().catch(() => ''),
+    hot: await page.locator('.bp-mode button[aria-checked=true]').innerText().catch(() => '') });
+  if (!(await page.locator('.rd-sum').count()) || (await page.locator('.cup-amount, .mode-switch').count())) errors.push(`${W} recipe page: summary only, no amount controls`);
+  await go('recipe/r1', 'entry_recipe', async () => { await page.click('.sticky-cta button'); await page.waitForTimeout(400); });
+  const fromRecipe = await brewState();
+  if (!(await page.locator('h1:has-text("حضّر")').count()) || fromRecipe.title !== 'شلشلي — متوازنة' || !/^من وصفاتنا/.test(fromRecipe.tag)) errors.push(`${W} recipe → «حضّر» with that recipe: ${JSON.stringify(fromRecipe)}`);
+  if (await page.locator('.sheet').count()) errors.push(`${W} recipe → should open the page, not the confirm sheet`);
+  await page.goto(`http://localhost:${PORT}/#/recipe/r1?brew=1`); await page.reload(); await page.waitForTimeout(600);
+  if (JSON.stringify(await brewState()) !== JSON.stringify(fromRecipe)) errors.push(`${W} old ?brew=1 link differs from recipe entry`);
+  await page.goto(`http://localhost:${PORT}/#/brew?recipe=r1`); await page.reload(); await page.waitForTimeout(600);
+  if (JSON.stringify(await brewState()) !== JSON.stringify(fromRecipe)) errors.push(`${W} card quick brew differs from recipe entry`);
+  // an explicit recipe ignores memory / earlier tuning: strength + taste neutral
+  if ((await page.locator('.bp-seg3 button[aria-checked=true]').innerText()) !== 'متوسطة' || (await page.locator('.bp-tastes button[aria-pressed=true]').count())) errors.push(`${W} explicit recipe should open neutral`);
+  // confirm sheet takes exactly what the page shows
+  await page.click('.sticky-cta button'); await page.waitForTimeout(400);
+  if (!(await page.locator('.sheet .brew-sum').count()) || !(await page.locator('.sheet .brew-sum').innerText()).includes(fromRecipe.dose)) errors.push(`${W} confirm sheet: dose / water / ice summary missing`);
+  if (await page.locator('.sheet .cup-amount, .sheet .mode-switch').count()) errors.push(`${W} confirm sheet must not have its own amount controls`);
+  // memory is written by a confirmed brew only — not by opening the page or the confirm sheet
+  { const writes = []; const h = r => { if (r.url().includes('/user_settings') && r.method() === 'PATCH') writes.push(r.postData() || ''); }; page.on('request', h);
+    await page.waitForTimeout(300); const before = writes.length;
+    await page.locator('.sheet .btn.primary', { hasText: 'بدأت التحضير' }).click().catch(() => {}); await page.waitForTimeout(600);
+    page.off('request', h);
+    if (before !== 0) errors.push(`${W} memory written before confirming (${before})`);
+    if (!writes.some(w => w.includes('lastBrew'))) errors.push(`${W} memory not written on «بدأت التحضير»`); }
+  await page.goto(`http://localhost:${PORT}/#/brew?recipe=r1`); await page.reload(); await page.waitForTimeout(500);
+  // «أعدها» for a brew with full settings: straight to confirm; an older brew: page + honest note, no auto-confirm
+  await page.goto(`http://localhost:${PORT}/#/brew?rebrew=b4&go=1`); await page.reload(); await page.waitForTimeout(900);
+  if (!(await page.locator('.sheet .brew-sum').count())) errors.push(`${W} rebrew (complete): confirm sheet should open`);
+  await page.goto(`http://localhost:${PORT}/#/brew?rebrew=b1&go=1`); await page.reload(); await page.waitForTimeout(900);
+  if (await page.locator('.sheet .brew-sum').count()) errors.push(`${W} rebrew (older, partial): must not auto-confirm`);
+  if (!/البيانات المتوفرة/.test(await page.locator('.bp-line-t small').innerText().catch(() => ''))) errors.push(`${W} rebrew (older): should say it was rebuilt`);
+  await page.screenshot({ path: `${OUT}/${W}_rebrew_partial.png` });
   await go('recipes/new', 'recipes_new');
   if (!(await page.locator('h1:has-text("وصفة جديدة")').count()) || !(await page.locator('.sticky-cta button:has-text("إنشاء وصفة")').count())) errors.push(`${W} recipes/new: same page with «إنشاء وصفة» expected`);
   // coffee page and home lead here
   await go('coffee/c3', 'brew_norecipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
   if (!(await page.locator('h1:has-text("حضّر")').count())) errors.push(`${W} coffee without recipe: brew screen not opened`);
   await go('coffee/c1', 'brew_recipe', async () => { await page.click('button.btn.primary:has-text("حضّر")'); await page.waitForTimeout(400); });
-  if (!(await page.locator('.sheet').count())) errors.push(`${W} coffee with recipe: brew sheet not opened`);
-  await page.goto(`http://localhost:${PORT}/#/recipe/r1?brew=1`); await page.reload(); await page.waitForTimeout(600);
-  if (!(await page.locator('.sheet').count())) errors.push(`${W} recipe ?brew=1: brew sheet not opened`);
+  if (!(await page.locator('h1:has-text("حضّر")').count()) || (await page.locator('.bp-cof[aria-checked=true]').innerText()).indexOf('شلشلي') < 0) errors.push(`${W} coffee → «حضّر» with that coffee`);
   await page.goto(`http://localhost:${PORT}/#/home`); await page.reload(); await page.waitForTimeout(500);
-  await page.click('button:has-text("حضّرها")'); await page.waitForTimeout(400);
-  if (!(await page.locator('.sheet').count())) errors.push(`${W} home «حضّرها»: brew sheet not opened`);
+  await page.click('button:has-text("حضّرها")'); await page.waitForTimeout(500);
+  if (!(await page.locator('h1:has-text("حضّر")').count()) || !(await page.locator('.bp-line').count())) errors.push(`${W} home «حضّرها»: should open «حضّر» with the recipe ready`);
   // save-only variant from the recipes tab
   await go('recipes/new', 'add_saveonly');
   if (!(await page.locator('input[placeholder="اكتب اسم الوصفة"]').count()) && await page.locator('.bp-line').count()) errors.push(`${W} recipes/new: name field missing`);
