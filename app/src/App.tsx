@@ -5,7 +5,6 @@ import { AuthScreen } from './screens/Auth';
 import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
-import { hiddenRatings, hideRating } from './lib/rateHide';
 import { supabase } from './lib/supabase';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
@@ -25,10 +24,10 @@ function Page({ children }: { children: React.ReactNode }) {
   return <div className="page" data-enter={entering || undefined}>{children}</div>;
 }
 
-const RATE_AFTER_MS = 15 * 60000, RATE_UNTIL_MS = 12 * 3600000;
+const RATE_AFTER_MS = 15 * 60000;
 
-/** 15 min after a brew: «قيّم قهوتك» on any screen (once per brew; × hides it). Also opens from a push notification link (?rate=<brew>). */
-function RatePrompt({ deepId, onHome }: { deepId?: string | null; onHome?: boolean }) {
+/** Background duties of a launched app: auto-confirms my brews 15 min after they start, and opens the rating sheet from a push notification link (?rate=<brew>). The rating reminder itself lives on the home screen only. */
+function RatePrompt({ deepId }: { deepId?: string | null }) {
   const d = useStore();
   const [, tick] = useState(0);
   const [open, setOpen] = useState<string | null>(deepId ?? null);
@@ -44,18 +43,8 @@ function RatePrompt({ deepId, onHome }: { deepId?: string | null; onHome?: boole
       void (async () => { try { const { error } = await supabase.rpc('confirm_brew', { p_session_id: b.id, p_allow_shortfall: true }); if (!error) await d.reload(['brews', 'lots']); } catch { /* retried on next launch */ } })();
     }
   });
-  const gone = hiddenRatings();
-  const now = Date.now();
-  const due = d.brews.find(b => b.created_by === d.uid && b.status === 'brewed' && !gone.includes(b.id)
-    && now - new Date(b.created_at).getTime() >= RATE_AFTER_MS && now - new Date(b.created_at).getTime() < RATE_UNTIL_MS
-    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === d.uid));
   const sheetBrew = open ? d.brews.find(b => b.id === open) : undefined;
-  const hide = (id: string) => { hideRating(id); tick(x => x + 1); };
-  const title = (b: { recipe_id: string }) => d.recipes.find(r => r.id === b.recipe_id)?.title;
   return (<>
-    {due && !sheetBrew && !onHome && <div className="banner info rate-prompt" role="status" style={{ alignItems: 'center' }}>
-      <I.Note size={18} /><button className="grow link-btn" style={{ textAlign: 'start', minHeight: 0 }} onClick={() => setOpen(due.id)}>قيّم «{title(due)}» ونعدّلها لك</button>
-      <button className="row-x" aria-label="إخفاء" onClick={() => hide(due.id)}><I.Close size={16} /></button></div>}
     {sheetBrew && <TastingSheet brew={sheetBrew} onClose={() => { setOpen(null); if (deepId) go('home'); }} />}
   </>);
 }
@@ -107,7 +96,7 @@ function Shell() {
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
-      <RatePrompt deepId={params.get('rate')} onHome={tab === 'home' && head !== 'settings'} />
+      <RatePrompt deepId={params.get('rate')} />
       <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
