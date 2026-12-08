@@ -9,7 +9,7 @@
 //   6. learn from the user's own ratings    7. general rules only when nothing matches
 //   8. say briefly what it is based on — only what the saved data actually says.
 
-import { iceShareOf, scale, toHot, toIced } from './brew';
+import { cupMl, iceShareOf, scale, toHot, toIced } from './brew';
 import { norm, originOf } from './origin';
 import { API_RANGES, SAFE, canonical, type Pour, type PourPattern, type RecipeParams } from './recipe';
 
@@ -241,6 +241,14 @@ function resize(p: RecipeParams, doseG: number, ratio: number): RecipeParams {
   pours[pours.length - 1].volumeMl += water - pours.reduce((s, x) => s + x.volumeMl, 0);
   const k = doseG / p.doseG;
   return { ...p, doseG, brewWaterMl: water, iceG: Math.round((p.iceG ?? 0) * k), postBrewWaterMl: Math.round((p.postBrewWaterMl ?? 0) * k), pours };
+}
+/** Same dose, different cup (hot water + ice): the ratio changes, pours keep their proportions, an iced split keeps its share. */
+export function withCup(p: RecipeParams, cup: number): RecipeParams {
+  if (!(p.doseG > 0) || !(cup > 0) || Math.round(cup) === cupMl(p)) return p;
+  const share = iceShareOf(p);
+  const h = { ...toHot(p), postBrewWaterMl: 0 };
+  const r = resize(h, p.doseG, Math.round(cup) / p.doseG);
+  return p.mode === 'iced' ? toIced(r, share) : r;
 }
 /** Keep every value inside what the machine accepts (same ranges the validator enforces). */
 function fit(p: RecipeParams): RecipeParams {

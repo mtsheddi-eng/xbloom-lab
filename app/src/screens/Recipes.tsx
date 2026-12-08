@@ -11,12 +11,12 @@ import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { BrewSheet, TastingSheet } from './Brew';
 import { BrewPlan, useBrewView } from './BrewPlan';
-import { cupMl, derive } from '../domain/brew';
+import { cupMl, derive, iceShareOf } from '../domain/brew';
 import { OriginLine } from '../ui/Origin';
 import { Thumb } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { applyTweak, feedbackTweak, GOALS, suggest, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { applyTweak, feedbackTweak, GOALS, suggest, withCup, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -27,7 +27,7 @@ export function useVersion(r?: Recipe): Version | undefined {
 }
 
 /** Reference-based suggestion from what the house saved (local, instant). */
-export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1 } = {}) {
+export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number } = {}) {
   const target = d.coffees.find(c => c.id === coffeeId); if (!target) return null;
   const vById = new Map(d.versions.map(v => [v.id, v]));
   const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
@@ -43,20 +43,22 @@ export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, dos
 /** Template context: selected coffee + my defaults + household tools. */
 export function useTemplate() {
   const d = useStore();
-  return (coffeeId?: string, o: { goal?: string; dose?: number; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; note?: string } = {}) => {
+  return (coffeeId?: string, o: { goal?: string; dose?: number; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; note?: string; iceShare?: number; cupMl?: number } = {}) => {
     const c = d.coffees.find(x => x.id === coffeeId);
     const g = ((GOALS as readonly string[]).includes(o.goal ?? '') ? o.goal : 'متوازنة') as Goal;
     const mode = o.mode ?? d.prefs.mode;
     const mine = prefFor(d.prefs, mode);
     const dose = o.dose ?? mine.doseG;
     // amounts come from the same engine as «وصفة مقترحة» (with the coffee) or from my own defaults (without)
-    const s = c ? suggestFor(d, c.id, dose, g, { mode, strength: o.strength }) : null;
-    const base = s?.params ?? derive(blankLike(mine.doseG, mine.cupMl), { mode, doseG: dose, iceShare: mine.iceShare });
+    const share = o.iceShare ?? mine.iceShare;
+    const s = c ? suggestFor(d, c.id, dose, g, { mode, strength: o.strength, ...(o.iceShare != null ? { iceShare: o.iceShare } : {}) }) : null;
+    const base0 = s?.params ?? derive(blankLike(mine.doseG, mine.cupMl), { mode, doseG: dose, iceShare: share });
+    const base = o.cupMl ? withCup(base0, o.cupMl) : base0;
     const lot = c ? activeLot(d, c.id) : undefined;
     const eq = d.equipment.find(e => e.is_default);
     return requestTemplate({
       coffee: c ? { ...c, roastAgeDays: daysSince(lot?.roast_date) } : undefined,
-      doseG: base.doseG, brewWaterMl: base.brewWaterMl, iceG: base.iceG, mode, goal: o.goal, strength: o.strength, note: o.note,
+      doseG: base.doseG, brewWaterMl: base.brewWaterMl, iceG: base.iceG, mode, iceShare: mode === 'iced' && o.iceShare != null ? iceShareOf(base) : undefined, goal: o.goal, strength: o.strength, note: o.note,
       filter: eq?.filter, water: eq?.water,
       reference: s && s.basis !== 'general' ? { label: s.label, params: s.params } : undefined,
     });

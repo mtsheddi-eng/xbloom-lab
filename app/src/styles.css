@@ -628,3 +628,16 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-facts { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 12px; border: 0; border-radius: 11px; background: rgba(255,255,255,.7); font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
 .bp-note { font-size: 12px; color: var(--text-2); line-height: 1.6; }
 .bp-sheet-links { padding-top: 4px; }
+/* حضّر — layout v2: name on top, wide hot/iced, ice split chips, origin flags */
+.bp-card:first-of-type { margin-top: 4px; }
+.bp-tag { font-weight: 700; background: rgba(255,255,255,.7); border-radius: 8px; padding: 2px 9px; font-size: 12px; color: var(--text); }
+.bp-mode.wide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; }
+.bp-mode.wide button { min-height: 38px; font-size: 15px; }
+.bp-cof small.bp-cof-o { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 16px; font-size: 11px; color: var(--text-2); line-height: 1.2; }
+.bp-cof small.bp-cof-o em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 64px; }
+.bp-cof small.bp-cof-o .flag { border-radius: 2px; flex: none; }
+.bp-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bp-chips button { min-height: 34px; border-radius: 10px; border: 1px solid var(--sand); background: var(--surface); font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer; }
+.bp-chips button[aria-checked="true"] { background: var(--cold-bg); border-color: #A9CBE6; color: var(--cold); font-weight: 700; }
+.bp-hint { font-size: 11.5px; color: var(--text-2); }
+.bp-facts.solo { background: var(--surface); border: 1px solid var(--sand); width: 100%; }

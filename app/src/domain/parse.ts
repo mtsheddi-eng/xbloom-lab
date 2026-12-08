@@ -221,7 +221,7 @@ function refLines(r: { label: string; params: RecipeParams }): string {
 }
 
 export interface TemplateCtx {
-  coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; iceG?: number; mode?: BrewMode; goal?: string; strength?: -1 | 0 | 1; note?: string;
+  coffee?: string | TemplateCoffee; doseG?: number; brewWaterMl?: number; iceG?: number; iceShare?: number; mode?: BrewMode; goal?: string; strength?: -1 | 0 | 1; note?: string;
   filter?: string | null; water?: string | null; reference?: { label: string; params: RecipeParams };
 }
 const STRENGTH_AR = { '-1': 'أخف من المعتاد', '0': 'عادية', '1': 'أقوى من المعتاد' } as const;
@@ -241,6 +241,7 @@ export function requestTemplate(ctx?: TemplateCtx): string {
     c.roastAgeDays != null && `عمر التحميص: ${c.roastAgeDays} يوم`,
   ].filter(Boolean).join('\n') + '\n' : '';
   const iced = ctx?.mode === 'iced';
+  const fixedSplit = iced && ctx?.iceShare != null && ctx?.brewWaterMl != null && ctx?.iceG != null;
   const dose = ctx?.doseG ?? 18, hotWater = ctx?.brewWaterMl ?? 288;
   const cup = iced ? (ctx?.brewWaterMl ?? 173) + (ctx?.iceG ?? 115) : hotWater;
   // iced: only the totals are given. The split between hot water and ice is the assistant's call; the example below is only the format.
@@ -249,12 +250,12 @@ export function requestTemplate(ctx?: TemplateCtx): string {
     ? `النوع: بارد — Japanese iced / flash brew: الجهاز يصب ماء حار مباشرة على ثلج في السيرفر
 البن: ${dose} غ
 الكوب كامل (ماء حار + ثلج): ${cup} مل
-توزيع الماء الحار والثلج: أنت تقرره، ما أفرض عليك نسبة.`
+${fixedSplit ? `توزيع الماء الحار والثلج: ${ctx?.brewWaterMl} مل ماء حار + ${ctx?.iceG} غ ثلج (الثلج ${Math.round((ctx?.iceShare ?? 0) * 100)}٪ من الكوب). هذا التوزيع ثابت، لا تغيّره.` : 'توزيع الماء الحار والثلج: أنت تقرره، ما أفرض عليك نسبة.'}`
     : `النوع: حار
 البن: ${dose} غ
 ماء التحضير: ${hotWater} مل (النسبة 1:${r1(hotWater / dose)})`;
   const icedRules = iced ? `
-صمّم وصفة باردة فعلية (مو وصفة حارة محوّلة). أنت تقرر توزيع الماء الحار والثلج، والطحنة، والحرارة، وعدد الصبات وتفاصيلها، وكل شي ثاني حسب هذا البن. الشرط الوحيد: brewWaterMl + iceG = ${cup} بالضبط. الصبات للماء الحار فقط ومجموعها يساوي brewWaterMl، والثلج في iceG لوحده (لا تحسبه في الصبات ولا في brewWaterMl). الأرقام في الصيغة أدناه مثال للشكل فقط، لا تلتزم بها.` : '';
+صمّم وصفة باردة فعلية (مو وصفة حارة محوّلة). ${fixedSplit ? `توزيع الماء الحار والثلج ثابت كما فوق، وأنت تقرر ` : 'أنت تقرر توزيع الماء الحار والثلج، و'}الطحنة، والحرارة، وعدد الصبات وتفاصيلها، وكل شي ثاني حسب هذا البن. الشرط الوحيد: brewWaterMl + iceG = ${cup} بالضبط. الصبات للماء الحار فقط ومجموعها يساوي brewWaterMl، والثلج في iceG لوحده (لا تحسبه في الصبات ولا في brewWaterMl). الأرقام في الصيغة أدناه مثال للشكل فقط، لا تلتزم بها.` : '';
   return `صمّم لي وصفة قهوة لجهاز xBloom Studio مع قمع Omni Dripper 2.
 ${coffeeLines}${amount}
 القوة: ${STRENGTH_AR[String(ctx?.strength ?? 0) as '0']}
