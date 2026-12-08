@@ -86,6 +86,13 @@ export const RecipeCard = mk(<>
   <path d="M12 7c1.5 1.9 2.4 3.1 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.2.9-2.4 2.4-4.3z" /><path d="M9 16.3h6" />
 </>);
 /** Pour-over dripper over a cup (the xBloom brew). */
+/** «وصفاتنا»: the app's own mark as a line icon — a lab flask with a coffee bean and bubbles (our recipes are the lab's results). */
+export const Lab = mk(<>
+  <path d="M9.3 3h5.4" /><path d="M10.2 3v5.4L4.9 17.6a1.7 1.7 0 0 0 1.5 2.6h11.2a1.7 1.7 0 0 0 1.5-2.6L13.8 8.4V3" />
+  <ellipse cx="12" cy="15.6" rx="2.7" ry="1.9" transform="rotate(-32 12 15.6)" /><path d="M10.6 16.6c.9-.4 1.9-1.6 2.6-2.5" />
+  <circle cx="11.4" cy="10.6" r=".7" fill="currentColor" stroke="none" /><circle cx="12.8" cy="8.9" r=".5" fill="currentColor" stroke="none" />
+</>);
+
 /** «حضّر» everywhere: an abstract pour-over machine (body, arm, dripper, cup on the base). */
 export const Dripper = mk(<>
   <rect x="15" y="2.25" width="6" height="19.5" rx="2.25" /><path d="M15 5.25H6.4a1.5 1.5 0 0 0-1.5 1.5v.4" /><path d="M3.75 8.6h6.75l-1.95 3.75h-2.85z" />

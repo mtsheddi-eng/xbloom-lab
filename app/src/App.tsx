@@ -107,7 +107,7 @@ function Shell() {
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
       {/* the order puts «حضّر» in the middle (most used) and «محاصيلنا» at the end (least used; coffees are also added by «صوّر») */}
-      {([['home', I.House, 'الرئيسية'], ['snap', I.ScanBean, 'صوّر'], ['brew', I.Dripper, 'حضّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['coffees', I.BeanBag, 'محاصيلنا']] as const).map(([k, Ic, l]) =>
+      {([['home', I.House, 'الرئيسية'], ['snap', I.ScanBean, 'صوّر'], ['brew', I.Dripper, 'حضّر'], ['recipes', I.Lab, 'وصفاتنا'], ['coffees', I.BeanBag, 'محاصيلنا']] as const).map(([k, Ic, l]) =>
         k === 'snap'
           ? <label key={k} className="tab" aria-label="صوّر كيس البن"><span className="pill"><Ic size={22} strokeWidth={1.75} /></span>{l}
               <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBag(f); }} /></label>
