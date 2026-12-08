@@ -40,10 +40,10 @@ describe('hand edits on «حضّر»', () => {
     const r = applyOverrides(withCup(base, 400), e.overrides).params;
     expect(r.pours[0].volumeMl).toBe(50); expect(sum(r)).toBe(400);
   });
-  it('a pour split that no longer fits falls back, other edits stay', () => {
+  it('a pour split that can\'t be sent at all falls back, other edits stay', () => {
     const typed = { ...base, grindSize: 61, pours: [...base.pours.slice(0, 3), { ...base.pours[3], volumeMl: base.pours[3].volumeMl - 60 }, { ...base.pours[3], volumeMl: 60 }] };
     const e = editsFrom(base, typed, null);
-    const r = applyOverrides({ ...base, doseG: 3, brewWaterMl: 48, pours: base.pours.map(x => ({ ...x, volumeMl: 12 })) }, e.overrides);
+    const r = applyOverrides({ ...base, doseG: 1, brewWaterMl: 4, pours: base.pours.map(x => ({ ...x, volumeMl: 1 })) }, e.overrides);
     expect(r.dropped).toBe(true); expect(r.params.grindSize).toBe(61);
   });
 });

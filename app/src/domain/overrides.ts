@@ -4,8 +4,8 @@
 //  • the bloom keeps its size per gram of coffee (it wets the grounds, it doesn't follow the cup), capped at 40 % of the hot
 //    water so enough is left to extract; the other pours keep their shares of what is left;
 //  • a typed grind is never moved, also not hot ↔ iced — the page only suggests the usual iced step.
-// If the kept pours can't fit the new water (a pour under the machine minimum, or no room after the bloom), only the pour
-// split goes back to the computed one and the rest of the edits stay.
+// Hand edits are respected inside what the machine accepts: only a split that can't be sent at all (a pour of 0 ml, too many
+// pours) goes back to the computed one; a very small pour is the user's call and is only pointed out on the page.
 import { API_RANGES, SAFE, canonical, type PourPattern, type RecipeParams } from './recipe';
 import { ICE, iceShareOf } from './brew';
 
@@ -40,7 +40,7 @@ export function applyOverrides(q: RecipeParams, o: Overrides | null | undefined)
     const vols = rest.map((x, i) => { const v = i === rest.length - 1 ? restW - acc : Math.round(restW * x.frac / restFrac); acc += v; return v; });
     const all = bloom != null ? [bloom, ...vols] : vols;
     const pours = ps.map((x, i) => ({ volumeMl: all[i], temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS }));
-    if (pours.length <= SAFE.maxPours && pours.every(x => x.volumeMl >= SAFE.minPourMl)) p = { ...p, pours };
+    if (pours.length <= SAFE.maxPours && pours.every(x => x.volumeMl >= 1)) p = { ...p, pours };
     else dropped = true;
   }
   return { params: canonical(p), dropped, grindHint };

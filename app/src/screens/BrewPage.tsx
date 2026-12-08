@@ -215,18 +215,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   };
 
   const issues = P ? validate(P) : [];
-  // amounts that can't really brew are stopped here, not just warned about (the machine would take them)
-  const block = !P || !Number.isFinite(P.doseG) || P.doseG <= 0 ? null
-    : P.pours.some(x => Number.isFinite(x.volumeMl) && x.volumeMl < SAFE.minPourMl) ? `فيه صبة أقل من ${SAFE.minPourMl} مل بهذه الكمية. زد الماء أو قلّل الثلج.`
-    : P.mode === 'iced' && P.brewWaterMl / P.doseG < 7 ? `الماء الحار ${P.brewWaterMl} مل قليل على ${P.doseG} غ بن (أقل من 1:7) وما يكفي للاستخلاص. قلّل الثلج أو زد الكوب.`
-    : P.mode === 'hot' && P.brewWaterMl / P.doseG < 8 ? `الماء ${P.brewWaterMl} مل قليل جدًا على ${P.doseG} غ بن (أقل من 1:8). زد الماء أو قلّل البن.`
-    : null;
+  // two kinds of checks: technical ones (machine limits, sums, what is sent) stop the brew — they are the validator's errors;
+  // brew-quality ones (unusual ratios, little hot water, tiny pours) are only short notes, so an unusual recipe can still be tried
+  const quality = !P || !Number.isFinite(P.doseG) || P.doseG <= 0 ? [] : P.mode === 'iced' ? icedWarnings(P) : [
+    ...(P.brewWaterMl / P.doseG < 8 ? [`الماء ${P.brewWaterMl} مل قليل على ${P.doseG} غ بن (أقل من 1:8)، الكوب بيطلع مركّز جدًا.`] : []),
+    ...(P.pours.some(x => Number.isFinite(x.volumeMl) && x.volumeMl < SAFE.minPourMl) ? [`فيه صبة أقل من ${SAFE.minPourMl} مل، وهذا غير معتاد.`] : []),
+  ];
   const stillMissing = (pasted?.missing ?? []).filter(m => {
     const mm = m.match(/^pours\.(\d+)\.(\w+)$/);
     const v = mm ? (pasted!.params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (pasted!.params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
-  const canGo = !block && (kind === 'ours' ? !!oursV && !hasErrors(issues)
+  const canGo = (kind === 'ours' ? !!oursV && !hasErrors(issues)
     : kind === 'pasted' ? !!pasted && !hasErrors(issues) && stillMissing.length === 0
     : !!sug && !!P && !hasErrors(issues));
 
@@ -374,7 +374,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <div className="bp-chips" role="radiogroup" aria-label="توزيع الماء الحار والثلج">
           {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={Math.abs(share - v) < 0.03} onClick={() => { touch('share'); setIceShareUser(v); }}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
         </div>
-        {!block && warns.map(w => <small key={w} className="bp-note">{w}</small>)}
+        {warns.map(w => <small key={w} className="bp-note">{w}</small>)}
       </>}
     </div>
 
@@ -401,7 +401,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     {pasted?.warnings.map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
     {kind === 'pasted' && stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. أكمله من «طحنة · حرارة · صبات» فوق، ما نخمّن.</span></div>}
-    {block && <div className="issue error"><I.Alert size={18} /><span>{block}</span></div>}
+    {!iced && quality.map(w => <small key={w} className="bp-note">{w}</small>)}
     {P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
     {near && <div className="card stack">
       <div className="banner info" style={{ display: 'block' }}><b>تشبه وصفة عندكم: «{near.title}»</b>
