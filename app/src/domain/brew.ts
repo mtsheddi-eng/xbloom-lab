@@ -54,6 +54,15 @@ export function setBrewWater(pours: Pour[], water: number, keepBloom: boolean): 
   return out;
 }
 
+/** Same grams, new amount of hot water: the bloom keeps its size (it wets the grounds, it doesn't follow the cup),
+ *  but never more than 40 % of the hot water so enough is left to extract; the other pours share the rest in their proportions. */
+export function rewater(pours: Pour[], water: number): Pour[] {
+  if (pours.length < 2) return setBrewWater(pours, water, false);
+  const cap = Math.round(water * 0.4);
+  const p0 = pours[0].volumeMl > cap ? [{ ...pours[0], volumeMl: cap }, ...pours.slice(1)] : pours;
+  return setBrewWater(p0, water, true);
+}
+
 /** Same recipe for another amount of coffee: water, ice, added water and every pour (bloom included) change together. */
 export function scale(p: RecipeParams, doseG: number): RecipeParams {
   const dose = r1(clamp(doseG, SAFE.doseG.min, SAFE.doseG.max));
@@ -68,10 +77,10 @@ const fitGrind = (g: number) => Math.round(clamp(g, API_RANGES.grindSize.min, AP
 const fitShare = (s: number) => clamp(Math.round(s / ICE.step) * ICE.step, ICE.min, ICE.max);
 
 /** Hot → iced at the same cup strength: part of the water becomes ice in the server, bloom unchanged, grind a little finer. */
-export function toIced(p: RecipeParams, share: number = ICE.share): RecipeParams {
+export function toIced(p: RecipeParams, share: number = ICE.share, exact = false): RecipeParams {
   share = Number.isFinite(share) ? share : ICE.share;
-  if (p.mode === 'iced') return withIceShare(p, share);
-  const s = fitShare(share);
+  if (p.mode === 'iced') return withIceShare(p, share, exact);
+  const s = exact ? clamp(share, 0, ICE.max) : fitShare(share);
   const cup = p.brewWaterMl + (p.postBrewWaterMl || 0);
   const hot = Math.round(cup * (1 - s));
   return { ...p, mode: 'iced', brewWaterMl: hot, iceG: cup - hot, postBrewWaterMl: 0, grindSize: fitGrind(p.grindSize - grindStep(s)), pours: setBrewWater(p.pours, hot, true) };

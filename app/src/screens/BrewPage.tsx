@@ -89,7 +89,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [changeOpen, setChangeOpen] = useState(false);
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
-  const [sheet, setSheet] = useState<{ id: string; view: BrewView | null; cup: number | null } | null>(null);
+  const [sheet, setSheet] = useState<{ id: string; params: RecipeParams } | null>(null);   // brewed exactly as shown
 
   const coffees = d.coffees.filter(c => !c.archived_at);
   const coffeeObj = coffees.find(x => x.id === coffee);
@@ -164,15 +164,29 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (kind === 'ours') p = oursV ? chosen(oursV.params) : null;
     else if (kind === 'pasted') p = pasted ? (pastedOk ? chosen(pasted.params) : pasted.params) : null;
     else { p = sug ? sug.params : null;
-      // a reference that is iced already keeps its own split unless I chose one here
-      if (p && p.mode === 'iced' && iceShareUser != null && Math.abs(iceShareOf(p) - iceShareUser) > 0.01) p = withIceShare(p, iceShareUser); }
-    return p && cupUser != null && Number.isFinite(p.doseG) ? withCup(p, cupUser) : p;
+    }
+    if (p && cupUser != null && Number.isFinite(p.doseG)) p = withCup(p, cupUser);
+    // the split I chose is used exactly (presets are round numbers; a typed one is kept as typed)
+    if (p && p.mode === 'iced' && iceShareUser != null && Math.abs(iceShareOf(p) - iceShareUser) > 0.002) p = withIceShare(p, iceShareUser, true);
+    return p;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, oursV, pasted, pastedOk, sug, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof]);
   // my hand edits go on last, so a change of water / strength / taste keeps them (only the pour split may fall back if it no longer fits)
-  const applied = useMemo(() => Q && (kind !== 'pasted' || pastedOk) ? applyOverrides(Q, ov) : { params: Q, dropped: false }, [Q, ov, kind, pastedOk]);
+  const applied = useMemo(() => Q && (kind !== 'pasted' || pastedOk) ? applyOverrides(Q, ov) : { params: Q, dropped: false, grindHint: null }, [Q, ov, kind, pastedOk]);
   const P = applied.params;
   const edited = hasOverrides(ov);
+  // did my hand edits cancel what the chosen taste would change? (strength only moves the water, which edits never block)
+  const tasteBlocked = useMemo(() => {
+    if (!edited || goal === 'متوازنة' || !Q) return null;
+    const plain = kind === 'ref' ? (coffeeObj ? suggestFor(d, coffeeObj.id, refDoseOk, 'متوازنة', { mode: brewMode, strength: cupUser != null ? 0 : strength, ...(iceShareUser != null ? { iceShare: iceShareUser } : {}) })?.params : null)
+      : (() => { const b = kind === 'ours' ? oursV?.params : pasted?.params; if (!b) return null; const v = derive(b, view); return strength !== 0 && cupUser == null ? tune(v, { coffee: prof, strength }).params : v; })();
+    if (!plain) return null;
+    const grindMoved = plain.grindSize !== Q.grindSize, poursMoved = JSON.stringify(plain.pours.map(x => [x.temperatureC, x.flowMlS, x.pattern, x.pauseAfterS, x.volumeMl])) !== JSON.stringify(Q.pours.map(x => [x.temperatureC, x.flowMlS, x.pattern, x.pauseAfterS, x.volumeMl]));
+    const lostG = grindMoved && ov?.grind != null, lostP = poursMoved && !!ov?.pours && !applied.dropped;
+    if (!lostG && !lostP) return null;
+    return { all: (!grindMoved || lostG) && (!poursMoved || lostP), what: [lostG && 'الطحن', lostP && 'الصبات'].filter(Boolean).join(' و') };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edited, goal, Q, ov, applied.dropped]);
 
   const cupNow = P ? cupMl(P) : Math.round(refDose * mineNow.cupMl / Math.max(1, mineNow.doseG));
   const doseNow = P?.doseG ?? refDose;
@@ -302,17 +316,17 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     } else await d.reload(['recipes', 'versions']);
     if (saveOnly) { toast(`حفظناها في وصفاتنا باسم «${title}»`); go(`recipe/${id}`); return; }
     remember(id!);
-    setSheet({ id: id!, view: null, cup: null });   // saved exactly as shown, so nothing is re-derived
+    setSheet({ id: id!, params: np });   // saved exactly as shown, so nothing is re-derived
   });
   const onGo = () => {
     if (saveOnly) { void commit(); return; }
-    if (kind === 'ours' && oursRec && !tuned && !edited) { remember(oursRec.id); setSheet({ id: oursRec.id, view, cup: cupUser }); return; }
+    if (kind === 'ours' && oursRec && !tuned && !edited) { remember(oursRec.id); setSheet({ id: oursRec.id, params: P! }); return; }
     void commit();
   };
 
   const sheetRec = sheet ? d.recipes.find(r => r.id === sheet.id) : undefined;
   const sheetVer = sheetRec ? d.versions.find(v => v.id === sheetRec.current_version_id) : undefined;
-  const sheetP = useMemo(() => { if (!sheetVer) return undefined; const p = sheet?.view ? derive(sheetVer.params, sheet.view) : sheetVer.params; return sheet?.cup != null ? withCup(p, sheet.cup) : p; }, [sheetVer, sheet]);
+  const sheetP = sheet?.params;
 
   const iced = P?.mode === 'iced';
   const facts = P && Number.isFinite(P.grindSize) ? <>طحنة <b className="num">{P.grindSize}</b> · <b className="num">{Math.round(P.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, P.brewWaterMl))}</b>° · <b className="num">{P.pours.length}</b> {P.pours.length === 1 ? 'صبة' : 'صبات'}</> : <>اضغط لإكمال التفاصيل</>;
@@ -418,7 +432,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       {P && <div className="stack">
         <small className="muted">التعديل هنا لهذا التحضير فقط، والوصفة الأصلية ما تتغيّر. ينسجّل في التجارب وتقدر تحفظه بعدين.</small>
         {applied.dropped && <small className="bp-note">توزيع صباتك ما يناسب الكمية الجديدة، فرجعناه للمحسوب وأبقينا باقي تعديلاتك.</small>}
-        {edited && tuned && <small className="bp-note">تعديلاتك اليدوية تتقدّم على القوة والمذاق في نفس الإعدادات.</small>}
+        {tasteBlocked && <small className="bp-note">{tasteBlocked.all ? `«${tasteWord}» ما أثّر: ${tasteBlocked.what} من تعديلك اليدوي.` : `«${tasteWord}» أثّر جزئيًا: ${tasteBlocked.what} بقيت على تعديلك اليدوي.`}</small>}
+        {applied.grindHint != null && <small className="bp-note">أبقينا طحنتك {P.grindSize} كما اخترتها. {P.mode === 'iced' ? 'للبارد' : 'للحار'} نقترح عادةً {applied.grindHint}.</small>}
         <RecipeEditor value={draft ?? (kind === 'pasted' && !pastedOk ? pasted!.params : P)} onChange={onEdit} />
         {kind === 'ref' && sug && sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>

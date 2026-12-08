@@ -303,6 +303,14 @@ if (!EMPTY) {
     const p = rq ? JSON.parse(rq.postData() || '{}').p : null;
     if (!p || p.params.grindSize !== 70 || p.in_library !== false || p.parent_recipe_id !== 'r1') errors.push(`${W} hand edit: should log an experiment from r1 with grind 70 (${p && JSON.stringify({ g: p.params.grindSize, lib: p.in_library, parent: p.parent_recipe_id })})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+  { await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.waitForTimeout(250);
+    if (!/طحنة 70/.test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: typed grind should stay when switching to iced`);
+    await page.locator('.bp-tastes button', { hasText: 'قوام' }).click(); await page.waitForTimeout(250);
+    await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
+    const notes = await page.locator('.sheet .bp-note').allInnerTexts();
+    if (!notes.some(n => /نقترح عادةً/.test(n))) errors.push(`${W} hand edit: iced grind suggestion missing`);
+    if (!notes.some(n => /«قوام» أثّر جزئيًا: الطحن/.test(n))) errors.push(`${W} hand edit: partial taste note missing (${notes.join(' | ')})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins
   await go('brew?coffee=c2', 'brew_memory');
   { const st = { iced: await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count(), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue(),

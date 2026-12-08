@@ -9,7 +9,7 @@
 //   6. learn from the user's own ratings    7. general rules only when nothing matches
 //   8. say briefly what it is based on — only what the saved data actually says.
 
-import { cupMl, iceShareOf, scale, toHot, toIced } from './brew';
+import { cupMl, iceShareOf, rewater, scale, toHot, toIced } from './brew';
 import { tune, type Learned, type TuneNote } from './tune';
 import { norm, originOf } from './origin';
 import { API_RANGES, SAFE, canonical, type Pour, type PourPattern, type RecipeParams } from './recipe';
@@ -241,8 +241,9 @@ export function withCup(p: RecipeParams, cup: number): RecipeParams {
   if (!(p.doseG > 0) || !(cup > 0) || Math.round(cup) === cupMl(p)) return p;
   const share = iceShareOf(p);
   const h = { ...toHot(p), postBrewWaterMl: 0 };
-  const r = resize(h, p.doseG, Math.round(cup) / p.doseG);
-  return p.mode === 'iced' ? toIced(r, share) : r;
+  const water = Math.round(cup);
+  const r = { ...h, brewWaterMl: water, pours: rewater(h.pours, water) };
+  return p.mode === 'iced' ? toIced(r, share, true) : r;
 }
 /** Keep every value inside what the machine accepts (same ranges the validator enforces). */
 function fit(p: RecipeParams): RecipeParams {

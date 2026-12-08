@@ -15,7 +15,7 @@
 //  • Hot vs iced: iced has less hot water, so bloom and pours are kept inside the hot water and extra pours are only added
 //    when there is enough water for them.
 import { API_RANGES, SAFE, canonical, type Pour, type RecipeParams } from './recipe';
-import { cupMl, iceShareOf, toHot, toIced } from './brew';
+import { cupMl, iceShareOf, rewater, toHot, toIced } from './brew';
 
 export type Strength = -1 | 0 | 1;
 export type TasteGoal = 'متوازنة' | 'حلاوة أكثر' | 'فاكهية' | 'قوام أعلى' | 'حموضة أقل' | 'وضوح';
@@ -41,8 +41,8 @@ function cupBy(p: RecipeParams, pct: number): RecipeParams {
   const share = iceShareOf(p);
   const h = toHot(p);
   const cup = Math.round(cupMl(p) * (1 + pct));
-  const hot = { ...h, brewWaterMl: cup, postBrewWaterMl: 0, pours: fitPours(h.pours, cup) };
-  return p.mode === 'iced' ? toIced(hot, share) : hot;
+  const hot = { ...h, brewWaterMl: cup, postBrewWaterMl: 0, pours: rewater(h.pours, cup) };
+  return p.mode === 'iced' ? toIced(hot, share, true) : hot;
 }
 /** Move `frac` of the first two pours from the bloom to the 2nd pour (+) or back (−), bloom kept in a sane range. */
 function shiftFront(p: RecipeParams, frac: number): RecipeParams {

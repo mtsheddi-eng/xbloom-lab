@@ -29,10 +29,16 @@ describe('hand edits on «حضّر»', () => {
     const e = editsFrom(base, typed, null);
     expect(e.amount?.cup).toBe(base.brewWaterMl + 20); expect(e.amount?.dose).toBeUndefined();
   });
-  it('hot → iced keeps the relation of a typed grind', () => {
+  it('hot → iced keeps a typed grind exactly and only suggests the usual iced step', () => {
     const e = editsFrom(base, { ...base, grindSize: 60 }, null);
-    const ic = toIced(base, 0.4);
-    expect(applyOverrides(ic, e.overrides).params.grindSize).toBe(60 - 4);
+    const r = applyOverrides(toIced(base, 0.4), e.overrides);
+    expect(r.params.grindSize).toBe(60); expect(r.grindHint).toBe(56);
+  });
+  it('more water: a typed bloom keeps its size, the extra goes to the other pours', () => {
+    const typed = { ...base, pours: base.pours.map((x, i) => i === 0 ? { ...x, volumeMl: 50 } : i === 1 ? { ...x, volumeMl: x.volumeMl - 5 } : x) };
+    const e = editsFrom(base, typed, null);
+    const r = applyOverrides(withCup(base, 400), e.overrides).params;
+    expect(r.pours[0].volumeMl).toBe(50); expect(sum(r)).toBe(400);
   });
   it('a pour split that no longer fits falls back, other edits stay', () => {
     const typed = { ...base, grindSize: 61, pours: [...base.pours.slice(0, 3), { ...base.pours[3], volumeMl: base.pours[3].volumeMl - 60 }, { ...base.pours[3], volumeMl: 60 }] };

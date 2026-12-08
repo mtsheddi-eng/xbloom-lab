@@ -72,7 +72,8 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
         household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
         dose_g: P.doseG,
         // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
-        equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled } },
+        // the full settings this brew used (pours, temperatures… as brewed), so the experiment and its rating stay true even if the recipe changes
+        equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P } },
       });
       if (error && error.code !== '23505') throw error;
       await d.reload(['brews']);
