@@ -286,6 +286,7 @@ if (!EMPTY) {
   if (!(await page.locator('.bp-seg3').count()) || (await page.locator('.bp-tastes button').count()) !== 5) errors.push(`${W} brew: strength / 5 taste tiles missing`);
   if (!(await page.locator('.bp-tastes button[aria-pressed=true]', { hasText: 'قوام' }).count())) errors.push(`${W} ref: goal from link not applied`);
   if (await page.locator('text=قاعدة عامة').count()) errors.push(`${W} ref: «general rule» text should be gone`);
+  if (!(await page.locator('.bp-lib input').count()) || await page.locator('.bp-lib input').isChecked()) errors.push(`${W} ref: «أضفها لوصفاتنا» should show, off for a suggested recipe`);
   if (!(await page.locator('.bp-name input').count()) || !(await page.locator('.bp-name small', { hasText: 'اسم مقترح' }).count())) errors.push(`${W} ref: visible name field with suggested-name hint missing`);
   await page.locator('input[aria-label="البن بالجرام"]').fill('21'); await page.locator('input[aria-label="البن بالجرام"]').blur(); await page.waitForTimeout(250);
   { const st = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`); }

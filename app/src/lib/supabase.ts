@@ -22,7 +22,7 @@ export interface Movement { id: string; lot_id: string; kind: string; delta_g: n
 export interface Recipe {
   id: string; household_id: string; title: string; coffee_id: string | null; kind: 'structured' | 'link_only'; source_type: string;
   source_url: string | null; source_url_norm: string | null; source_label: string | null; mode: 'hot' | 'iced' | null; tags: string[]; notes: string | null;
-  parent_recipe_id: string | null; current_version_id: string | null; archived_at: string | null; revision: number;
+  parent_recipe_id: string | null; current_version_id: string | null; archived_at: string | null; revision: number; in_library?: boolean;
   created_by: string | null; updated_by: string | null; created_at: string; updated_at: string;
 }
 export interface Version { id: string; recipe_id: string; version_no: number; params: import('../domain/recipe').RecipeParams; fingerprint: string; goal: string | null; explanation: string | null; change_summary: string | null; equipment_snapshot: unknown; created_by: string | null; created_at: string }

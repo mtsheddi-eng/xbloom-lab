@@ -68,6 +68,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
   const [pickId, setPickId] = useState<string | null>(null);
   const [nameEdit, setNameEdit] = useState<string | null>(null);
+  const [libUser, setLibUser] = useState<boolean | null>(null);   // «أضفها لوصفاتنا»: null = default (pasted yes, suggested no)
   const [params, setParams] = useState<RecipeParams>(() => blankRecipe(d.prefs));
   const [paramsKey, setParamsKey] = useState('');
   const [pasted, setPasted] = useState<Pasted | null>(null);
@@ -91,11 +92,11 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const ours = useMemo(() => !saveOnly && coffee && d.uid ? rankRecipesForCoffee(d, d.uid, coffee, brewMode).filter(x => x.recipe.current_version_id) : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [coffee, brewMode, d.recipes, d.brews, d.tastings, d.uid, saveOnly]);
-  const others = useMemo(() => saveOnly ? [] : d.recipes.filter(x => !x.archived_at && x.kind === 'structured' && x.current_version_id && !ours.some(o => o.recipe.id === x.id))
+  const others = useMemo(() => saveOnly ? [] : d.recipes.filter(x => !x.archived_at && x.in_library !== false && x.kind === 'structured' && x.current_version_id && !ours.some(o => o.recipe.id === x.id))
     .sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)), [d.recipes, ours, saveOnly]);
   useEffect(() => { setPickId(null); setNameEdit(null); if (coffeeTouched.current) { setForceRef(false); setStrength(0); setGoal('متوازنة'); setCupUser(null); } }, [coffee]);
 
-  const pickedRec: Recipe | undefined = pickId ? (ours.find(x => x.recipe.id === pickId)?.recipe ?? others.find(x => x.id === pickId)) : undefined;
+  const pickedRec: Recipe | undefined = pickId ? d.recipes.find(x => x.id === pickId) : undefined;
   const kind: 'pasted' | 'ours' | 'ref' = pasted ? 'pasted' : saveOnly ? 'ref' : pickedRec ? 'ours' : forceRef ? 'ref' : ours.length ? 'ours' : 'ref';
   const oursRec = kind === 'ours' ? (pickedRec ?? ours[0]?.recipe) : undefined;
   const oursV = oursRec ? d.versions.find(v => v.id === oursRec.current_version_id) : undefined;
@@ -155,13 +156,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const v = mm ? (pasted!.params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (pasted!.params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
+  const inLib = saveOnly || (libUser ?? kind === 'pasted');
   const canGo = kind === 'ours' ? !!oursV
     : kind === 'pasted' ? !!pasted && nameShown.trim() !== '' && !hasErrors(issues) && stillMissing.length === 0
     : !!sug && !!P && nameShown.trim() !== '' && !hasErrors(issues);
 
   // ───── paste: one box for an xBloom link or an assistant's reply ─────
   const acceptPaste = (p: Pasted) => {
-    setPasted(p); setNameEdit(null); setDoseUser(null); setPickId(null); setConflict(null); setNear(null); setPasteTxt(''); setPasteErr(null);
+    setPasted(p); setNameEdit(null); setLibUser(null); setDoseUser(null); setPickId(null); setConflict(null); setNear(null); setPasteTxt(''); setPasteErr(null);
     if (p.params.mode === 'hot' || p.params.mode === 'iced') setBrewMode(p.params.mode);
   };
   const processPaste = async (t: string) => {
@@ -219,17 +221,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       : { title, source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text', params: canonical(np), mode: np.mode,
           ...(pasted!.kind === 'link' && pasted!.url ? { source_url: pasted!.url, source_url_norm: normalizeUrl(pasted!.url), source_label: 'xBloom' } : {}),
           equipment_snapshot: equipment, allow_duplicate: allowDup, change_summary: allowDup ? 'تجربة بنفس إعدادات وصفة موجودة' : null };
+    payload.in_library = inLib;
     const { data, error } = await supabase.rpc('create_recipe', { p: { coffee_id: coffee || null, tags: [], ...payload } });
     if (error) {
       const id = duplicateId(error);
       if (id) { // the very same recipe is already saved: use it instead of asking
-        if (/duplicate_link/.test(error.message) || !allowDup) { toast('عندكم نفس الوصفة، استخدمناها'); setPasted(null); setPickId(id); if (brewAfter) setSheet({ id, view: brewView ?? view, cup: kind === 'ref' ? null : cupUser }); return; }
+        if (/duplicate_link/.test(error.message) || !allowDup) { if (inLib && d.recipes.find(r => r.id === id)?.in_library === false) { await supabase.from('recipes').update({ in_library: true }).eq('id', id); await d.reload(['recipes']); } toast('عندكم نفس الوصفة، استخدمناها'); setPasted(null); setPickId(id); if (brewAfter) setSheet({ id, view: brewView ?? view, cup: kind === 'ref' ? null : cupUser }); return; }
       }
       throw error;
     }
     await d.reload(['recipes', 'versions']);
     const id = data as string;
-    toast(`حفظناها باسم «${title}»`);
+    toast(inLib ? `حفظناها في وصفاتنا باسم «${title}»` : 'سجّلناها في سجل التحضير');
     if (saveOnly) { go(`recipe/${id}`); return; }
     setPasted(null); setForceRef(false); setPickId(id); setNameEdit(null);
     if (brewAfter) setSheet({ id, view: kind === 'pasted' ? view : null, cup: kind === 'pasted' ? cupUser : null });
@@ -264,6 +267,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         : <div className="bp-name"><label htmlFor="bp-name">اسم الوصفة</label>
             <div className="bp-name-in"><input id="bp-name" dir="auto" value={nameShown} maxLength={120} onChange={e => setNameEdit(e.target.value)} /><I.Pencil size={16} /></div>
             {nameEdit === null && <small>{kind === 'pasted' && pasted?.kind === 'link' ? 'الاسم من الرابط، اضغط لتغييره' : 'اسم مقترح، اضغط لتغييره'}</small>}</div>}
+      {kind !== 'ours' && !saveOnly && <label className="bp-lib"><input type="checkbox" checked={inLib} onChange={e => setLibUser(e.target.checked)} /><span>أضفها لوصفاتنا</span><small>{inLib ? '' : 'تنحفظ في سجل التحضير، وتنضاف لو قيّمتها ممتازة'}</small></label>}
       {kind === 'ours' && oursRec && oursRec.mode !== P.mode && <small className="bp-note">الوصفة محفوظة {oursRec.mode === 'iced' ? 'باردة' : 'حارة'}، حوّلناها {P.mode === 'iced' ? 'لبارد' : 'لحار'} لهذا التحضير فقط.</small>}
     </div>}
 

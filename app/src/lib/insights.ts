@@ -49,7 +49,7 @@ export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew;
 
 /** Best recipe for a coffee for me: my best-rated, then partner's, then newest. */
 export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): { recipe: Recipe; why: string }[] {
-  const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at);
+  const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at && r.in_library !== false);
   return rs.map(r => {
     const by = ratingsByUser(d, r.id);
     const mine = by[uid]; const other = Object.entries(by).find(([u]) => u !== uid)?.[1];

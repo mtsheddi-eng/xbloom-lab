@@ -137,7 +137,7 @@ export function RecipesScreen() {
     const ql = q.trim();
     const lastUsed = (r: Recipe) => brewsForRecipe(d, r.id)[0]?.created_at ?? '';
     const myScore = (r: Recipe) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined; return t ? VERDICT_SCORE[t.verdict] : 0; };
-    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at)
+    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at && r.in_library !== false)
       .filter(r => {
         if (taste === 'all' || !d.uid) return true;
         if (taste === 'fav') return d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
@@ -385,6 +385,8 @@ export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?:
         {action(<I.Pencil size={20} />, 'تعديل اسم الوصفة', () => { setMenuOpen(false); setRename(r.title); })}
         {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(r.tags); })}
       </div>
+    {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginTop: 12 }}><I.Info size={18} /><span className="grow">تجربة محفوظة في سجل التحضير، ما هي في «وصفاتنا».</span>
+      <button className="btn sm" disabled={busy} onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'أضفناها لوصفاتنا')}>أضفها لوصفاتنا</button></div>}
     <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
         ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>

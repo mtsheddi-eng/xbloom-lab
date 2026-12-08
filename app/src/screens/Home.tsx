@@ -58,7 +58,7 @@ export function HomeScreen() {
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const lastVersion = useVersion(last?.recipe);
   const available = d.coffees.filter(c => !c.archived_at);
-  const recent = d.recipes.filter(r => !r.archived_at && r.id !== last?.recipe.id).slice(0, 3);
+  const recent = d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.id !== last?.recipe.id).slice(0, 3);
   const low = lowStock(d, prefFor(d.prefs, d.prefs.mode).doseG);
   const quickR = quick ? d.recipes.find(r => r.id === quick) : undefined;
   const quickV = quickR ? d.versions.find(v => v.id === quickR.current_version_id) : undefined;

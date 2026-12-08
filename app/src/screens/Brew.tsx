@@ -188,7 +188,9 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
         ? await supabase.from('tastings').update(row).eq('id', mine.id)
         : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
       if (error) throw error;
-      await d.reload(['tastings']); toast('تم حفظ تقييمك');
+      // an experiment rated «ممتازة» earns its place in «وصفاتنا» by itself
+      if (verdict === 'great' && r && r.in_library === false) { await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا'); }
+      else { await d.reload(['tastings']); toast('تم حفظ تقييمك'); }
       const fb = verdict !== 'great' ? feedbackTweak(desc) : null;
       if (fb) setFix(fb.notes[0]); else onClose();
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
