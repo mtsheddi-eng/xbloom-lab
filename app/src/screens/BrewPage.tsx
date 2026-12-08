@@ -214,15 +214,21 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     return `${autoName} ${n}`;
   };
 
-  const issues = P && (kind !== 'ours' || tuned || edited) ? validate(P) : [];
+  const issues = P ? validate(P) : [];
+  // amounts that can't really brew are stopped here, not just warned about (the machine would take them)
+  const block = !P || !Number.isFinite(P.doseG) || P.doseG <= 0 ? null
+    : P.pours.some(x => Number.isFinite(x.volumeMl) && x.volumeMl < SAFE.minPourMl) ? `فيه صبة أقل من ${SAFE.minPourMl} مل بهذه الكمية. زد الماء أو قلّل الثلج.`
+    : P.mode === 'iced' && P.brewWaterMl / P.doseG < 7 ? `الماء الحار ${P.brewWaterMl} مل قليل على ${P.doseG} غ بن (أقل من 1:7) وما يكفي للاستخلاص. قلّل الثلج أو زد الكوب.`
+    : P.mode === 'hot' && P.brewWaterMl / P.doseG < 8 ? `الماء ${P.brewWaterMl} مل قليل جدًا على ${P.doseG} غ بن (أقل من 1:8). زد الماء أو قلّل البن.`
+    : null;
   const stillMissing = (pasted?.missing ?? []).filter(m => {
     const mm = m.match(/^pours\.(\d+)\.(\w+)$/);
     const v = mm ? (pasted!.params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (pasted!.params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
-  const canGo = kind === 'ours' ? !!oursV && !hasErrors(issues)
+  const canGo = !block && (kind === 'ours' ? !!oursV && !hasErrors(issues)
     : kind === 'pasted' ? !!pasted && !hasErrors(issues) && stillMissing.length === 0
-    : !!sug && !!P && !hasErrors(issues);
+    : !!sug && !!P && !hasErrors(issues));
 
   // ───── paste: one box for an xBloom link or an assistant's reply — taken exactly as it is (no earlier amounts or tuning) ─────
   const acceptPaste = (p: Pasted) => {
@@ -368,7 +374,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <div className="bp-chips" role="radiogroup" aria-label="توزيع الماء الحار والثلج">
           {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={Math.abs(share - v) < 0.03} onClick={() => { touch('share'); setIceShareUser(v); }}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
         </div>
-        {warns.map(w => <small key={w} className="bp-note">{w}</small>)}
+        {!block && warns.map(w => <small key={w} className="bp-note">{w}</small>)}
       </>}
     </div>
 
@@ -395,6 +401,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     {pasted?.warnings.map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
     {kind === 'pasted' && stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. أكمله من «طحنة · حرارة · صبات» فوق، ما نخمّن.</span></div>}
+    {block && <div className="issue error"><I.Alert size={18} /><span>{block}</span></div>}
     {P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
     {near && <div className="card stack">
       <div className="banner info" style={{ display: 'block' }}><b>تشبه وصفة عندكم: «{near.title}»</b>
@@ -433,7 +440,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <small className="muted">التعديل هنا لهذا التحضير فقط، والوصفة الأصلية ما تتغيّر. ينسجّل في التجارب وتقدر تحفظه بعدين.</small>
         {applied.dropped && <small className="bp-note">توزيع صباتك ما يناسب الكمية الجديدة، فرجعناه للمحسوب وأبقينا باقي تعديلاتك.</small>}
         {tasteBlocked && <small className="bp-note">{tasteBlocked.all ? `«${tasteWord}» ما أثّر: ${tasteBlocked.what} من تعديلك اليدوي.` : `«${tasteWord}» أثّر جزئيًا: ${tasteBlocked.what} بقيت على تعديلك اليدوي.`}</small>}
-        {applied.grindHint != null && <small className="bp-note">أبقينا طحنتك {P.grindSize} كما اخترتها. {P.mode === 'iced' ? 'للبارد' : 'للحار'} نقترح عادةً {applied.grindHint}.</small>}
+        {applied.grindHint != null && <small className="bp-note">أبقينا طحنتك {P.grindSize} كما اخترتها. {P.mode === 'iced' ? 'للبارد' : 'للحار'} نقترح عادةً {applied.grindHint}. <button type="button" className="link-btn bp-inline" onClick={() => setOv(o => ({ ...(o ?? {}), grind: { v: applied.grindHint!, mode: P.mode, share: iceShareOf(P) } }))}>تطبيق</button></small>}
         <RecipeEditor value={draft ?? (kind === 'pasted' && !pastedOk ? pasted!.params : P)} onChange={onEdit} />
         {kind === 'ref' && sug && sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>

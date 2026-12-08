@@ -659,3 +659,4 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-cta::before { content: ""; position: absolute; z-index: -1; inset: -14px -18px calc(-1 * (12px + env(safe-area-inset-bottom))) -18px; background: linear-gradient(to bottom, transparent, var(--bg) 14px); pointer-events: none; }
 .bp-cta-space { height: 100px; }
 .rc-tabs { margin-bottom: 10px; }
+.bp-inline { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 700; }

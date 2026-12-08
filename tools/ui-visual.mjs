@@ -310,7 +310,15 @@ if (!EMPTY) {
     const notes = await page.locator('.sheet .bp-note').allInnerTexts();
     if (!notes.some(n => /نقترح عادةً/.test(n))) errors.push(`${W} hand edit: iced grind suggestion missing`);
     if (!notes.some(n => /«قوام» أثّر جزئيًا: الطحن/.test(n))) errors.push(`${W} hand edit: partial taste note missing (${notes.join(' | ')})`);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    { const hint = (notes.find(n => /نقترح عادةً/.test(n)) ?? '').match(/عادةً (\d+)/)?.[1];
+      await page.locator('.sheet .bp-inline', { hasText: 'تطبيق' }).click(); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+      if (!hint || !new RegExp(`طحنة ${hint}`).test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: «تطبيق» did not apply the suggested grind ${hint}`); } }
+  // amounts that can't brew are stopped, not just warned: iced with too little hot water
+  await go('brew?coffee=c3', 'brew_block', async () => {
+    await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.locator('.bp-chips button').nth(4).click();
+    const cup = page.locator('input[aria-label="الكوب بالملّي (ماء + ثلج)"]'); await cup.fill('200'); await cup.blur(); await page.waitForTimeout(250); });
+  if (!(await page.locator('.sticky-cta button').isDisabled()) || !(await page.locator('.issue.error', { hasText: 'قليل' }).count())) errors.push(`${W} block: too little hot water should stop the brew`);
   // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins
   await go('brew?coffee=c2', 'brew_memory');
   { const st = { iced: await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count(), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue(),
