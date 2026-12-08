@@ -65,6 +65,12 @@ function Stepper({ value, unit, label, onChange, step, lo, hi }: { value: number
     <button type="button" className="bp-step-b" aria-label={`${label}: أقل`} onClick={() => go1(value - step)}><I.Minus size={18} /></button>
   </div>;
 }
+/** Header art for «حضّر»: an abstract pour-over machine (body, arm, dripper, cup), drawn in the app's line style. */
+function MachineArt() {
+  return <svg className="bp-head-art" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="20" y="3" width="8" height="26" rx="3" /><path d="M20 7H8.5a2 2 0 0 0-2 2v0.5" /><path d="M5 11.5h9l-2.6 5h-3.8z" />
+    <path d="M7.5 20.5h6v3.5a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z" /><path d="M3.5 29h24.5" /><circle cx="24" cy="10" r="1.3" fill="currentColor" stroke="none" /></svg>;
+}
 const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 const STRENGTH_WORD = { '-1': 'خفيفة', '1': 'قوية' } as const;
 
@@ -390,7 +396,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const warns = P && iced ? icedWarnings(P) : [];
 
   return (<>
-    <div className="topbar">{saveOnly && <button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>}<h1 className="grow">{saveOnly ? 'وصفة جديدة' : 'حضّر'}</h1></div>
+    {saveOnly
+      ? <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
+      : <div className="topbar bp-head"><MachineArt /><h1>حضّر</h1></div>}
 
     <div className="bp-sec bp-first">
       <span className="bp-lbl">المحصول</span>
