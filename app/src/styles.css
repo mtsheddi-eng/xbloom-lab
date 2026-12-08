@@ -617,20 +617,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-card { margin-top: 12px; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; border: 1px solid var(--sand); background: var(--surface); }
 .bp-card.is-iced { background: var(--cold-bg); border-color: #C9DCEB; }
 .bp-card.is-hot { background: var(--hot-bg); border-color: #EBCFC0; }
-.bp-card-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
-.bp-title { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
-.bp-name { display: flex; flex-direction: column; gap: 5px; }
-.bp-name label { font-size: 12.5px; color: var(--text-2); }
 .bp-name-in { display: flex; align-items: center; gap: 8px; min-height: 48px; background: #fff; border: 1.5px solid #9A8B7B; border-radius: 12px; padding: 0 12px; color: var(--primary); }
 .bp-name-in input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: var(--text); padding: 0; }
 .bp-name-in input:focus { outline: none; }
-.bp-name small { font-size: 11.5px; color: var(--text-2); }
 .bp-facts { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 12px; border: 0; border-radius: 11px; background: rgba(255,255,255,.7); font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
-.bp-note { font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.bp-note { display: block; font-size: 12px; color: var(--text-2); line-height: 1.6; }
 .bp-sheet-links { padding-top: 4px; }
 /* حضّر — layout v2: name on top, wide hot/iced, ice split chips, origin flags */
 .bp-card:first-of-type { margin-top: 4px; }
-.bp-tag { font-weight: 700; background: rgba(255,255,255,.7); border-radius: 8px; padding: 2px 9px; font-size: 12px; color: var(--text); }
 .bp-mode.wide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; }
 .bp-mode.wide button { min-height: 38px; font-size: 15px; }
 .bp-cof small.bp-cof-o { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 16px; font-size: 11px; color: var(--text-2); line-height: 1.2; }
@@ -639,12 +633,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .bp-chips button { min-height: 34px; border-radius: 10px; border: 1px solid var(--sand); background: var(--surface); font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer; }
 .bp-chips button[aria-checked="true"] { background: var(--cold-bg); border-color: #A9CBE6; color: var(--cold); font-weight: 700; }
-.bp-hint { font-size: 11.5px; color: var(--text-2); }
-.bp-facts.solo { background: var(--surface); border: 1px solid var(--sand); width: 100%; }
-.bp-lib { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--text); cursor: pointer; }
-.bp-lib input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
-.bp-lib small { flex-basis: 100%; font-size: 11.5px; color: var(--text-2); }
-.bp-lib small:empty { display: none; }
 .bp-basis { margin-inline-start: 6px; font-size: 10.5px; background: var(--sand-2); border-radius: 6px; padding: 1px 6px; color: var(--text-2); }
 /* حضّر — v3: no big card; one small recipe line after strength/taste; steady selection ring; the button never sits on content */
 .bp-first { margin-top: 2px; }
@@ -660,3 +648,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-cta-space { height: 100px; }
 .rc-tabs { margin-bottom: 10px; }
 .bp-inline { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 700; }
+/* narrow phones (≤ 360px): nothing may push the page sideways */
+.topbar .brand { min-width: 0; flex: 1 1 auto; }
+.topbar .brand .t { min-width: 0; }
+.bp-amounts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.bp-step { min-width: 0; }
+@media (max-width: 360px) {
+  .bp-step { padding: 4px; gap: 2px; }
+  .bp-step-b { width: 32px; height: 32px; }
+  .bp-step-v input { font-size: 19px; }
+}
+.topbar > .row { flex: none; }
+@media (max-width: 380px) { .coffee-strip { margin-inline: -14px; padding-inline: 14px; } }

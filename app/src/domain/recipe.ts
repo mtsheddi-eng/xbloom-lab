@@ -183,6 +183,9 @@ export function canonical(p: RecipeParams): RecipeParams {
   };
 }
 
+/** Same recipe in substance: key order (the database reorders JSON keys) or a fresh copy never count as a change. */
+export const sameParams = (a: RecipeParams, b: RecipeParams) => a === b || JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
 // Scaling and hot ↔ iced live in ./brew.ts (one engine for every screen).
 
 /** Quantity helper: change one of dose/water/ratio while one other is locked. */

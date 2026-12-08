@@ -8,7 +8,7 @@ import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
-import { hasErrors, validate, type RecipeParams } from '../domain/recipe';
+import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
 import { feedbackTweak } from '../domain/refEngine';
 import { BrewPlan, useBrewView } from './BrewPlan';
@@ -20,13 +20,16 @@ import { BrewPlan, useBrewView } from './BrewPlan';
 /** `params`: this brew's version of the recipe (other amount and/or hot ↔ iced), worked out on the recipe page.
  *  Opened without it (home, coffee page), the sheet offers the same switch and starts on the user's own preferred mode.
  *  Either way the saved recipe stays unchanged; xBloom gets exactly what is shown. */
-export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe; version: Version; params?: RecipeParams; onClose: () => void }) {
+export function BrewSheet({ recipe, version, params, onClose, inPage }: { recipe: Recipe; version: Version; params?: RecipeParams; onClose: () => void; inPage?: () => void }) {
   const d = useStore();
   const plan = useBrewView(version.params, params ? undefined : d.prefs.mode, prefFor(d.prefs, 'iced').iceShare);
-  const P = params ?? plan.P ?? version.params;
+  // a passed recipe that is the saved one in substance (key order, a fresh copy) is the saved one: same xBloom link, no resize name
+  const P0 = params ?? plan.P ?? version.params;
+  const same = sameParams(P0, version.params);
+  const P = same ? version.params : P0;
   const brewId = useRef(crypto.randomUUID());
   const starting = useRef(false);
-  const scaled = P !== version.params;
+  const scaled = !same;
   const toast = useToast();
   const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
@@ -98,7 +101,7 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
           </details>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div> : plan.P && <BrewPlan orig={version.params} {...plan} P={plan.P} showSteps />}
-        {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
+        {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>

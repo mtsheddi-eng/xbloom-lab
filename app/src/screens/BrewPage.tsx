@@ -134,6 +134,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coffee, d.prefsLoaded]);
 
+  // the recipe the page chose by itself is pinned: later ranking changes (a new rating, hot ↔ iced) never swap it under my edits
+  useEffect(() => { if (!pickId && !pasted && !forceRef && !saveOnly && ours[0]) setPickId(ours[0].recipe.id); }, [pickId, pasted, forceRef, saveOnly, ours]);
   const pickedRec: Recipe | undefined = pickId ? d.recipes.find(x => x.id === pickId) : undefined;
   const kind: 'pasted' | 'ours' | 'ref' = pasted ? 'pasted' : saveOnly ? 'ref' : pickedRec ? 'ours' : forceRef ? 'ref' : ours.length ? 'ours' : 'ref';
   const oursRec = kind === 'ours' ? (pickedRec ?? ours[0]?.recipe) : undefined;
@@ -470,7 +472,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </div>
     </Sheet>
 
-    {sheet && sheetRec && sheetVer && sheetP && <BrewSheet recipe={sheetRec} version={sheetVer} params={sheetP} onClose={() => setSheet(null)} />}
+    {sheet && sheetRec && sheetVer && sheetP && <BrewSheet inPage={() => setChangeOpen(true)} recipe={sheetRec} version={sheetVer} params={sheetP} onClose={() => setSheet(null)} />}
     <CoffeeForm open={newCoffee !== false} onClose={() => setNewCoffee(false)} initialPaste={newCoffee || undefined}
       onCreated={id => { coffeeTouched.current = true; setCoffee(id); toast('تمت إضافة المحصول واختياره'); }} />
   </>);

@@ -278,6 +278,10 @@ if (!EMPTY) {
     await cup.blur(); await page.waitForTimeout(250);
     const g1 = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g1 !== g0) errors.push(`${W} brew: changing ml changed grams (${g0}→${g1})`);
     if ((await cup.inputValue()) !== '300') errors.push(`${W} brew: cup 300 not applied`); }
+  // the recipe the page picked by itself stays when switching hot ↔ iced (no silent swap under my edits)
+  await go('brew?coffee=c1', 'brew_pin');
+  { const t0 = await page.locator('.bp-line-t b').innerText(); await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.waitForTimeout(250);
+    if ((await page.locator('.bp-line-t b').innerText()) !== t0) errors.push(`${W} pin: recipe changed when switching to iced`); }
   // strength on a saved recipe tunes THAT recipe; back to medium gives it back exactly
   await go('brew?coffee=c1', 'brew_ours2');
   { const title0 = await page.locator('.bp-line-t b').innerText(), facts0 = await page.locator('.bp-facts').innerText(), cup0 = await page.locator('input[aria-label="الماء بالملّي"]').inputValue();
@@ -307,6 +311,7 @@ if (!EMPTY) {
     if (!/طحنة 70/.test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: typed grind should stay when switching to iced`);
     await page.locator('.bp-tastes button', { hasText: 'قوام' }).click(); await page.waitForTimeout(250);
     await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/${W}_handedit_sheet.png` });
     const notes = await page.locator('.sheet .bp-note').allInnerTexts();
     if (!notes.some(n => /نقترح عادةً/.test(n))) errors.push(`${W} hand edit: iced grind suggestion missing`);
     if (!notes.some(n => /«قوام» أثّر جزئيًا: الطحن/.test(n))) errors.push(`${W} hand edit: partial taste note missing (${notes.join(' | ')})`);
@@ -318,6 +323,7 @@ if (!EMPTY) {
   await go('brew?coffee=c3', 'brew_block', async () => {
     await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.locator('.bp-chips button').nth(4).click();
     const cup = page.locator('input[aria-label="الكوب بالملّي (ماء + ثلج)"]'); await cup.fill('200'); await cup.blur(); await page.waitForTimeout(250); });
+  await page.screenshot({ path: `${OUT}/${W}_quality.png`, fullPage: true });
   // brew-quality issues are notes only: the brew stays possible
   if ((await page.locator('.sticky-cta button').isDisabled()) || !(await page.locator('.bp-note', { hasText: 'قليل' }).count())) errors.push(`${W} quality: little hot water should warn, not stop the brew`);
   // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins

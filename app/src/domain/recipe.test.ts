@@ -197,3 +197,14 @@ describe('pour count limit (9 entries, bloom included)', () => {
     expect(check(mk(10) as never)).toContain('pours_invalid');
   });
 });
+
+import { sameParams } from './recipe';
+describe('same recipe in substance', () => {
+  it('a copy with the keys in another order (as the database returns it) is the same; a real change is not', () => {
+    const a = { ...blankRecipe({ mode: 'hot' }), doseG: 18, brewWaterMl: 288, grindSize: 62, grindRpm: 80 } as RecipeParams;
+    const reordered = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(a).reverse()))) as RecipeParams;
+    reordered.pours = a.pours.map(x => Object.fromEntries(Object.entries(x).reverse())) as RecipeParams['pours'];
+    expect(sameParams(a, reordered)).toBe(true);
+    expect(sameParams(a, { ...a, grindSize: 63 })).toBe(false);
+  });
+});
