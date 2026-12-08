@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, DESCRIPTORS, fmtG, relTime, VERDICT_AR } from '../lib/insights';
@@ -24,6 +24,8 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
   const d = useStore();
   const plan = useBrewView(version.params, params ? undefined : d.prefs.mode, prefFor(d.prefs, 'iced').iceShare);
   const P = params ?? plan.P ?? version.params;
+  const brewId = useRef(crypto.randomUUID());
+  const starting = useRef(false);
   const scaled = P !== version.params;
   const toast = useToast();
   const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
@@ -61,20 +63,22 @@ export function BrewSheet({ recipe, version, params, onClose }: { recipe: Recipe
 
   const start = async (opened = false) => {
     if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
-    setBusy(true);
+    if (starting.current) return;            // a second tap while the first is on its way
+    starting.current = true; setBusy(true);
     try {
       const eq = d.equipment.find(e => e.is_default) ?? null;
       const { error } = await supabase.from('brew_sessions').insert({
+        id: brewId.current,                  // one id per press of this sheet: a retry or double tap can't log the same brew twice
         household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
         dose_g: P.doseG,
         // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
         equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled } },
       });
-      if (error) throw error;
+      if (error && error.code !== '23505') throw error;
       await d.reload(['brews']);
       toast('سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.');
       setTimeout(() => { onClose(); go('home'); }, opened ? 150 : 0);
-    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
+    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); starting.current = false; }
   };
 
   // proven different in xBloom (read back, fields differ) → no brewing from here; could not read back → said plainly, never shown as a match

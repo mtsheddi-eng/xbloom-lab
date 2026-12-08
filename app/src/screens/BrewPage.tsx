@@ -47,6 +47,7 @@ function Stepper({ value, unit, label, onChange, step, lo, hi }: { value: number
 }
 const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 const STRENGTH_WORD = { '-1': 'خفيفة', '1': 'قوية' } as const;
+const choiceKey = (c: string, mode: string, dose: number | null, share: number | null, s: number, g: string) => JSON.stringify([c, mode, dose, share, s, g]);
 
 /** «حضّر»: coffee, amounts, hot/iced, strength + taste, then one small line for the recipe in use. Every brew is logged as an experiment
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
@@ -87,6 +88,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
+  const [restoredEdit, setRestoredEdit] = useState<{ key: string; params: RecipeParams } | null>(null); // my hand edits of a suggestion, from memory
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; view: BrewView | null; cup: number | null } | null>(null);
 
@@ -109,12 +111,15 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     memoRun.current = coffee;
     const first = !coffeeTouched.current;
     if (!first) { baseTouched.current = false; setPickId(null); setPasted(null); setForceRef(false); }
-    let m: BrewMemo | undefined = !saveOnly && coffee ? d.prefs.lastBrew?.[coffee] : undefined;
-    if (m && d.uid) { // a brew I said needs work is not brought back
-      const bs = new Set(d.brews.filter(b => b.recipe_id === m!.resultId).map(b => b.id));
+    const m: BrewMemo | undefined = !saveOnly && coffee ? d.prefs.lastBrew?.[coffee] : undefined;
+    // I said the last one needs work: keep all my choices, but let the smart pick (and what it learned from my rating) choose the recipe again
+    let keepBase = !!m;
+    if (m && d.uid && m.base.kind !== 'ref') {
+      const bs = new Set(d.brews.filter(b => b.recipe_id === m.resultId).map(b => b.id));
       const t = d.tastings.filter(x => x.user_id === d.uid && bs.has(x.brew_session_id)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-      if (t?.verdict === 'needs_work') m = undefined;
+      if (t?.verdict === 'needs_work') keepBase = false;
     }
+    setRestoredEdit(m?.base.kind === 'ref' && m.edited ? { key: choiceKey(coffee, m.mode, m.doseG, m.iceShare, m.strength, m.goal), params: m.edited as RecipeParams } : null);
     const T = touched.current;
     if (!T.has('mode') && m) setBrewMode(m.mode);
     if (!T.has('dose')) setDoseUser(m?.doseG ?? null);
@@ -122,7 +127,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (!T.has('share')) setIceShareUser(m?.iceShare ?? null);
     if (!T.has('strength')) setStrength(m?.strength ?? 0);
     if (!T.has('goal')) setGoal((m?.goal as Goal) ?? 'متوازنة');
-    if (m && !baseTouched.current) {
+    if (m && keepBase && !baseTouched.current) {
       if (m.base.kind === 'ours') { const id = m.base.id; if (d.recipes.some(r => r.id === id && !r.archived_at)) setPickId(id); }
       else if (m.base.kind === 'ref') setForceRef(true);
       else setPasted(m.base.p as Pasted);
@@ -159,12 +164,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const chosen = (b: RecipeParams) => { const v = derive(b, view); return tuned ? tune(v, { coffee: prof, strength: cupUser != null ? 0 : strength, goal }).params : v; };
     if (kind === 'ours') p = oursV ? chosen(oursV.params) : null;
     else if (kind === 'pasted') p = pasted ? (pastedOk ? chosen(pasted.params) : pasted.params) : null;
-    else { p = sug ? (paramsKey === sugKey ? params : sug.params) : null;
+    else { p = sug ? (paramsKey === sugKey && params !== sug.params ? params : restoredEdit && restoredEdit.key === choiceKey(coffee, brewMode, doseUser, iceShareUser, strength, goal) ? restoredEdit.params : sug.params) : null;
       // a reference that is iced already keeps its own split unless I chose one here
       if (p && p.mode === 'iced' && iceShareUser != null && Math.abs(iceShareOf(p) - iceShareUser) > 0.01) p = withIceShare(p, iceShareUser); }
     return p && cupUser != null && Number.isFinite(p.doseG) ? withCup(p, cupUser) : p;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, oursV, pasted, pastedOk, sug, params, paramsKey, sugKey, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof]);
+  }, [kind, oursV, pasted, pastedOk, sug, params, paramsKey, sugKey, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof, restoredEdit, coffee]);
 
   const cupNow = P ? cupMl(P) : Math.round(refDose * mineNow.cupMl / Math.max(1, mineNow.doseG));
   const doseNow = P?.doseG ?? refDose;
@@ -247,7 +252,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const remember = (resultId: string) => {
     if (saveOnly || !coffee) return;
     const base: BrewMemo['base'] = kind === 'ours' && oursRec ? { kind: 'ours', id: oursRec.id } : kind === 'pasted' && pasted ? { kind: 'pasted', p: pasted } : { kind: 'ref' };
-    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString() };
+    // hand edits of a suggestion (grind, temperature, pours…) are kept as they are and only used while the same choices stand — never tuned again
+    const handEdited = kind === 'ref' && sug && P ? (paramsKey === sugKey && params !== sug.params ? params : restoredEdit && restoredEdit.key === choiceKey(coffee, brewMode, doseUser, iceShareUser, strength, goal) ? restoredEdit.params : null) : null;
+    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(handEdited ? { edited: handEdited } : {}) };
     void d.savePrefs({ lastBrew: { ...(d.prefs.lastBrew ?? {}), [coffee]: memo } }).catch(() => undefined);
   };
   const commit = (allowDup = false, sure = false) => run(async () => {

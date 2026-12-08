@@ -144,7 +144,7 @@ export function RecipesScreen() {
     const ql = q.trim();
     const lastUsed = (r: Recipe) => brewsForRecipe(d, r.id)[0]?.created_at ?? '';
     const myScore = (r: Recipe) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined; return t ? VERDICT_SCORE[t.verdict] : 0; };
-    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at && (tab === 'exp' ? r.in_library === false : r.in_library !== false))
+    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at && r.in_library !== false)
       .filter(r => {
         if (taste === 'all' || !d.uid) return true;
         if (taste === 'fav') return d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
@@ -161,6 +161,14 @@ export function RecipesScreen() {
       .sort((a, b) => (myScore(b) - myScore(a)) || lastUsed(b).localeCompare(lastUsed(a)) || b.created_at.localeCompare(a.created_at));
   }, [d, q, taste, mode, archived, tab]);
   const filtered = taste !== 'all' || mode !== 'all' || !!q;
+  // «التجارب»: every real brew (its own date, person, rating), newest first; many brews can share one recipe
+  const log = useMemo(() => {
+    if (tab !== 'exp') return [];
+    const ql = q.trim();
+    return d.brews.filter(b => b.status !== 'cancelled').map(b => ({ b, r: d.recipes.find(x => x.id === b.recipe_id) }))
+      .filter(({ r }) => !!r && (!ql || matches(ql, haystack([r.title, d.coffees.find(c => c.id === r.coffee_id)?.name]))))
+      .sort((a, z) => z.b.created_at.localeCompare(a.b.created_at)).slice(0, 200);
+  }, [tab, d.brews, d.recipes, d.coffees, q]);
 
   return (<>
     <div className="topbar">
@@ -173,22 +181,31 @@ export function RecipesScreen() {
     {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <div className="chips scroll hscroll filters" role="group" aria-label="الفلاتر">
+      {tab === 'lib' && <div className="chips scroll hscroll filters" role="group" aria-label="الفلاتر">
         <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />حار</button>
         <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />بارد</button>
         <span className="sep" aria-hidden />
         {([['fav', 'المفضلة'], ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
           <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} aria-pressed={taste === k} onClick={() => setTaste(taste === k ? 'all' : k)}>
             {k === 'fav' && <I.Star size={15} filled={taste === 'fav'} />}{l}</button>)}
-      </div>
-      {filtered && <div className="row between small muted" style={{ margin: '-2px 2px 8px' }}><span><span className="num">{list.length}</span> وصفة</span>
+      </div>}
+      {tab === 'lib' && filtered && <div className="row between small muted" style={{ margin: '-2px 2px 8px' }}><span><span className="num">{list.length}</span> وصفة</span>
         <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></div>}
     </>}
-    {list.length === 0
+    {tab === 'exp' && !archived
+      ? (log.length === 0
+        ? <Empty icon={<I.Dripper size={28} />} title={q ? 'لا توجد نتائج' : 'ما فيه تجارب بعد'} text={q ? undefined : 'كل تحضير يتسجّل هنا بتاريخه وتقييمه. الوصفة الواحدة تجمع تجاربها، والممتازة تنتقل لوصفاتنا لحالها.'} />
+        : <div className="stack" style={{ gap: 8 }}>{log.map(({ b, r }) => {
+            const who = d.profileOf(b.created_by); const mine = d.tastings.filter(t => t.brew_session_id === b.id);
+            const v = mine.find(t => t.user_id === b.created_by) ?? mine[0];
+            return <button key={b.id} className="pick-row" onClick={() => go(`recipe/${r!.id}`)}>
+              <Avatar p={who} /><span className="grow" style={{ minWidth: 0 }}><b className="small ellipsis" dir="auto" style={{ display: 'block' }}>{r!.title}</b>
+                <span className="small muted">{relTime(b.created_at)} · {v ? VERDICT_AR[v.verdict] : b.status === 'pending' ? 'لم يتأكد بعد' : 'بانتظار التقييم'}{r!.in_library === false ? ' · غير محفوظة' : ''}</span></span><I.Chevron size={16} /></button>;
+          })}</div>)
+      : list.length === 0
       ? (d.recipes.length === 0
         ? <Empty icon={<I.RecipeCard size={28} />} title="مكتبة الوصفات فاضية" text="الصق وصفة من مساعدك، أو احفظ رابط، أو اكتبها بنفسك."><button className="btn primary" onClick={() => go('recipes/new')}><I.Plus size={18} />أضف أول وصفة</button></Empty>
         : archived ? <Empty icon={<I.Archive size={28} />} title="ما فيه وصفات مؤرشفة" />
-        : tab === 'exp' && !filtered ? <Empty icon={<I.Dripper size={28} />} title="ما فيه تجارب بعد" text="كل تحضير من «حضّر» يتسجّل هنا، والممتازة تنتقل لوصفاتنا لحالها." />
         : <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب تغيير الفلاتر." />)
       : list.map(r => <RecipeCard key={r.id} r={r} />)}
   </>);
