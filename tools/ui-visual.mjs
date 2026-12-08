@@ -300,6 +300,17 @@ if (!EMPTY) {
     if ((await page.locator('.bp-chips button[aria-checked=true]').count()) !== 1) errors.push(`${W} iced: exactly one split chip should be selected`); }
   await overflowCheck('brew_ref_iced');
   await page.screenshot({ path: `${OUT}/${W}_ref_iced.png`, fullPage: true });
+  // what is shown is what is saved (and so sent): strong + fruity, iced
+  { await page.locator('.bp-seg3 button', { hasText: 'قوية' }).click(); await page.locator('.bp-tastes button', { hasText: 'فاكهية' }).click(); await page.waitForTimeout(250);
+    const shown = { dose: Number(await page.locator('input[aria-label="البن بالجرام"]').inputValue()), hot: parseInt(await page.locator('.bp-split .hotw b').innerText()), ice: parseInt(await page.locator('.bp-split .ice b').innerText()) };
+    const reqP = page.waitForRequest(r => r.url().includes('/rpc/create_recipe'), { timeout: 4000 }).catch(() => null);
+    await page.click('.sticky-cta button'); const rq = await reqP;
+    const sent = rq ? JSON.parse(rq.postData() || '{}').p?.params : null;
+    if (!sent) errors.push(`${W} ref iced: create_recipe not called`);
+    else { if (sent.doseG !== shown.dose || sent.brewWaterMl !== shown.hot || sent.iceG !== shown.ice) errors.push(`${W} ref iced: shown ${JSON.stringify(shown)} ≠ saved ${sent.doseG}/${sent.brewWaterMl}/${sent.iceG}`);
+      if (sent.pours.reduce((s, x) => s + x.volumeMl, 0) !== sent.brewWaterMl) errors.push(`${W} ref iced: pours ≠ hot water`);
+      if (JSON.parse(rq.postData()).p.in_library !== false) errors.push(`${W} ref iced: suggested recipe should go to the brew log only`); }
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
   if (!(await page.locator('.sheet').count())) errors.push(`${W} brew: details sheet not opened`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);

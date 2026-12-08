@@ -10,6 +10,7 @@
 //   8. say briefly what it is based on — only what the saved data actually says.
 
 import { cupMl, iceShareOf, scale, toHot, toIced } from './brew';
+import { tune, type Learned, type TuneNote } from './tune';
 import { norm, originOf } from './origin';
 import { API_RANGES, SAFE, canonical, type Pour, type PourPattern, type RecipeParams } from './recipe';
 
@@ -177,6 +178,7 @@ export interface Suggestion {
   refs: RankedRef[];       // what it was built from (top first)
   label: string;           // one line: what it is based on + match level
   notes: string[];         // short list of adjustments made
+  noteBasis?: TuneNote[];  // the strength / taste / tastings part, each with its basis
   baseRecipeId: string | null;
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -214,14 +216,6 @@ export function generalBaseline(tp: Profile, doseG: number): { params: RecipePar
 }
 
 interface Tweak { temp: number; grind: number; ratio: number; bloomPause: number }
-const GOAL_TWEAK: Record<Goal, Tweak & { note: string }> = {
-  'متوازنة': { temp: 0, grind: 0, ratio: 0, bloomPause: 0, note: '' },
-  'حلاوة أكثر': { temp: 1, grind: -1, ratio: 0, bloomPause: 5, note: 'للحلاوة: حرارة +1 وطحن أنعم قليلًا' },
-  'فاكهية': { temp: 1, grind: 0, ratio: 0.5, bloomPause: 0, note: 'للفاكهية: حرارة +1 ونسبة أعلى قليلًا' },
-  'قوام أعلى': { temp: 0, grind: -2, ratio: -1, bloomPause: 0, note: 'للقوام: نسبة أقل وطحن أنعم' },
-  'حموضة أقل': { temp: 1, grind: -2, ratio: 0, bloomPause: 0, note: 'لحموضة أقل: استخلاص أعلى (طحن أنعم وحرارة +1)' },
-  'وضوح': { temp: 0, grind: 2, ratio: 0.5, bloomPause: 0, note: 'للوضوح: طحن أخشن ونسبة أعلى قليلًا' },
-};
 /** What the user's own last tasting of the base recipe said → small, capped corrections. */
 function ratingTweak(desc: string[]): Tweak & { notes: string[] } {
   const t = { temp: 0, grind: 0, ratio: 0, bloomPause: 0, notes: [] as string[] };
@@ -270,16 +264,22 @@ function fit(p: RecipeParams): RecipeParams {
 export function suggest(input: {
   target: RefCoffee; coffees: RefCoffee[]; recipes: RefRecipe[]; tastings: RefTasting[]; uid: string;
   doseG: number; goal?: Goal; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number;
+  learned?: Learned | null;                                  // this person's tastings of this coffee in this mode
+  base?: { id: string; title: string; params: RecipeParams }; // customise a saved recipe instead of picking references
 }): Suggestion {
   const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
   const goal = input.goal ?? 'متوازنة';
   const tp = profileOf(input.target);
   const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid, input.mode);
   const notes: string[] = [];
-  let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string;
+  let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string; let noteBasis: TuneNote[] = [];
 
   const top = ranked[0];
-  if (top && top.level === 'same') {
+  if (input.base) {
+    basis = 'reference';
+    params = scale(input.base.params, doseG);
+    label = `مخصّصة من «${input.base.title}»`;
+  } else if (top && top.level === 'same') {
     basis = 'reference'; used = [top];
     const p = top.recipe.params!;
     params = scale(p, doseG);
@@ -327,27 +327,13 @@ export function suggest(input: {
     notes.push('حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن');
   }
 
-  // taste goal, strength, then the user's own feedback on the base recipe
-  const tw: Tweak = { temp: 0, grind: 0, ratio: 0, bloomPause: 0 };
-  const g = GOAL_TWEAK[goal]; if (g.note) { add(tw, g); notes.push(g.note); }
-  if (input.strength === 1) { tw.ratio -= 1; notes.push('أقوى: نسبة أقل بدرجة'); }
-  if (input.strength === -1) { tw.ratio += 1; notes.push('أخف: نسبة أعلى بدرجة'); }
-  const mine = used[0]?.mine;
-  if (mine?.descriptors.length) { const rt = ratingTweak(mine.descriptors); add(tw, rt); notes.push(...rt.notes); }
-  tw.grind = clamp(tw.grind, -4, 4); tw.temp = clamp(tw.temp, -3, 3); tw.ratio = clamp(tw.ratio, -1.5, 1.5);
-  if (tw.ratio) {
-    if (params.mode === 'iced') { const share = iceShareOf(params); const h = toHot(params); params = toIced(resize(h, doseG, h.brewWaterMl / doseG + tw.ratio), share); }
-    else params = resize(params, doseG, params.brewWaterMl / params.doseG + tw.ratio);
-  }
-  params = {
-    ...params, grindSize: params.grindSize + tw.grind,
-    pours: params.pours.map((x, i) => ({ ...x, temperatureC: x.temperatureC + tw.temp, pauseAfterS: i === 0 ? x.pauseAfterS + tw.bloomPause : x.pauseAfterS })),
-  };
-  if (mine?.verdict === 'great' && !mine.descriptors.length && basis === 'reference') notes.push('قيّمت المرجع «ممتازة» — أبقيناه كما هو');
+  // strength (concentration) and taste (extraction) from the fixed base, then this person's own tastings of this coffee
+  const t = tune(params, { coffee: tp, strength: input.strength, goal, learned: input.learned });
+  params = t.params; notes.push(...t.notes.map(n => n.text));
+  noteBasis = t.notes;
 
-  return { params: fit(params), basis, refs: used, label, notes, baseRecipeId: used[0]?.recipe.id ?? null };
+  return { params: fit(params), basis, refs: used, label, notes, noteBasis, baseRecipeId: input.base?.id ?? used[0]?.recipe.id ?? null };
 }
-const add = (a: Tweak, b: Tweak) => { a.temp += b.temp; a.grind += b.grind; a.ratio += b.ratio; a.bloomPause += b.bloomPause; };
 
 function describeShared(r: RankedRef, tp: Profile): string {
   const out: string[] = [];

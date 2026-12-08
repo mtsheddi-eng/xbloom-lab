@@ -68,6 +68,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
   const [pickId, setPickId] = useState<string | null>(null);
   const [nameEdit, setNameEdit] = useState<string | null>(null);
+  const [tuneFrom, setTuneFrom] = useState<{ id: string; title: string; params: RecipeParams } | null>(null); // customise this saved recipe
   const [libUser, setLibUser] = useState<boolean | null>(null);   // «أضفها لوصفاتنا»: null = default (pasted yes, suggested no)
   const [params, setParams] = useState<RecipeParams>(() => blankRecipe(d.prefs));
   const [paramsKey, setParamsKey] = useState('');
@@ -94,7 +95,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     [coffee, brewMode, d.recipes, d.brews, d.tastings, d.uid, saveOnly]);
   const others = useMemo(() => saveOnly ? [] : d.recipes.filter(x => !x.archived_at && x.in_library !== false && x.kind === 'structured' && x.current_version_id && !ours.some(o => o.recipe.id === x.id))
     .sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)), [d.recipes, ours, saveOnly]);
-  useEffect(() => { setPickId(null); setNameEdit(null); if (coffeeTouched.current) { setForceRef(false); setStrength(0); setGoal('متوازنة'); setCupUser(null); } }, [coffee]);
+  useEffect(() => { setPickId(null); setNameEdit(null); setTuneFrom(null); if (coffeeTouched.current) { setForceRef(false); setStrength(0); setGoal('متوازنة'); setCupUser(null); } }, [coffee]);
 
   const pickedRec: Recipe | undefined = pickId ? d.recipes.find(x => x.id === pickId) : undefined;
   const kind: 'pasted' | 'ours' | 'ref' = pasted ? 'pasted' : saveOnly ? 'ref' : pickedRec ? 'ours' : forceRef ? 'ref' : ours.length ? 'ours' : 'ref';
@@ -105,9 +106,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const mineNow = prefFor(d.prefs, brewMode);
   const refDose = doseUser ?? mineNow.doseG;
   const refDoseOk = refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG;
-  const sug = useMemo(() => kind === 'ref' && coffeeObj ? suggestFor(d, coffeeObj.id, refDoseOk, goal, { mode: brewMode, strength: cupUser != null ? 0 : strength, ...(iceShareUser != null ? { iceShare: iceShareUser } : {}) }) : null,
+  const sug = useMemo(() => kind === 'ref' && coffeeObj ? suggestFor(d, coffeeObj.id, refDoseOk, goal, { mode: brewMode, strength: cupUser != null ? 0 : strength, ...(iceShareUser != null ? { iceShare: iceShareUser } : {}), ...(tuneFrom ? { base: tuneFrom } : {}) }) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kind, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, refDoseOk, goal, brewMode, strength, cupUser, iceShareUser]);
+    [kind, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, refDoseOk, goal, brewMode, strength, cupUser, iceShareUser, tuneFrom]);
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
   useEffect(() => { if (!sug) return; setParams(sug.params); setParamsKey(sugKey); setConflict(null); setNear(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,7 +132,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const doseNow = P?.doseG ?? refDose;
   const setDose = (g: number) => { setCupUser(null); setDoseUser(Math.max(SAFE.doseG.min, Math.min(SAFE.doseG.max, r1(g)))); };
   const setCup = (ml: number) => { setCupUser(Math.round(ml)); if (kind === 'ref') setStrength(0); };
-  const toRef = () => { if (kind !== 'ref') { setForceRef(true); setPickId(null); setNameEdit(null); } };
+  // from a saved recipe: customise THAT recipe (it stays as saved; the result is a new one)
+  const toRef = () => { if (kind !== 'ref') { if (kind === 'ours' && oursRec && oursV) setTuneFrom({ id: oursRec.id, title: oursRec.title, params: oursV.params }); setForceRef(true); setPickId(null); setNameEdit(null); } };
   const pickStrength = (v: -1 | 0 | 1) => { if (kind !== 'ref' && v === 0) return; setCupUser(null); setStrength(v); toRef(); };
   const pickTaste = (g: Goal) => { const next = kind === 'ref' && goal === g ? 'متوازنة' : g; if (kind !== 'ref' && next === 'متوازنة') return; setGoal(next); toRef(); };
   const tasteWord = TASTE_TILES.find(([g]) => g === goal)?.[1];
@@ -234,7 +236,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const id = data as string;
     toast(inLib ? `حفظناها في وصفاتنا باسم «${title}»` : 'سجّلناها في سجل التحضير');
     if (saveOnly) { go(`recipe/${id}`); return; }
-    setPasted(null); setForceRef(false); setPickId(id); setNameEdit(null);
+    setPasted(null); setForceRef(false); setTuneFrom(null); setStrength(0); setGoal('متوازنة'); setPickId(id); setNameEdit(null);
     if (brewAfter) setSheet({ id, view: kind === 'pasted' ? view : null, cup: kind === 'pasted' ? cupUser : null });
     setDetailsOpen(false);
   });
@@ -365,7 +367,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
         </div>}
-        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => <li key={n}>{n}</li>)}</ul>}
+        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
         <div className="row between bp-sheet-links">
           <button type="button" className="link-btn" onClick={() => kind === 'pasted' ? setPasted(p => p ? { ...p, params: p.orig } : p) : (sug && setParams(sug.params))}>رجّع الأصل</button>
           {!saveOnly && <button type="button" className="link-btn" disabled={busy || !canGo} onClick={() => void commit(false)}>احفظها بدون تحضير</button>}
@@ -375,15 +377,15 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="غيّر الوصفة">
       <div className="stack" role="radiogroup" aria-label="الوصفة" style={{ gap: 8 }}>
-        {coffeeObj && <button type="button" role="radio" aria-checked={kind === 'ref'} className={`pick-row ${kind === 'ref' ? 'on' : ''}`} onClick={() => { setForceRef(true); setPickId(null); setPasted(null); setNameEdit(null); setChangeOpen(false); }}>
+        {coffeeObj && <button type="button" role="radio" aria-checked={kind === 'ref'} className={`pick-row ${kind === 'ref' ? 'on' : ''}`} onClick={() => { setForceRef(true); setTuneFrom(null); setPickId(null); setPasted(null); setNameEdit(null); setChangeOpen(false); }}>
           <span className="dot" /><span className="grow"><b>مقترحة جديدة</b><span className="small muted">نبنيها لهذا المحصول من وصفاتكم وتقييماتكم</span></span></button>}
         {ours.map((x, i) => <OurRow key={x.recipe.id} r={x.recipe} on={kind === 'ours' && oursRec?.id === x.recipe.id} note={i === 0 ? `الأنسب لك — ${x.why}` : x.why}
-          onPick={() => { setPickId(x.recipe.id); setForceRef(false); setPasted(null); setNameEdit(null); setChangeOpen(false); }} />)}
+          onPick={() => { setPickId(x.recipe.id); setForceRef(false); setTuneFrom(null); setPasted(null); setNameEdit(null); setChangeOpen(false); }} />)}
         {others.length > 0 && <details className="fold" open={!ours.length}>
           <summary><span>{ours.length ? 'وصفات محاصيل ثانية' : 'وصفاتكم'}</span><span className="grow" /><b className="num">{others.length}</b><I.Chevron size={16} /></summary>
           <div className="stack" style={{ gap: 8, paddingBottom: 6 }}>
             {others.map(x => <OurRow key={x.id} r={x} withCoffee on={kind === 'ours' && oursRec?.id === x.id}
-              onPick={() => { setPickId(x.id); setForceRef(false); setPasted(null); setNameEdit(null); setChangeOpen(false); }} />)}
+              onPick={() => { setPickId(x.id); setForceRef(false); setTuneFrom(null); setPasted(null); setNameEdit(null); setChangeOpen(false); }} />)}
           </div>
         </details>}
       </div>

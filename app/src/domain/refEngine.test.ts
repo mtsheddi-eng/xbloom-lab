@@ -97,10 +97,11 @@ describe('suggest', () => {
       { recipe_id: 'b', user_id: 'u1', verdict: 'ok', descriptors: ['حامضة بزيادة'], created_at: '2026-12-02' }];
     const ranked = rankReferences(C.guji, coffees, recipes, ts, 'u1');
     expect(ranked[0].recipe.id).toBe('b');
+    // one tasting of another recipe no longer moves the suggestion; learning needs two that agree, for this coffee + mode
     const s = suggest({ target: C.guji, coffees, recipes, tastings: ts, uid: 'u1', doseG: 15 });
-    expect(s.params.grindSize).toBe(64);            // finer by 2
-    expect(s.params.pours[0].temperatureC).toBe(91); // +1
-    expect(s.notes.join(' ')).toMatch(/حامضة/);
+    expect(s.params.grindSize).toBe(66);
+    const l = suggest({ target: C.guji, coffees, recipes, tastings: ts, uid: 'u1', doseG: 15, learned: { grind: -1, cupPct: 0, notes: ['قلت أكثر من مرة إنها حامضة: طحن أنعم'] } });
+    expect(l.params.grindSize).toBe(65); expect(l.notes.join(' ')).toMatch(/حامضة/);
   });
   it('partner ratings do not override mine', () => {
     const recipes = [R('a', 'guji', P(15, 240, 60, 92)), R('b', 'guji', P(15, 240, 62, 92))];
@@ -164,13 +165,14 @@ describe('hot / iced and strength', () => {
     expect(s.params.grindSize).toBe(60);
     expect(hasErrors(validate(s.params))).toBe(false);
   });
-  it('stronger / lighter change the ratio by one step', () => {
+  it('stronger / lighter change the cup by one step at the same grams', () => {
     const recipes = [R('roaster', 'lonya', P(16, 256, 64, 91), { source_label: 'المحمصة' })];
     const base = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18 });
     const strong = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18, strength: 1 });
     const light = suggest({ target: C.lonya, coffees, recipes, tastings: [], uid: 'u1', doseG: 18, strength: -1 });
-    expect(strong.params.brewWaterMl).toBe(base.params.brewWaterMl - 18);
-    expect(light.params.brewWaterMl).toBe(base.params.brewWaterMl + 18);
+    expect(strong.params.brewWaterMl).toBe(Math.round(base.params.brewWaterMl * 0.93));
+    expect(light.params.brewWaterMl).toBe(Math.round(base.params.brewWaterMl * 1.07));
+    for (const x of [strong, light]) expect(x.params.doseG).toBe(18);
   });
   it('blend uses at most 2 references from the same coffee', () => {
     const recipes = [1, 2, 3].map(i => R(`chel${i}`, 'chelchele', P(15, 240, 58 + i, 93))).concat([R('g', 'guji', P(15, 240, 62, 92))]);
