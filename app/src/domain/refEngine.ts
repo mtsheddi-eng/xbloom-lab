@@ -258,6 +258,7 @@ function fit(p: RecipeParams): RecipeParams {
       flowMlS: r1(clamp(Number.isFinite(x.flowMlS) ? x.flowMlS : 3.0, T.flowMlS.min, T.flowMlS.max)),
       pattern: (T.patterns.includes(x.pattern) ? x.pattern : 'spiral') as PourPattern,
       pauseAfterS: Math.round(clamp(Number.isFinite(x.pauseAfterS) ? x.pauseAfterS : 0, T.pauseAfterS.min, T.pauseAfterS.max)),
+      ...(x.vibrateBefore ? { vibrateBefore: true } : {}), ...(x.vibrateAfter ? { vibrateAfter: true } : {}),   // kept: xBloom supports pour vibration
     })),
   });
 }

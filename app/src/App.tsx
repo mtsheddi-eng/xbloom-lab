@@ -7,7 +7,7 @@ import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
 import { supabase } from './lib/supabase';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
-import { RecipeDetail, RecipesScreen } from './screens/Recipes';
+import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import { BrewScreen } from './screens/BrewPage';
 import * as I from './ui/icons';
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
@@ -90,6 +90,7 @@ function Shell() {
     // old «recipe/…?brew=1» links: brewing always happens on «حضّر»
     case 'recipe': if (params.get('brew') === '1') { screen = <BrewScreen key={query + (rest[0] ?? '')} recipeId={sub} />; tab = 'brew'; break; }
       screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
+    case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
     default: screen = <HomeScreen />; tab = 'home';

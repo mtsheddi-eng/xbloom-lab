@@ -9,6 +9,12 @@ const base = generalBaseline(prof, 18).params;
 const sum = (p: { pours: { volumeMl: number }[] }) => p.pours.reduce((s, x) => s + x.volumeMl, 0);
 
 describe('hand edits on «حضّر»', () => {
+  it('a recipe with vibration keeps it through hand edits and a water change', () => {
+    const vib = { ...base, pours: base.pours.map((x, i) => i === 1 ? { ...x, vibrateBefore: true, vibrateAfter: true } : x) };
+    const e = editsFrom(vib, { ...vib, pours: vib.pours.map(x => ({ ...x, temperatureC: 92 })) }, null);
+    const after = applyOverrides(withCup(vib, 330), e.overrides).params;
+    expect(after.pours[1].vibrateBefore).toBe(true); expect(after.pours[1].vibrateAfter).toBe(true); expect(after.pours[0].vibrateBefore).toBeUndefined();
+  });
   it('grind + temperature typed by hand survive a water change; pours re-split to the new water', () => {
     const shown = base;
     const typed = { ...shown, grindSize: 60, pours: shown.pours.map(x => ({ ...x, temperatureC: 92, flowMlS: 3.4 })) };

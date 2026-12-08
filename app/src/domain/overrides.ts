@@ -12,7 +12,7 @@ import { ICE, iceShareOf } from './brew';
 export interface Overrides {
   grind?: { v: number; mode: 'hot' | 'iced'; share: number };
   rpm?: number;
-  pours?: { frac: number; temperatureC: number; flowMlS: number; pattern: PourPattern; pauseAfterS: number }[];
+  pours?: { frac: number; temperatureC: number; flowMlS: number; pattern: PourPattern; pauseAfterS: number; vibrateBefore?: boolean; vibrateAfter?: boolean }[];
   bloom?: { ml: number; dose: number };   // first pour as typed, per gram of coffee
 }
 export const hasOverrides = (o: Overrides | null | undefined) => !!o && (o.grind != null || o.rpm != null || !!o.pours);
@@ -39,7 +39,8 @@ export function applyOverrides(q: RecipeParams, o: Overrides | null | undefined)
     const restFrac = rest.reduce((a, x) => a + x.frac, 0) || 1; let acc = 0;
     const vols = rest.map((x, i) => { const v = i === rest.length - 1 ? restW - acc : Math.round(restW * x.frac / restFrac); acc += v; return v; });
     const all = bloom != null ? [bloom, ...vols] : vols;
-    const pours = ps.map((x, i) => ({ volumeMl: all[i], temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS }));
+    // every pour property the machine knows is kept (vibration included), only the volumes are re-split
+    const pours = ps.map((x, i) => ({ volumeMl: all[i], temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS, ...(x.vibrateBefore ? { vibrateBefore: true } : {}), ...(x.vibrateAfter ? { vibrateAfter: true } : {}) }));
     if (pours.length <= SAFE.maxPours && pours.every(x => x.volumeMl >= 1)) p = { ...p, pours };
     else dropped = true;
   }
@@ -53,7 +54,7 @@ export function editsFrom(shown: RecipeParams, next: RecipeParams, prev: Overrid
   const sumNext = next.pours.reduce((s, x) => s + x.volumeMl, 0);
   const o: Overrides = { ...(prev ?? {}) };
   const poursChanged = JSON.stringify(next.pours) !== JSON.stringify(shown.pours);
-  if (poursChanged) { o.pours = next.pours.map(x => ({ frac: sumNext > 0 ? x.volumeMl / sumNext : 0, temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS })); o.bloom = next.pours.length > 1 ? { ml: next.pours[0].volumeMl, dose: next.doseG } : undefined; }
+  if (poursChanged) { o.pours = next.pours.map(x => ({ frac: sumNext > 0 ? x.volumeMl / sumNext : 0, temperatureC: x.temperatureC, flowMlS: x.flowMlS, pattern: x.pattern, pauseAfterS: x.pauseAfterS, ...(x.vibrateBefore ? { vibrateBefore: true } : {}), ...(x.vibrateAfter ? { vibrateAfter: true } : {}) })); o.bloom = next.pours.length > 1 ? { ml: next.pours[0].volumeMl, dose: next.doseG } : undefined; }
   if (next.grindSize !== shown.grindSize) o.grind = { v: next.grindSize, mode: next.mode, share: iceShareOf(next) };
   if (next.grindRpm !== shown.grindRpm) o.rpm = next.grindRpm;
   // the water follows what was typed: the hot water field, or the pours when their total no longer matches it

@@ -231,6 +231,18 @@ if (!EMPTY) {
     if (before !== 0) errors.push(`${W} memory written before confirming (${before})`);
     if (!writes.some(w => w.includes('lastBrew'))) errors.push(`${W} memory not written on «بدأت التحضير»`); }
   await page.goto(`http://localhost:${PORT}/#/brew?recipe=r1`); await page.reload(); await page.waitForTimeout(500);
+  // experiments log: each brew opens its own final settings + ratings; «أعدها» on the row and on the page
+  await page.goto(`http://localhost:${PORT}/#/recipes`); await page.reload(); await page.waitForTimeout(500);
+  await page.locator('.rc-tabs button', { hasText: 'التجارب' }).click(); await page.waitForTimeout(200);
+  if (!(await page.locator('.exp-row .exp-again').count())) errors.push(`${W} log: «أعدها» missing on rows`);
+  await page.goto(`http://localhost:${PORT}/#/exp/b4`); await page.reload(); await page.waitForTimeout(500);
+  if (!(await page.locator('.rd-sum').count()) || !(await page.locator('.card.people').count()) || !(await page.locator('.sticky-cta button', { hasText: 'أعدها' }).count())) errors.push(`${W} experiment page: settings / ratings / «أعدها» missing`);
+  if (!(await page.locator('button', { hasText: 'موجودة في وصفاتنا' }).count())) errors.push(`${W} experiment same as a library recipe should say so (no duplicate save)`);
+  await overflowCheck('experiment'); await page.screenshot({ path: `${OUT}/${W}_experiment.png`, fullPage: true });
+  await page.locator('.sticky-cta button', { hasText: 'أعدها' }).click(); await page.waitForTimeout(900);
+  if (!(await page.locator('.sheet .brew-sum').count())) errors.push(`${W} experiment «أعدها» (complete): confirm should open`);
+  await page.goto(`http://localhost:${PORT}/#/exp/b1`); await page.reload(); await page.waitForTimeout(500);
+  if (!(await page.locator('.bp-note', { hasText: 'تجربة قديمة' }).count())) errors.push(`${W} old experiment page: partial note missing`);
   // «أعدها» for a brew with full settings: straight to confirm; an older brew: page + honest note, no auto-confirm
   await page.goto(`http://localhost:${PORT}/#/brew?rebrew=b4&go=1`); await page.reload(); await page.waitForTimeout(900);
   if (!(await page.locator('.sheet .brew-sum').count())) errors.push(`${W} rebrew (complete): confirm sheet should open`);

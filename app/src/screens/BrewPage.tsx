@@ -3,12 +3,13 @@ import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
 import { launchRot, rankRecipesForCoffee, suggestCoffee } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
-import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, sameParams, validate, type RecipeParams } from '../domain/recipe';
+import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
 import { looksLikeCoffee } from '../domain/coffeeParse';
 import { cupMl, derive, icedWarnings, iceShareOf, withIceShare, type BrewView } from '../domain/brew';
 import { GOALS, KIND_AR, MATCH_AR, profileOf, withCup, type Goal } from '../domain/refEngine';
 import { tune } from '../domain/tune';
+import { brewFinal } from '../lib/brewFinal';
 import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../domain/overrides';
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
@@ -24,25 +25,15 @@ import { OurRow, baseName, suggestFor, useTemplate } from './Recipes';
 type Pasted = { kind: 'link' | 'reply' | 'brew'; params: RecipeParams; orig: RecipeParams; title: string; url?: string; warnings: string[]; missing: string[]; format?: string;
   parentId?: string; partial?: boolean };   // 'brew': an earlier brew's final settings («أعدها»); partial = rebuilt from what an older brew recorded
 type Start = { coffee: string; mode: 'hot' | 'iced'; pickId?: string; pasted?: Pasted } | null;
-type BrewedSnap = { mode?: 'hot' | 'iced'; doseG?: number; brewWaterMl?: number; iceG?: number; grindSize?: number; derived?: boolean; params?: RecipeParams };
 
 /** Where an explicit entry starts: a saved recipe as written, or an earlier brew with the settings it was brewed with. */
 function startOf(d: ReturnType<typeof useStore>, recipeId?: string, rebrewId?: string): Start {
   if (rebrewId) {
-    const b = d.brews.find(x => x.id === rebrewId); if (!b) return null;
-    const r = d.recipes.find(x => x.id === b.recipe_id), v = d.versions.find(x => x.id === b.recipe_version_id); if (!r || !v) return null;
-    const br = (b.equipment_snapshot as { brewed?: BrewedSnap } | null)?.brewed;
-    const coffee = r.coffee_id ?? '', current = r.current_version_id === v.id;
-    const fin = br?.params;
+    const f = brewFinal(d, rebrewId); if (!f) return null;
+    const coffee = f.recipe.coffee_id ?? '';
     // brewed exactly as the recipe is now → just that recipe (keeps its xBloom link)
-    if (current && ((fin && sameParams(fin, v.params)) || (!fin && br && br.derived === false))) return { coffee, mode: v.params.mode, pickId: r.id };
-    const base = { kind: 'brew' as const, title: r.title, parentId: r.id, warnings: [], missing: [] };
-    if (fin) return { coffee, mode: fin.mode, pasted: { ...base, params: fin, orig: fin } };
-    // older brew without full settings: rebuilt from what it recorded, and said so
-    let p = derive(v.params, { mode: br?.mode ?? v.params.mode, ...(br?.doseG ? { doseG: br.doseG } : {}) });
-    if (br?.brewWaterMl) { const cup = br.brewWaterMl + (p.mode === 'iced' ? br.iceG ?? 0 : 0); p = withCup(p, cup); if (p.mode === 'iced' && br.iceG != null && cup > 0) p = withIceShare(p, br.iceG / cup, true); }
-    if (br?.grindSize) p = { ...p, grindSize: br.grindSize };
-    return { coffee, mode: p.mode, pasted: { ...base, params: p, orig: p, partial: true } };
+    if (f.asRecipe) return { coffee, mode: f.params.mode, pickId: f.recipe.id };
+    return { coffee, mode: f.params.mode, pasted: { kind: 'brew', title: f.recipe.title, parentId: f.recipe.id, warnings: [], missing: [], params: f.params, orig: f.params, ...(f.partial ? { partial: true } : {}) } };
   }
   if (recipeId) {
     const r = d.recipes.find(x => x.id === recipeId), v = r ? d.versions.find(x => x.id === r.current_version_id) : undefined;
