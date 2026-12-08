@@ -6,7 +6,7 @@ import { arError } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, validate, type RecipeParams } from '../domain/recipe';
 import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, Empty, Field, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { BrewSheet, TastingSheet } from './Brew';
@@ -136,6 +136,7 @@ export function RecipesScreen() {
   const [taste, setTaste] = useState<Taste>('all');
   const [mode, setMode] = useState<'all' | 'hot' | 'iced'>('all');
   const [archived, setArchived] = useState(false);
+  const [tab, setTab] = useState<'lib' | 'exp'>('lib');   // «وصفاتنا» | «التجارب» (every brew from «حضّر» lands in التجارب first)
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
   const partnerName = d.partner?.display_name;
 
@@ -143,7 +144,7 @@ export function RecipesScreen() {
     const ql = q.trim();
     const lastUsed = (r: Recipe) => brewsForRecipe(d, r.id)[0]?.created_at ?? '';
     const myScore = (r: Recipe) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined; return t ? VERDICT_SCORE[t.verdict] : 0; };
-    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at && r.in_library !== false)
+    return d.recipes.filter(r => archived ? !!r.archived_at : !r.archived_at && (tab === 'exp' ? r.in_library === false : r.in_library !== false))
       .filter(r => {
         if (taste === 'all' || !d.uid) return true;
         if (taste === 'fav') return d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
@@ -158,7 +159,7 @@ export function RecipesScreen() {
       })
       // one natural order (no sort menu): what works for me first, then what we used lately, then the newest
       .sort((a, b) => (myScore(b) - myScore(a)) || lastUsed(b).localeCompare(lastUsed(a)) || b.created_at.localeCompare(a.created_at));
-  }, [d, q, taste, mode, archived]);
+  }, [d, q, taste, mode, archived, tab]);
   const filtered = taste !== 'all' || mode !== 'all' || !!q;
 
   return (<>
@@ -169,6 +170,7 @@ export function RecipesScreen() {
         {!archived && <button className="btn primary sm" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
       </div>
     </div>
+    {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
       <div className="chips scroll hscroll filters" role="group" aria-label="الفلاتر">
@@ -186,6 +188,7 @@ export function RecipesScreen() {
       ? (d.recipes.length === 0
         ? <Empty icon={<I.RecipeCard size={28} />} title="مكتبة الوصفات فاضية" text="الصق وصفة من مساعدك، أو احفظ رابط، أو اكتبها بنفسك."><button className="btn primary" onClick={() => go('recipes/new')}><I.Plus size={18} />أضف أول وصفة</button></Empty>
         : archived ? <Empty icon={<I.Archive size={28} />} title="ما فيه وصفات مؤرشفة" />
+        : tab === 'exp' && !filtered ? <Empty icon={<I.Dripper size={28} />} title="ما فيه تجارب بعد" text="كل تحضير من «حضّر» يتسجّل هنا، والممتازة تنتقل لوصفاتنا لحالها." />
         : <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب تغيير الفلاتر." />)
       : list.map(r => <RecipeCard key={r.id} r={r} />)}
   </>);
@@ -210,6 +213,16 @@ export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?:
   const plan = useBrewView(v?.params, autoBrew ? d.prefs.mode : undefined, prefFor(d.prefs, 'iced').iceShare);   // mode + amount for this brew only (recipe stays as saved)
   const [tagEdit, setTagEdit] = useState<string[] | null>(null);
   const [rename, setRename] = useState<string | null>(null);
+  const [keepName, setKeepName] = useState<string | null>(null);   // saving an experiment to the library
+  const keepInLibrary = () => run(async () => {
+    // the same recipe already in the library? open it instead of adding a copy
+    const mine = v ? JSON.stringify(canonical(v.params)) : '';
+    const twin = d.recipes.find(x => x.id !== r!.id && !x.archived_at && x.in_library !== false && mine && (() => { const xv = d.versions.find(y => y.id === x.current_version_id); return !!xv && JSON.stringify(canonical(xv.params)) === mine; })());
+    if (twin) { setKeepName(null); toast(`موجودة في وصفاتنا باسم «${twin.title}»`); go(`recipe/${twin.id}`); return; }
+    const title = keepName?.trim() || r!.title;
+    const { error } = await supabase.from('recipes').update({ in_library: true, title }).eq('id', r!.id); if (error) throw error;
+    await d.reload(['recipes']); setKeepName(null); toast(`حفظناها في وصفاتنا باسم «${title}»`);
+  });
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [rateBrew, setRateBrew] = useState<Brew | null>(null);
@@ -297,6 +310,13 @@ export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?:
       <button className="icon-btn" aria-label="مشاركة" onClick={share}><I.Share /></button>
       <button className="icon-btn" aria-label="خيارات أخرى" onClick={() => setMenuOpen(true)}><I.More /></button></div>
 
+    {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginBottom: 10 }}><I.Info size={18} /><span className="grow">تجربة في سجل التجارب، ما هي في «وصفاتنا».</span>
+      <button className="btn sm primary" onClick={() => setKeepName('')}>احفظها في وصفاتنا</button></div>}
+    <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
+      footer={<button className="btn primary block" disabled={busy} onClick={() => void keepInLibrary()}>حفظ</button>}>
+      <Field label="اسم الوصفة"><input className="input" dir="auto" autoFocus maxLength={120} placeholder="اكتب اسم الوصفة" value={keepName ?? ''} onChange={e => setKeepName(e.target.value)} /></Field>
+      <small className="muted">إذا تركته فارغًا نحفظها باسم «{r.title}».</small>
+    </Sheet>
     {/* header: coffee + tags only */}
     <div className="rhead">
       {coffee ? <button className="rcoffee" onClick={() => go(`coffee/${coffee.id}`)}>
@@ -391,8 +411,6 @@ export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?:
         {action(<I.Pencil size={20} />, 'تعديل اسم الوصفة', () => { setMenuOpen(false); setRename(r.title); })}
         {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(r.tags); })}
       </div>
-    {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginTop: 12 }}><I.Info size={18} /><span className="grow">تجربة محفوظة في سجل التحضير، ما هي في «وصفاتنا».</span>
-      <button className="btn sm" disabled={busy} onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'أضفناها لوصفاتنا')}>أضفها لوصفاتنا</button></div>}
     <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
         ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>

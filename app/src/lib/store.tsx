@@ -6,7 +6,9 @@ import { clearPhotoCache, syncPhotoCache } from './photos';
 import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
 /** Per person. `doseG`/`brewWaterMl` = my hot defaults; `iced` = my own iced defaults (grams, whole cup hot water + ice, ice share). */
-export interface Prefs { doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string> }
+export interface Prefs { doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
+/** My last brew of one coffee: the base recipe + my choices (never the result, so tuning is never applied twice). */
+export interface BrewMemo { base: { kind: 'ours'; id: string } | { kind: 'ref' } | { kind: 'pasted'; p: unknown }; mode: 'hot' | 'iced'; doseG: number | null; cupMl: number | null; iceShare: number | null; strength: -1 | 0 | 1; goal: string; resultId: string; at: string }
 export const DEFAULT_ICED = { doseG: 18, cupMl: 288, iceShare: 0.4 };
 export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true, iced: DEFAULT_ICED };
 /** My default amount for a mode: grams, and the water (hot) or whole cup (iced). */
@@ -40,7 +42,7 @@ const REALTIME: Record<string, TableKey> = {
 interface Store extends Data {
   session: Session | null; ready: boolean; loaded: boolean; loading: boolean; online: boolean; fromCache: boolean;
   me: Profile | null; prefs: Prefs; uid: string | null;
-  reload: (keys?: TableKey[]) => Promise<void>; savePrefs: (p: Partial<Prefs>) => Promise<void>;
+  reload: (keys?: TableKey[]) => Promise<void>; savePrefs: (p: Partial<Prefs>) => Promise<void>; prefsLoaded: boolean;
   profileOf: (id: string | null | undefined) => Profile | undefined; partner: Profile | undefined; isOwner: boolean;
   signOut: () => Promise<void>;
 }
@@ -59,6 +61,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<Data>(EMPTY);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);   // my saved settings arrived (memory of last brews lives there)
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [fromCache, setFromCache] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -107,6 +110,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!keys) {
         const { data: s } = await supabase.from('user_settings').select('prefs').eq('user_id', u).maybeSingle();
         if (s?.prefs) setPrefs({ ...DEFAULT_PREFS, ...(s.prefs as Prefs) });
+        setPrefsLoaded(true);
       }
       setFromCache(false);
     } catch {
@@ -186,10 +190,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const me = uid ? profileOf(uid) ?? null : null;
     const partnerId = data.members.find(m => m.user_id !== uid)?.user_id;
     return {
-      ...data, session, ready, loaded, loading, online, fromCache, me, prefs, uid, reload, savePrefs, profileOf,
+      ...data, session, ready, loaded, loading, online, fromCache, me, prefs, prefsLoaded, uid, reload, savePrefs, profileOf,
       partner: profileOf(partnerId), isOwner: data.members.some(m => m.user_id === uid && m.role === 'owner'), signOut,
     };
-  }, [data, session, ready, loaded, loading, online, fromCache, prefs, uid, reload, savePrefs, signOut]);
+  }, [data, session, ready, loaded, loading, online, fromCache, prefs, prefsLoaded, uid, reload, savePrefs, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

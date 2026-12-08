@@ -646,3 +646,16 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-lib small { flex-basis: 100%; font-size: 11.5px; color: var(--text-2); }
 .bp-lib small:empty { display: none; }
 .bp-basis { margin-inline-start: 6px; font-size: 10.5px; background: var(--sand-2); border-radius: 6px; padding: 1px 6px; color: var(--text-2); }
+/* حضّر — v3: no big card; one small recipe line after strength/taste; steady selection ring; the button never sits on content */
+.bp-first { margin-top: 2px; }
+.bp-cof { -webkit-tap-highlight-color: transparent; transition: none; }
+.bp-cof[aria-checked="true"] { border: 1px solid var(--primary); padding: 8px 6px 7px; box-shadow: inset 0 0 0 1px var(--primary); }
+.bp-line { gap: 8px; padding: 10px 12px; }
+.bp-line-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.bp-line-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.bp-line-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-line-t small { font-size: 11.5px; color: var(--text-2); }
+.bp-line .bp-facts { min-height: 42px; }
+.bp-cta::before { content: ""; position: absolute; z-index: -1; inset: -14px -18px calc(-1 * (12px + env(safe-area-inset-bottom))) -18px; background: linear-gradient(to bottom, transparent, var(--bg) 14px); pointer-events: none; }
+.bp-cta-space { height: 100px; }
+.rc-tabs { margin-bottom: 10px; }

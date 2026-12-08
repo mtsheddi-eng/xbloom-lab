@@ -49,7 +49,7 @@ const T = {
     { id: 't1', household_id: H, brew_session_id: 'b1', user_id: A, verdict: 'great', descriptors: ['حلوة', 'واضحة'], stars: 5, note: null, created_at: ago(1), updated_at: ago(1) },
     { id: 't2', household_id: H, brew_session_id: 'b1', user_id: B, verdict: 'needs_work', descriptors: ['حامضة بزيادة'], stars: 3, note: 'أبيها أحلى', created_at: ago(0.9), updated_at: ago(0.9) },
   ],
-  user_settings: { prefs: { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380 } },
+  user_settings: { prefs: { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, lastBrew: { c2: { base: { kind: 'ref' }, mode: 'iced', doseG: 20, cupMl: null, iceShare: 0.3, strength: 1, goal: 'فاكهية', resultId: 'none', at: '2026-12-01' } } } },
 };
 
 const MANY = process.argv[5] === 'many';
@@ -192,6 +192,8 @@ if (!EMPTY) { await page.locator('.hscroll').evaluate(el => el.scrollIntoView({ 
 if (!EMPTY) await page.locator('.hero').screenshot({ path: `${OUT}/${W}_hero.png` });
 await go('coffees', 'coffees');
 await go('recipes', 'recipes');
+if ((await page.locator('.rc-tabs button').count()) !== 2) errors.push(`${W} recipes: «وصفاتنا | التجارب» tabs missing`);
+if (!EMPTY) { await page.locator('.rc-tabs button', { hasText: 'التجارب' }).click(); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/${W}_experiments.png` }); await page.locator('.rc-tabs button', { hasText: 'وصفاتنا' }).click(); await page.waitForTimeout(150); }
 await go('brew', 'brew');
 if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.nav .snap input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
 await go('settings', 'settings');
@@ -261,33 +263,47 @@ if (!EMPTY) {
 if (!EMPTY) {
   // coffee with a saved recipe → it is picked by itself (no strength/taste rows), «حضّر» opens the brew sheet
   await go('brew?coffee=c1', 'brew_ours');
-  if (!(await page.locator('.bp-card .bp-title').count())) errors.push(`${W} brew: our recipe not preselected`);
-  if ((await page.locator('.bp-tastes button').count()) !== 5 || !(await page.locator('.bp-hint').count())) errors.push(`${W} brew: taste tiles + hint should show on a saved recipe`);
+  if (!/من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText().catch(() => ''))) errors.push(`${W} brew: our recipe not preselected in the recipe line`);
+  if ((await page.locator('.bp-tastes button').count()) !== 5) errors.push(`${W} brew: 5 taste tiles should show on a saved recipe`);
+  if (await page.locator('.bp-name input, .bp-lib').count()) errors.push(`${W} brew: no name field / «أضفها» in the brew journey`);
+  { const t = await page.locator('.bp-tastes').boundingBox(), l = await page.locator('.bp-line').boundingBox(), p = await page.locator('.bp-paste').boundingBox();
+    if (!t || !l || !p || !(t.y < l.y && l.y < p.y)) errors.push(`${W} brew: order should be tastes → recipe line → paste`); }
+  if ((await page.locator('.bp-cof[aria-checked=true]').count()) !== 1) errors.push(`${W} brew: exactly one coffee ring`);
   if ((await page.locator('.bp-tastes button[aria-pressed=true]').count()) !== 0) errors.push(`${W} brew: no taste should look selected on a saved recipe`);
   if (!(await page.locator('.bp-cof small.bp-cof-o').count())) errors.push(`${W} brew: coffee cards lack the origin line`);
-  { const y1 = await page.locator('.bp-card').first().boundingBox(), y2 = await page.locator('.bp-cofs').boundingBox(); if (!y1 || !y2 || y1.y > y2.y) errors.push(`${W} brew: name card should be above the coffee strip`); }
+  { const y2 = await page.locator('.bp-cofs').boundingBox(), y3 = await page.locator('.bp-mode').boundingBox(); if (!y2 || !y3 || y2.y > y3.y) errors.push(`${W} brew: page should start with the coffee strip`); }
   // typing a 3-digit cup must not be reset while typing; grams stay, ratio changes
   { const g0 = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); const cup = page.locator('input[aria-label="الماء بالملّي"]');
     await cup.click(); await cup.fill(''); await cup.pressSequentially('300'); const typed = await cup.inputValue(); if (typed !== '300') errors.push(`${W} brew: cup typing reset (${typed})`);
     await cup.blur(); await page.waitForTimeout(250);
     const g1 = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (g1 !== g0) errors.push(`${W} brew: changing ml changed grams (${g0}→${g1})`);
     if ((await cup.inputValue()) !== '300') errors.push(`${W} brew: cup 300 not applied`); }
-  // tapping a strength on a saved recipe moves to a suggested one with an editable name
-  await page.locator('.bp-seg3 button', { hasText: 'قوية' }).click(); await page.waitForTimeout(300);
-  if (!(await page.locator('.bp-name input').count())) errors.push(`${W} brew: strength tap should switch to a suggested recipe`);
-  if (!/قوية/.test(await page.locator('.bp-name input').inputValue())) errors.push(`${W} brew: suggested name should mention «قوية»`);
+  // strength on a saved recipe tunes THAT recipe; back to medium gives it back exactly
   await go('brew?coffee=c1', 'brew_ours2');
+  { const title0 = await page.locator('.bp-line-t b').innerText(), facts0 = await page.locator('.bp-facts').innerText(), cup0 = await page.locator('input[aria-label="الماء بالملّي"]').inputValue();
+    await page.locator('.bp-seg3 button', { hasText: 'قوية' }).click(); await page.waitForTimeout(250);
+    if ((await page.locator('.bp-line-t b').innerText()) !== title0 || !/معدّلة من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} brew: strength should tune the chosen recipe, not replace it`);
+    if ((await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) === cup0) errors.push(`${W} brew: «قوية» did not change the water`);
+    await page.locator('.bp-seg3 button', { hasText: 'متوسطة' }).click(); await page.waitForTimeout(250);
+    if ((await page.locator('.bp-facts').innerText()) !== facts0 || (await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) !== cup0 || !/^من وصفاتنا/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} brew: back to medium should give the saved recipe exactly`); }
   if (!(await page.locator('.bp-cof[aria-checked=true]').count())) errors.push(`${W} brew: no coffee selected`);
   await page.click('.sticky-cta button:has-text("حضّر")'); await page.waitForTimeout(400);
   if (!(await page.locator('.sheet').count())) errors.push(`${W} brew ours: sheet not opened`);
   if (!(await page.locator('text=غيّر الوصفة').count())) errors.push(`${W} brew sheet: no «غيّر الوصفة»`);
+  // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins
+  await go('brew?coffee=c2', 'brew_memory');
+  { const st = { iced: await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count(), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue(),
+      strong: await page.locator('.bp-seg3 button[aria-checked=true]', { hasText: 'قوية' }).count(), fruit: await page.locator('.bp-tastes button[aria-pressed=true]', { hasText: 'فاكهية' }).count(),
+      share: await page.locator('.bp-chips button[aria-checked=true]').innerText().catch(() => '') };
+    if (!st.iced || st.dose !== '20' || !st.strong || !st.fruit || st.share !== '70/30') errors.push(`${W} memory not restored: ${JSON.stringify(st)}`); }
+  await go('brew?coffee=c1', 'brew_memory2', async () => { await page.locator('.bp-mode button', { hasText: 'بارد' }).click(); await page.locator('.bp-cof').nth(1).click(); await page.waitForTimeout(300); });
+  if (!(await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count())) errors.push(`${W} memory: my «بارد» should stay when switching coffee`);
   // coffee without recipes → suggested recipe: strength + one row of taste tiles, visible name, no «general rule» text
   await go('brew?coffee=c3&goal=' + encodeURIComponent('قوام أعلى'), 'ref_general');
   if (!(await page.locator('.bp-seg3').count()) || (await page.locator('.bp-tastes button').count()) !== 5) errors.push(`${W} brew: strength / 5 taste tiles missing`);
   if (!(await page.locator('.bp-tastes button[aria-pressed=true]', { hasText: 'قوام' }).count())) errors.push(`${W} ref: goal from link not applied`);
   if (await page.locator('text=قاعدة عامة').count()) errors.push(`${W} ref: «general rule» text should be gone`);
-  if (!(await page.locator('.bp-lib input').count()) || await page.locator('.bp-lib input').isChecked()) errors.push(`${W} ref: «أضفها لوصفاتنا» should show, off for a suggested recipe`);
-  if (!(await page.locator('.bp-name input').count()) || !(await page.locator('.bp-name small', { hasText: 'اسم مقترح' }).count())) errors.push(`${W} ref: visible name field with suggested-name hint missing`);
+  if ((await page.locator('.bp-line-t b').innerText()) !== 'وصفة مقترحة لمحصولك') errors.push(`${W} ref: line should just say it is suggested`);
   await page.locator('input[aria-label="البن بالجرام"]').fill('21'); await page.locator('input[aria-label="البن بالجرام"]').blur(); await page.waitForTimeout(250);
   { const st = await page.locator('input[aria-label="البن بالجرام"]').inputValue(); if (st?.trim() !== '21') errors.push(`${W} ref: dose 21 not applied (${st})`); }
   if (await page.locator('.sticky-cta button').isDisabled()) errors.push(`${W} ref 21 g cannot be brewed`);
@@ -323,7 +339,12 @@ if (!EMPTY) {
     await page.waitForTimeout(400);
   });
   if (!(await page.locator('.bp-pasted').count())) errors.push(`${W} brew: pasted reply not accepted`);
-  if (await page.locator('.bp-tastes').count()) errors.push(`${W} brew: taste tiles should hide for a pasted recipe`);
+  if ((await page.locator('.bp-tastes button').count()) !== 5 || (await page.locator('.bp-tastes button[aria-pressed=true]').count())) errors.push(`${W} brew: pasted recipe keeps the same layout, nothing pre-selected`);
+  if ((await page.locator('input[aria-label="البن بالجرام"]').inputValue()) !== '18' || (await page.locator('input[aria-label="الماء بالملّي"]').inputValue()) !== '288') errors.push(`${W} brew: pasted recipe must keep its own amounts`);
+  // the button never sits on content: at the bottom, the last block ends above the button's band
+  { await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(150);
+    const last = await page.locator('.bp-sec').last().boundingBox(), cta = await page.locator('.bp-cta').boundingBox();
+    if (!last || !cta || last.y + last.height > cta.y - 8) errors.push(`${W} brew: «حضّر» covers the last block`); }
   await page.locator('.bp-pasted .link-btn').click(); await page.waitForTimeout(200);
   await page.locator('.bp-mini', { hasText: 'انسخ الطلب' }).click(); await page.waitForTimeout(200);
   if (!(await page.locator('.bp-ask input').count())) errors.push(`${W} brew: copy-request row did not expand with a note field`);
@@ -344,6 +365,7 @@ if (!EMPTY) {
   if (!(await page.locator('.sheet').count())) errors.push(`${W} home «حضّرها»: brew sheet not opened`);
   // save-only variant from the recipes tab
   await go('recipes/new', 'add_saveonly');
+  if (!(await page.locator('input[placeholder="اكتب اسم الوصفة"]').count()) && await page.locator('.bp-line').count()) errors.push(`${W} recipes/new: name field missing`);
   if (!(await page.locator('h1:has-text("وصفة جديدة")').count())) errors.push(`${W} recipes/new: title`);
   if (await page.locator('.seg button:has-text("وصفاتنا")').count()) errors.push(`${W} recipes/new: «وصفاتنا» should not show`);
   // recipe list: taste filters
