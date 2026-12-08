@@ -6,9 +6,10 @@ import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
 import { looksLikeCoffee } from '../domain/coffeeParse';
-import { cupMl, derive, icedWarnings, iceShareOf, steps, withIceShare, type BrewView } from '../domain/brew';
+import { cupMl, derive, icedWarnings, iceShareOf, withIceShare, type BrewView } from '../domain/brew';
 import { GOALS, KIND_AR, MATCH_AR, profileOf, withCup, type Goal } from '../domain/refEngine';
 import { tune } from '../domain/tune';
+import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../domain/overrides';
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
 import { importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
@@ -47,7 +48,6 @@ function Stepper({ value, unit, label, onChange, step, lo, hi }: { value: number
 }
 const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 const STRENGTH_WORD = { '-1': 'خفيفة', '1': 'قوية' } as const;
-const choiceKey = (c: string, mode: string, dose: number | null, share: number | null, s: number, g: string) => JSON.stringify([c, mode, dose, share, s, g]);
 
 /** «حضّر»: coffee, amounts, hot/iced, strength + taste, then one small line for the recipe in use. Every brew is logged as an experiment
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
@@ -77,8 +77,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
   const [pickId, setPickId] = useState<string | null>(null);
   const [nameEdit, setNameEdit] = useState('');
-  const [params, setParams] = useState<RecipeParams>(() => blankRecipe(d.prefs));
-  const [paramsKey, setParamsKey] = useState('');
+  const [ov, setOv] = useState<Overrides | null>(null);              // my hand edits for this brew (grind, pours…), kept across amount / strength changes
+  const [draft, setDraft] = useState<RecipeParams | null>(null);      // the editor while a value is half-typed
   const [pasted, setPasted] = useState<Pasted | null>(null);
   const [pasteTxt, setPasteTxt] = useState('');
   const [pasteErr, setPasteErr] = useState<string | null>(null);
@@ -88,7 +88,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
   const [newCoffee, setNewCoffee] = useState<string | false>(false);
-  const [restoredEdit, setRestoredEdit] = useState<{ key: string; params: RecipeParams } | null>(null); // my hand edits of a suggestion, from memory
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; view: BrewView | null; cup: number | null } | null>(null);
 
@@ -119,7 +118,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       const t = d.tastings.filter(x => x.user_id === d.uid && bs.has(x.brew_session_id)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       if (t?.verdict === 'needs_work') keepBase = false;
     }
-    setRestoredEdit(m?.base.kind === 'ref' && m.edited ? { key: choiceKey(coffee, m.mode, m.doseG, m.iceShare, m.strength, m.goal), params: m.edited as RecipeParams } : null);
+    setOv(m && keepBase && !baseTouched.current ? (m.overrides as Overrides) ?? null : null); setDraft(null);
     const T = touched.current;
     if (!T.has('mode') && m) setBrewMode(m.mode);
     if (!T.has('dose')) setDoseUser(m?.doseG ?? null);
@@ -149,7 +148,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [kind, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs, refDoseOk, goal, brewMode, strength, cupUser, iceShareUser]);
   const sugKey = sug ? `${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}` : '';
-  useEffect(() => { if (!sug) return; setParams(sug.params); setParamsKey(sugKey); setNear(null); },
+  useEffect(() => { if (!sug) return; setNear(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sugKey]);
 
@@ -159,17 +158,21 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const view: BrewView = { mode: brewMode, ...(doseUser != null ? { doseG: doseUser } : {}), ...(viewShare != null ? { iceShare: viewShare } : {}) };
   const prof = useMemo(() => coffeeObj ? profileOf(coffeeObj as never) : { roast: null, process: null, flavors: new Set<string>() }, [coffeeObj]);
   const pastedOk = !!pasted && Number.isFinite(pasted.params.doseG) && Number.isFinite(pasted.params.brewWaterMl) && pasted.params.pours.every(x => Number.isFinite(x.volumeMl));
-  const P: RecipeParams | null = useMemo(() => {
+  const Q: RecipeParams | null = useMemo(() => {
     let p: RecipeParams | null;
     const chosen = (b: RecipeParams) => { const v = derive(b, view); return tuned ? tune(v, { coffee: prof, strength: cupUser != null ? 0 : strength, goal }).params : v; };
     if (kind === 'ours') p = oursV ? chosen(oursV.params) : null;
     else if (kind === 'pasted') p = pasted ? (pastedOk ? chosen(pasted.params) : pasted.params) : null;
-    else { p = sug ? (paramsKey === sugKey && params !== sug.params ? params : restoredEdit && restoredEdit.key === choiceKey(coffee, brewMode, doseUser, iceShareUser, strength, goal) ? restoredEdit.params : sug.params) : null;
+    else { p = sug ? sug.params : null;
       // a reference that is iced already keeps its own split unless I chose one here
       if (p && p.mode === 'iced' && iceShareUser != null && Math.abs(iceShareOf(p) - iceShareUser) > 0.01) p = withIceShare(p, iceShareUser); }
     return p && cupUser != null && Number.isFinite(p.doseG) ? withCup(p, cupUser) : p;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, oursV, pasted, pastedOk, sug, params, paramsKey, sugKey, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof, restoredEdit, coffee]);
+  }, [kind, oursV, pasted, pastedOk, sug, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof]);
+  // my hand edits go on last, so a change of water / strength / taste keeps them (only the pour split may fall back if it no longer fits)
+  const applied = useMemo(() => Q && (kind !== 'pasted' || pastedOk) ? applyOverrides(Q, ov) : { params: Q, dropped: false }, [Q, ov, kind, pastedOk]);
+  const P = applied.params;
+  const edited = hasOverrides(ov);
 
   const cupNow = P ? cupMl(P) : Math.round(refDose * mineNow.cupMl / Math.max(1, mineNow.doseG));
   const doseNow = P?.doseG ?? refDose;
@@ -178,7 +181,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const setCup = (ml: number) => { touch('cup'); touch('strength'); setCupUser(Math.round(ml)); setStrength(0); };
   const pickStrength = (v: -1 | 0 | 1) => { touch('strength'); touch('cup'); setCupUser(null); setStrength(v); };
   const pickTaste = (g: Goal) => { touch('goal'); setGoal(goal === g ? 'متوازنة' : g); };
-  const pickBase = (f: () => void) => { interacted.current = true; baseTouched.current = true; setPasted(null); setNameEdit(''); f(); setChangeOpen(false); };
+  const pickBase = (f: () => void) => { interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null); setPasted(null); setNameEdit(''); f(); setChangeOpen(false); };
   const tasteWord = TASTE_TILES.find(([g]) => g === goal)?.[1];
   const tuneWords = [strength !== 0 && cupUser == null ? STRENGTH_WORD[String(strength) as '1'] : '', goal !== 'متوازنة' ? tasteWord : ''].filter(Boolean).join(' و');
 
@@ -197,19 +200,19 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     return `${autoName} ${n}`;
   };
 
-  const issues = P && kind !== 'ours' ? validate(P) : [];
+  const issues = P && (kind !== 'ours' || tuned || edited) ? validate(P) : [];
   const stillMissing = (pasted?.missing ?? []).filter(m => {
     const mm = m.match(/^pours\.(\d+)\.(\w+)$/);
     const v = mm ? (pasted!.params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (pasted!.params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
-  const canGo = kind === 'ours' ? !!oursV && !(tuned && hasErrors(issues))
+  const canGo = kind === 'ours' ? !!oursV && !hasErrors(issues)
     : kind === 'pasted' ? !!pasted && !hasErrors(issues) && stillMissing.length === 0
     : !!sug && !!P && !hasErrors(issues);
 
   // ───── paste: one box for an xBloom link or an assistant's reply — taken exactly as it is (no earlier amounts or tuning) ─────
   const acceptPaste = (p: Pasted) => {
-    interacted.current = true; baseTouched.current = true;
+    interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null);
     setPasted(p); setNameEdit(''); setDoseUser(null); setCupUser(null); setIceShareUser(null); setStrength(0); setGoal('متوازنة'); setPickId(null); setNear(null); setPasteTxt(''); setPasteErr(null);
     if (p.params.mode === 'hot' || p.params.mode === 'iced') setBrewMode(p.params.mode);
   };
@@ -248,13 +251,25 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     setAskOpen(false);
   };
 
+  // ───── the details editor: amounts go to the steppers above, everything else becomes a hand edit kept on top ─────
+  const onEdit = (np: RecipeParams) => {
+    if (kind === 'pasted' && !pastedOk) { setPasted(p => p ? { ...p, params: np } : p); return; }   // still filling in what the reply left out
+    const complete = [np.doseG, np.brewWaterMl, np.iceG, np.grindSize, np.grindRpm].every(Number.isFinite) && np.pours.every(x => [x.volumeMl, x.temperatureC, x.flowMlS, x.pauseAfterS].every(Number.isFinite) && !!x.pattern);
+    if (!complete || !P) { setDraft(np); return; }
+    setDraft(null);
+    const e = editsFrom(P, np, ov);
+    if (e.amount?.mode) { touch('mode'); setBrewMode(e.amount.mode); return; }
+    if (e.amount?.dose != null) { setDose(e.amount.dose); return; }
+    setOv(e.overrides);
+    if (e.amount?.cup != null) { touch('cup'); touch('strength'); setCupUser(Math.round(e.amount.cup)); setStrength(0); }
+    if (e.amount?.share != null) { touch('share'); setIceShareUser(e.amount.share); }
+  };
+
   // ───── pressing «حضّر»: log what is on screen as an experiment (or reuse the very same one), then brew it ─────
   const remember = (resultId: string) => {
     if (saveOnly || !coffee) return;
     const base: BrewMemo['base'] = kind === 'ours' && oursRec ? { kind: 'ours', id: oursRec.id } : kind === 'pasted' && pasted ? { kind: 'pasted', p: pasted } : { kind: 'ref' };
-    // hand edits of a suggestion (grind, temperature, pours…) are kept as they are and only used while the same choices stand — never tuned again
-    const handEdited = kind === 'ref' && sug && P ? (paramsKey === sugKey && params !== sug.params ? params : restoredEdit && restoredEdit.key === choiceKey(coffee, brewMode, doseUser, iceShareUser, strength, goal) ? restoredEdit.params : null) : null;
-    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(handEdited ? { edited: handEdited } : {}) };
+    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(edited ? { overrides: ov } : {}) };
     void d.savePrefs({ lastBrew: { ...(d.prefs.lastBrew ?? {}), [coffee]: memo } }).catch(() => undefined);
   };
   const commit = (allowDup = false, sure = false) => run(async () => {
@@ -272,7 +287,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const src = kind === 'ref' && sug
       ? { source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'وصفة مقترحة', explanation: [sug.label, ...sug.notes].join('\n') }
       : kind === 'ours' && oursRec
-        ? { source_type: 'fork', parent_recipe_id: oursRec.id, source_label: 'معدّلة', explanation: `معدّلة من «${oursRec.title}»: ${tuneWords}` }
+        ? { source_type: 'fork', parent_recipe_id: oursRec.id, source_label: 'معدّلة', explanation: `معدّلة من «${oursRec.title}»: ${[tuneWords, edited ? 'تعديل يدوي' : ''].filter(Boolean).join(' + ')}` }
         : { source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text',
             // in the library (from «+ وصفة») a link is kept once; an experiment only remembers where it came from
             ...(pasted!.kind === 'link' && pasted!.url ? { source_url: pasted!.url, source_label: 'xBloom', ...(saveOnly ? { source_url_norm: normalizeUrl(pasted!.url) } : {}) } : {}) };
@@ -291,7 +306,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   });
   const onGo = () => {
     if (saveOnly) { void commit(); return; }
-    if (kind === 'ours' && oursRec && !tuned) { remember(oursRec.id); setSheet({ id: oursRec.id, view, cup: cupUser }); return; }
+    if (kind === 'ours' && oursRec && !tuned && !edited) { remember(oursRec.id); setSheet({ id: oursRec.id, view, cup: cupUser }); return; }
     void commit();
   };
 
@@ -302,7 +317,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const iced = P?.mode === 'iced';
   const facts = P && Number.isFinite(P.grindSize) ? <>طحنة <b className="num">{P.grindSize}</b> · <b className="num">{Math.round(P.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, P.brewWaterMl))}</b>° · <b className="num">{P.pours.length}</b> {P.pours.length === 1 ? 'صبة' : 'صبات'}</> : <>اضغط لإكمال التفاصيل</>;
   const lineTitle = kind === 'ours' ? (oursRec?.title ?? '') : kind === 'pasted' ? (pasted?.title.trim() || (pasted?.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')) : 'وصفة مقترحة لمحصولك';
-  const lineTag = kind === 'ours' ? (tuned ? 'معدّلة من وصفاتنا' : 'من وصفاتنا') : kind === 'pasted' ? `${pasted?.kind === 'link' ? 'من رابطك' : 'من مساعدك'}${tuned ? ' · معدّلة' : ''}` : 'مقترحة';
+  const lineTag = (kind === 'ours' ? (tuned || edited ? 'معدّلة من وصفاتنا' : 'من وصفاتنا') : kind === 'pasted' ? `${pasted?.kind === 'link' ? 'من رابطك' : 'من مساعدك'}${tuned ? ' · معدّلة' : ''}` : 'مقترحة') + (edited ? ' · تعديل يدوي' : '');
 
   const cupLo = Math.max(10, Math.round(doseNow * 5)), cupHi = Math.round(doseNow * 25);
   const share = P ? iceShareOf(P) : 0;
@@ -366,7 +381,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     {pasted?.warnings.map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
     {kind === 'pasted' && stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. أكمله من «طحنة · حرارة · صبات» فوق، ما نخمّن.</span></div>}
-    {kind !== 'ours' && P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
+    {P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
     {near && <div className="card stack">
       <div className="banner info" style={{ display: 'block' }}><b>تشبه وصفة عندكم: «{near.title}»</b>
         <div className="small" style={{ marginTop: 4 }}>نفس النسبة والطحنة والحرارة تقريبًا.</div>
@@ -399,14 +414,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     <div className="sticky-cta bp-cta"><button className="btn primary block big" disabled={busy || !canGo} onClick={onGo}>{busy ? <span className="spinner" /> : saveOnly ? <><I.Check size={22} />إنشاء وصفة</> : <><I.Dripper size={22} />حضّر</>}</button></div>
     <div className="bp-cta-space" aria-hidden />
 
-    <Sheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title="تفاصيل التحضير" footer={<button className="btn primary block" onClick={() => setDetailsOpen(false)}>تم</button>}>
-      {P && kind === 'ours' && oursRec && <div className="stack">
-        <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
-        <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setDetailsOpen(false); go(`recipe/${oursRec.id}`); }}><I.Pencil size={16} />افتح الوصفة للتعديل</button>
-      </div>}
-      {P && kind !== 'ours' && <div className="stack">
-        {kind === 'pasted' && tuned && <ol className="brew-steps small">{steps(P).map(s => <li key={s}>{s}</li>)}</ol>}
-        <RecipeEditor value={kind === 'pasted' ? pasted!.params : params} onChange={np => kind === 'pasted' ? setPasted(p => p ? { ...p, params: np } : p) : setParams(np)} />
+    <Sheet open={detailsOpen} onClose={() => { setDetailsOpen(false); setDraft(null); }} title="تفاصيل التحضير" footer={<button className="btn primary block" onClick={() => { setDetailsOpen(false); setDraft(null); }}>تم</button>}>
+      {P && <div className="stack">
+        <small className="muted">التعديل هنا لهذا التحضير فقط، والوصفة الأصلية ما تتغيّر. ينسجّل في التجارب وتقدر تحفظه بعدين.</small>
+        {applied.dropped && <small className="bp-note">توزيع صباتك ما يناسب الكمية الجديدة، فرجعناه للمحسوب وأبقينا باقي تعديلاتك.</small>}
+        {edited && tuned && <small className="bp-note">تعديلاتك اليدوية تتقدّم على القوة والمذاق في نفس الإعدادات.</small>}
+        <RecipeEditor value={draft ?? (kind === 'pasted' && !pastedOk ? pasted!.params : P)} onChange={onEdit} />
         {kind === 'ref' && sug && sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
@@ -414,7 +427,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { ...(d.prefs.learnReset ?? {}), [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
         {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : b === 'تجريبي' ? 'تجريبي' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
         <div className="row between bp-sheet-links">
-          <button type="button" className="link-btn" onClick={() => kind === 'pasted' ? setPasted(p => p ? { ...p, params: p.orig } : p) : (sug && setParams(sug.params))}>رجّع الأصل</button>
+          <button type="button" className="link-btn" onClick={() => { setOv(null); setDraft(null); if (kind === 'pasted') setPasted(p => p ? { ...p, params: p.orig } : p); }}>رجّع الأصل</button>
         </div>
       </div>}
     </Sheet>

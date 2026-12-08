@@ -290,6 +290,19 @@ if (!EMPTY) {
   await page.click('.sticky-cta button:has-text("حضّر")'); await page.waitForTimeout(400);
   if (!(await page.locator('.sheet').count())) errors.push(`${W} brew ours: sheet not opened`);
   if (!(await page.locator('text=غيّر الوصفة').count())) errors.push(`${W} brew sheet: no «غيّر الوصفة»`);
+  // hand edit on a saved recipe, right here: grind typed in the details, then more water → grind stays, recipe stays as saved, brew logs an experiment
+  await go('brew?coffee=c1', 'brew_handedit');
+  { await page.locator('.bp-facts').click(); await page.waitForTimeout(300);
+    const g = page.locator('.sheet label.field:has-text("الطحنة") input'); await g.fill('70'); await page.waitForTimeout(150);
+    await page.locator('.sheet .btn.primary', { hasText: 'تم' }).click(); await page.waitForTimeout(250);
+    await page.locator('.bp-step-b[aria-label="الماء بالملّي: أكثر"]').click(); await page.waitForTimeout(250);
+    if (!/طحنة 70/.test(await page.locator('.bp-facts').innerText())) errors.push(`${W} hand edit: grind lost after a water change (${await page.locator('.bp-facts').innerText()})`);
+    if (!/تعديل يدوي/.test(await page.locator('.bp-line-t small').innerText())) errors.push(`${W} hand edit: line should say it is hand-edited`);
+    const reqP = page.waitForRequest(r => r.url().includes('/rpc/create_recipe'), { timeout: 4000 }).catch(() => null);
+    await page.click('.sticky-cta button'); const rq = await reqP;
+    const p = rq ? JSON.parse(rq.postData() || '{}').p : null;
+    if (!p || p.params.grindSize !== 70 || p.in_library !== false || p.parent_recipe_id !== 'r1') errors.push(`${W} hand edit: should log an experiment from r1 with grind 70 (${p && JSON.stringify({ g: p.params.grindSize, lib: p.in_library, parent: p.parent_recipe_id })})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   // memory: my last brew of c2 comes back (iced, 20 g, 70/30, strong + fruity) — but what I chose now wins
   await go('brew?coffee=c2', 'brew_memory');
   { const st = { iced: await page.locator('.bp-mode button[aria-checked=true]', { hasText: 'بارد' }).count(), dose: await page.locator('input[aria-label="البن بالجرام"]').inputValue(),
