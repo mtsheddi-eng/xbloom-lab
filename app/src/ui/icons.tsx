@@ -86,9 +86,10 @@ export const RecipeCard = mk(<>
   <path d="M12 7c1.5 1.9 2.4 3.1 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.2.9-2.4 2.4-4.3z" /><path d="M9 16.3h6" />
 </>);
 /** Pour-over dripper over a cup (the xBloom brew). */
+/** «حضّر» everywhere: an abstract pour-over machine (body, arm, dripper, cup on the base). */
 export const Dripper = mk(<>
-  <path d="M4 4.5h16" /><path d="M5.4 4.5 9.7 12h4.6l4.3-7.5" /><path d="M10 7.3l1 2.6M14 7.3l-1 2.6" /><path d="M9.2 12.9h5.6" />
-  <path d="M7 15.2h10l-.7 3.9a1.7 1.7 0 0 1-1.7 1.4H9.4a1.7 1.7 0 0 1-1.7-1.4z" />
+  <rect x="15" y="2.25" width="6" height="19.5" rx="2.25" /><path d="M15 5.25H6.4a1.5 1.5 0 0 0-1.5 1.5v.4" /><path d="M3.75 8.6h6.75l-1.95 3.75h-2.85z" />
+  <path d="M5.6 15.4h4.5V18a1.5 1.5 0 0 1-1.5 1.5H7.1A1.5 1.5 0 0 1 5.6 18z" /><path d="M2.6 21.75h18.4" /><circle cx="18" cy="7.5" r=".9" fill="currentColor" stroke="none" />
 </>);
 
 /** Hot cup illustration (mode switch). Colours come from the theme. */
