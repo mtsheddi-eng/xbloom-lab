@@ -37,6 +37,7 @@ export const Pencil = mk(<><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><pat
 export const Archive = mk(<><rect x="3.5" y="4" width="17" height="4.5" rx="1" /><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4" /></>);
 export const Check = mk(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 export const Alert = mk(<><path d="M12 4 2.8 19.5h18.4z" /><path d="M12 10v4.2M12 17h.01" /></>);
+export const Bell = mk(<><path d="M6 17h12l-1.5-2v-4.5a4.5 4.5 0 0 0-9 0V15z" /><path d="M10 19.5a2 2 0 0 0 4 0" /></>);
 export const Info = mk(<><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></>);
 export const Branch = mk(<><circle cx="6.5" cy="5.5" r="2" /><circle cx="6.5" cy="18.5" r="2" /><circle cx="17.5" cy="8.5" r="2" /><path d="M6.5 7.5v9M17.5 10.5c0 4-5 3-9.5 6" /></>);
 export const Scale = mk(<><path d="M5 20h14" /><path d="M12 4v16M6.5 8l-3 6.5a3 3 0 0 0 6 0zM17.5 8l-3 6.5a3 3 0 0 0 6 0zM6.5 8h11" /></>);

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { prefFor, useStore } from '../lib/store';
 import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
-import { Avatar, go } from '../ui/kit';
+import { Avatar, go, useToast } from '../ui/kit';
+import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { CoffeeTile, Thumb } from './Coffees';
 import { BrewSheet, PendingBrewCard, TastingSheet } from './Brew';
@@ -10,6 +11,37 @@ import { OriginLine } from '../ui/Origin';
 import type { Brew } from '../lib/supabase';
 import { activeConnection } from '../lib/xbloom';
 import { hiddenRatings, hideRating } from '../lib/rateHide';
+
+const PUSH_SNOOZE = 'xbl-push-snooze';
+
+/** Asks (once in a while) to turn on the rating reminder: one tap → the system permission prompt → subscribed.
+ *  If the phone already allowed notifications, it subscribes silently without showing anything. */
+function PushPrompt() {
+  const toast = useToast();
+  const [st, setSt] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [snoozed, setSnoozed] = useState(() => { try { return Date.now() - Number(localStorage.getItem(PUSH_SNOOZE) || 0) < 7 * 86400000; } catch { return false; } });
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let s = await pushState();
+      if (s === 'off' && 'Notification' in window && Notification.permission === 'granted') { try { s = await enablePush(); } catch { /* shown below */ } }
+      if (live) setSt(s);
+    })();
+    return () => { live = false; };
+  }, []);
+  if (!st || snoozed || st === 'on' || st === 'unsupported' || st === 'denied') return null;
+  const snooze = () => { try { localStorage.setItem(PUSH_SNOOZE, String(Date.now())); } catch { /* */ } setSnoozed(true); };
+  if (st === 'needs-install') return <div className="banner info" style={{ alignItems: 'center' }}><I.Info size={18} /><span className="grow">لتصلك تنبيهات التقييم: افتح التطبيق من أيقونته على الشاشة الرئيسية.</span><button className="row-x" aria-label="إخفاء" onClick={snooze}><I.Close size={16} /></button></div>;
+  const turnOn = async () => {
+    setBusy(true);
+    try { const r = await enablePush(); setSt(r); if (r === 'on') toast('تم تفعيل التنبيهات'); else if (r === 'denied') toast('الإشعارات محظورة. فعّلها من إعدادات الجوال.', 'err'); }
+    catch { toast('ما قدرنا نفعّل التنبيهات. جرّب مرة ثانية.', 'err'); } finally { setBusy(false); }
+  };
+  return <div className="banner info" style={{ alignItems: 'center' }}><I.Bell size={18} /><span className="grow">فعّل التنبيهات ونذكّرك تقيّم قهوتك بعد التحضير.</span>
+    <button className="btn sm primary" disabled={busy} onClick={turnOn}>{busy ? <span className="spinner" /> : 'تفعيل'}</button>
+    <button className="row-x" aria-label="لاحقًا" onClick={snooze}><I.Close size={16} /></button></div>;
+}
 
 export function HomeScreen() {
   const d = useStore();
@@ -66,6 +98,7 @@ export function HomeScreen() {
       </div>
     </div>
 
+    {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
     {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={setRate} />)}
     {low.map(({ coffee }) => <div key={coffee.id} className="banner offline"><I.Alert size={18} /><span>{coffee.name}: الكمية المسجلة أقل من جرعتك</span></div>)}
 
