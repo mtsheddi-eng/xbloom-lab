@@ -7,7 +7,8 @@ import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
 import { supabase } from './lib/supabase';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
-import { AddRecipeScreen, RecipeDetail, RecipesScreen } from './screens/Recipes';
+import { RecipeDetail, RecipesScreen } from './screens/Recipes';
+import { BrewScreen } from './screens/BrewPage';
 import * as I from './ui/icons';
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
@@ -84,9 +85,9 @@ function Shell() {
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
-    case 'recipes': screen = sub === 'new' ? <AddRecipeScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
+    case 'recipes': screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
     case 'recipe': screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} autoBrew={params.get('brew') === '1'} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
-    case 'lab': case 'brew': screen = <AddRecipeScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
+    case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }

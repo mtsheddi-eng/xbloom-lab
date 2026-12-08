@@ -1,24 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
-import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, rankRecipesForCoffee, suggestCoffee, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
-import { arError, duplicateId } from '../lib/errors';
-import { blankRecipe, canonical, compute, diffSummary, hasErrors, nearlySame, PATTERN_AR, SAFE, validate, type RecipeParams } from '../domain/recipe';
-import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe, requestTemplate, type ParseResult } from '../domain/parse';
-import { looksLikeCoffee } from '../domain/coffeeParse';
+import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { arError } from '../lib/errors';
+import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, validate, type RecipeParams } from '../domain/recipe';
+import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, Empty, Field, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
-import { IssueList, NumInput, RecipeEditor } from './RecipeEditor';
+import { RecipeEditor } from './RecipeEditor';
 import { BrewSheet, TastingSheet } from './Brew';
-import { BrewPlan, CupAmount, ModeSwitch, useBrewView } from './BrewPlan';
-import { cupMl, cupRatio, derive } from '../domain/brew';
+import { BrewPlan, useBrewView } from './BrewPlan';
+import { cupMl, derive } from '../domain/brew';
 import { OriginLine } from '../ui/Origin';
-import { CoffeeForm, Thumb } from './Coffees';
+import { Thumb } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
-import { activeConnection, importMissing, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { applyTweak, feedbackTweak, GOALS, KIND_AR, MATCH_AR, SOURCE_CHOICES, suggest, type Goal, type RefRecipe, type RefTasting, type SmartTweak } from '../domain/refEngine';
-import { lab, labMessage, useLabEnabled } from '../lib/lab';
+import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
+import { applyTweak, feedbackTweak, GOALS, suggest, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -43,9 +41,6 @@ export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, dos
 }
 
 /** Template context: selected coffee + my defaults + household tools. */
-/** Short taste labels for the chips (the engine keeps its own goal names). */
-const TASTE_AR: Record<string, string> = { 'حلاوة أكثر': 'أحلى' };
-
 export function useTemplate() {
   const d = useStore();
   return (coffeeId?: string, o: { goal?: string; dose?: number; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; note?: string } = {}) => {
@@ -72,7 +67,7 @@ const blankLike = (dose: number, water: number): RecipeParams => ({ schemaVersio
   pours: [{ volumeMl: Math.round(dose * 2.5), temperatureC: 93, flowMlS: 3, pattern: 'spiral', pauseAfterS: 35 }, { volumeMl: water - Math.round(dose * 2.5), temperatureC: 93, flowMlS: 3.2, pattern: 'spiral', pauseAfterS: 0 }] });
 
 /** The coffee's name without the bracketed latin part, to spot it at the start of a recipe title. */
-const baseName = (n?: string | null) => (n ?? '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+export const baseName = (n?: string | null) => (n ?? '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
 
 /** Each person's verdict as a labelled pill (green great, gold ok, red needs work, grey not tried), so both are readable without opening the recipe. */
 export function TasteDots({ by }: { by: Record<string, Tasting> }) {
@@ -87,7 +82,7 @@ export function TasteDots({ by }: { by: Record<string, Tasting> }) {
 }
 
 /** One saved recipe to brew: title, grams and total ml, and why it's here. */
-function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boolean; note?: string; withCoffee?: boolean; onPick: () => void }) {
+export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boolean; note?: string; withCoffee?: boolean; onPick: () => void }) {
   const d = useStore();
   const pv = d.versions.find(v => v.id === r.current_version_id)?.params;
   const cf = withCoffee ? d.coffees.find(c => c.id === r.coffee_id) : undefined;
@@ -189,405 +184,6 @@ export function RecipesScreen() {
 }
 
 // ───────────────────────── add recipe ─────────────────────────
-type AddMode = 'ours' | 'ref' | 'link' | 'paste' | 'manual';
-
-/** One screen for every way to get a recipe — and brew it. `saveOnly` (from «وصفاتنا ← + وصفة») saves instead of brewing. */
-export function AddRecipeScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean }) {
-  const d = useStore();
-  const toast = useToast();
-  const tpl = useTemplate();
-  const { busy, run } = useAction();
-  const oursFor = (cid: string) => cid && d.uid ? rankRecipesForCoffee(d, d.uid, cid, d.prefs.mode).filter(x => x.recipe.current_version_id) : [];
-  // the brew tab opens on today's suggested coffee (fresh, in stock, liked), else the first one
-  const [startCoffee] = useState(() => coffeeId ?? (saveOnly ? '' : (d.uid ? suggestCoffee(d, d.uid, d.prefs)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? ''));
-  const [mode, setMode] = useState<AddMode>(() => {
-    if ((['ours', 'paste', 'link', 'manual', 'ref'] as string[]).includes(initialMode ?? '')) return initialMode as AddMode;
-    return !saveOnly && startCoffee && oursFor(startCoffee).length ? 'ours' : 'ref';
-  });
-  const [pick, setPick] = useState<string | null>(null);
-  const [brewing, setBrewing] = useState(false);
-  const coffeeTouched = useRef(false);
-  const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
-  const [autoTitle, setAutoTitle] = useState('');
-  const labOn = useLabEnabled();
-  const [askNote, setAskNote] = useState('');
-  const stripRef = useRef<HTMLDivElement>(null);
-  const [brewMode, setBrewMode] = useState<'hot' | 'iced'>(() => initialBrew === 'iced' ? 'iced' : initialBrew === 'hot' ? 'hot' : d.prefs.mode);
-  const [strength, setStrength] = useState<-1 | 0 | 1>(() => (initialStrength === 1 || initialStrength === -1 ? initialStrength : 0));
-  const [smart, setSmart] = useState<{ tweak: SmartTweak; reason: string } | null>(null);
-  const [smartNote, setSmartNote] = useState('');
-  const [smartBusy, setSmartBusy] = useState(false);
-  const [smartErr, setSmartErr] = useState<string | null>(null);
-  const [refDose, setRefDose] = useState<number>(() => initialDose && Number.isFinite(initialDose) ? initialDose : prefFor(d.prefs, initialBrew === 'iced' || initialBrew === 'hot' ? initialBrew : d.prefs.mode).doseG);
-  const doseTouched = useRef(!!initialDose);
-  const [title, setTitle] = useState('');
-  const [coffee, setCoffee] = useState(startCoffee);
-  useEffect(() => { stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: coffeeTouched.current ? 'smooth' : 'auto' }); }, [coffee]);
-  const [newCoffee, setNewCoffee] = useState<string | false>(false);
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagInput, setTagInput] = useState('');
-  const [url, setUrl] = useState('');
-  const [label, setLabel] = useState('');
-  const [text, setText] = useState('');
-  const [parsed, setParsed] = useState<ParseResult | null>(null);
-  const [hint, setHint] = useState<string | null>(null);
-  const [params, setParams] = useState<RecipeParams>(() => blankRecipe(d.prefs));
-  const [dupe, setDupe] = useState<{ id: string; kind: 'link' | 'params' } | null>(null);
-  const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const [imported, setImported] = useState<{ url: string; warnings: string[] } | null>(null);
-  const [importBusy, setImportBusy] = useState(false);
-  const [importErr, setImportErr] = useState<string | null>(null);
-  const coffees = d.coffees.filter(c => !c.archived_at);
-
-  // a pasted xBloom share link imports its real settings straight away (once per link) — no extra tap
-  const triedUrl = useRef('');
-  useEffect(() => {
-    const u = url.trim();
-    if (mode !== 'link' || imported || importBusy || !isXbloomShare(u) || triedUrl.current === u) return;
-    const t = setTimeout(() => { triedUrl.current = u; void importFromXbloom(); }, 450);
-    return () => clearTimeout(t);
-  }, [url, mode, imported, importBusy]); // eslint-disable-line react-hooks/exhaustive-deps
-  const importFromXbloom = async () => {
-    setImportBusy(true); setImportErr(null);
-    try {
-      const r = await xb<ImportResult>({ action: 'import', url: url.trim() });
-      const p = { ...blankRecipe({ mode: 'hot' }), ...importParams(r) };
-      setParams(p);
-      if (!title.trim()) setTitle(r.title);
-      setImported({ url: url.trim(), warnings: r.warnings });
-      const missing = importMissing(r);
-      setParsed({ ok: true, format: 'json', params: p, missing, notes: [] });
-      setEditOpen(missing.length > 0); // gaps → open the form right away so they can be filled
-    } catch (e) { setImportErr(xbMessage(e)); setImported(null); }
-    finally { setImportBusy(false); }
-  };
-
-  const create = (p: Record<string, unknown>, brewAfter = false, sure = false) => run(async () => {
-    setDupe(null); setNear(null);
-    // practically the same as a recipe we already have? say so once (exact copies are caught by the server)
-    if (!sure && !p.allow_duplicate && p.params) {
-      const np = p.params as RecipeParams;
-      const hit = d.recipes.filter(r => !r.archived_at && r.kind === 'structured' && (!coffee || r.coffee_id === coffee)).find(r => {
-        const v = d.versions.find(x => x.id === r.current_version_id); return v && nearlySame(v.params, np) && JSON.stringify(canonical(v.params)) !== JSON.stringify(canonical(np)); // exact copies: server message
-      });
-      if (hit) { setNear({ id: hit.id, title: hit.title, retry: () => create(p, brewAfter, true) }); return; }
-    }
-    const allTags = [...tags, ...tagInput.split(/[،,]/).map(s => s.trim()).filter(Boolean)].slice(0, 8);
-    const { data, error } = await supabase.rpc('create_recipe', { p: { coffee_id: coffee || null, tags: [...new Set(allTags)], ...p } });
-    if (error) { const id = duplicateId(error); if (id) { setDupe({ id, kind: /duplicate_link/.test(error.message) ? 'link' : 'params' }); return; } throw error; }
-    await d.reload(['recipes', 'versions']);
-    toast('تم حفظ الوصفة');
-    go(brewAfter ? `recipe/${data}?brew=1` : `recipe/${data}`);
-  });
-
-  const doParse = (t: string) => {
-    setText(t); setHint(null); setDupe(null);
-    const trimmed = t.trim();
-    if (!trimmed) { setParsed(null); return; }
-    // what did the user paste? a bare link → link card; coffee-bag data → coffee form; otherwise a recipe
-    const u = extractUrl(trimmed);
-    const rest = u ? trimmed.replace(u, '').trim() : ''; if (u && (rest.length < 3 || (isXbloomShare(u) && rest.length < 140 && !/[{}]/.test(rest)))) { setMode('link'); setUrl(u); setText(''); setParsed(null); setHint('هذا رابط — حوّلناه لحفظ الرابط.'); return; }
-    if (looksLikeCoffee(trimmed)) { setParsed(null); setHint('coffee'); return; }
-    const r = parseRecipe(trimmed);
-    setParsed(r);
-    if (r.ok && r.format !== 'unknown') {
-      if (r.title && !title) setTitle(r.title);
-      const base = blankRecipe({ mode: r.params.mode ?? 'hot' });
-      const merged = { ...base, ...r.params, grindSize: r.params.grindSize ?? NaN, grindRpm: r.params.grindRpm ?? NaN,
-        pours: (r.params.pours ?? []).map(x => ({ volumeMl: x.volumeMl ?? NaN, temperatureC: x.temperatureC ?? NaN, flowMlS: x.flowMlS ?? NaN, pattern: x.pattern ?? ('' as never), pauseAfterS: x.pauseAfterS ?? NaN })) } as RecipeParams;
-      if (!merged.pours.length) merged.pours = base.pours.map(x => ({ ...x, volumeMl: NaN, temperatureC: NaN }));
-      setParams(merged);
-      setEditOpen(r.missing.length > 0);
-    }
-  };
-  const pasteFromClipboard = async () => {
-    try { doParse(await navigator.clipboard.readText()); }
-    catch { toast('اسمح بالوصول للحافظة أو الصق يدويًا في الخانة.', 'err'); }
-  };
-
-  const issues = validate(params);
-  const missing = parsed?.missing ?? [];
-  const stillMissing = missing.filter(m => {
-    const mm = m.match(/^pours\.(\d+)\.(\w+)$/);
-    const v = mm ? (params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (params as unknown as Record<string, unknown>)[m];
-    return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
-  });
-  const c = compute(params);
-  const coffeeObj = coffees.find(x => x.id === coffee);
-  const ours = useMemo(() => saveOnly ? [] : oursFor(coffee),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [coffee, d.recipes, d.brews, d.tastings, d.uid, saveOnly]);
-  // every other saved recipe, so any of them can be brewed straight from here
-  const others = useMemo(() => saveOnly ? [] : d.recipes.filter(x => !x.archived_at && x.kind === 'structured' && x.current_version_id && !ours.some(o => o.recipe.id === x.id))
-    .sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)), [d.recipes, ours, saveOnly]);
-  const pickedOurs = mode === 'ours' ? (ours.find(x => x.recipe.id === pick)?.recipe ?? others.find(x => x.id === pick) ?? ours[0]?.recipe ?? others[0]) : undefined;
-  const pickedV = pickedOurs ? d.versions.find(v => v.id === pickedOurs.current_version_id) : undefined;
-  useEffect(() => { if (mode === 'ours' && !ours.length && !others.length) setMode('ref'); else if (mode === 'ref' && ours.length && !saveOnly && !initialMode && coffeeTouched.current) setMode('ours'); setPick(null); },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [coffee]);
-
-  // reference-based suggestion: computed locally from what the house saved — instant, no network, no AI
-  const sug = useMemo(() => (mode === 'ref' || mode === 'paste') && coffeeObj
-    ? suggestFor(d, coffeeObj.id, refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : d.prefs.doseG, goal, { mode: brewMode, strength }) : null,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [mode, coffeeObj, d.recipes, d.versions, d.brews, d.tastings, d.coffees, d.uid, d.prefs.doseG, refDose, goal, brewMode, strength]);
-  // re-apply only when the suggestion itself changes, so unrelated live updates never wipe manual edits
-  const sugKey = sug ? `${mode}|${coffeeObj?.id}|${sug.label}|${JSON.stringify(sug.params)}|${JSON.stringify(smart)}` : '';
-  useEffect(() => { setSmart(null); setSmartErr(null); }, [coffeeObj?.id, goal]);
-  const runSmart = async () => {
-    if (!sug || !coffeeObj) return;
-    setSmartBusy(true); setSmartErr(null);
-    try {
-      const ids = new Map(sug.refs.map(x => [x.recipe.id, x.recipe.title]));
-      const brewRecipe = new Map(d.brews.map(b => [b.id, b.recipe_id]));
-      const feedback = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); const title = rid && ids.get(rid);
-        return title ? [{ recipe: title, by: t.user_id === d.uid ? 'me' : 'partner', verdict: t.verdict, descriptors: t.descriptors, note: t.note }] : []; }).slice(-12);
-      const c = coffeeObj;
-      const r = await lab<{ tweak: SmartTweak; reason: string }>({ action: 'refine', goal, doseG: sug.params.doseG, params: sug.params, basis: sug.label, note: smartNote.trim() || undefined, feedback,
-        coffee: { name: c.name, roaster: c.roaster, country: c.country, region: c.region, variety: c.variety, process: c.process, roast_level: c.roast_level, altitude: c.altitude, flavor_notes: c.flavor_notes } });
-      setSmart({ tweak: r.tweak, reason: r.reason });
-    } catch (e) { setSmartErr(labMessage(e)); } finally { setSmartBusy(false); }
-  };
-  useEffect(() => {
-    if (!sug || !coffeeObj || mode !== 'ref') return; // in «مساعد» the suggestion only sizes the request; it never replaces a pasted reply
-    setParams(smart ? applyTweak(sug.params, smart.tweak) : sug.params); setParsed(null); setEditOpen(false); setDupe(null);
-    const t = `${coffeeObj.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} — ${goal === 'متوازنة' ? 'مقترح' : goal}`;
-    if (!title.trim() || title === autoTitle) { setTitle(t); setAutoTitle(t); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sugKey]);
-  const est = sug; // amounts line under the dose (same engine the request uses)
-  const mineNow = prefFor(d.prefs, brewMode);
-  const pasteEst = mode === 'paste' && !coffeeObj ? derive(blankLike(mineNow.doseG, mineNow.cupMl), { mode: brewMode, doseG: refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : mineNow.doseG, iceShare: mineNow.iceShare }) : null;
-  const estP = est?.params ?? pasteEst;
-  const ratioNow = estP && estP.doseG > 0 ? cupMl(estP) / estP.doseG : mineNow.cupMl / mineNow.doseG;
-  const setDoseUser = (g: number) => { doseTouched.current = true; setRefDose(Math.max(SAFE.doseG.min, Math.min(SAFE.doseG.max, Math.round(g * 10) / 10))); };
-  const strengthAr = strength === 1 ? 'أقوى' : strength === -1 ? 'أخف' : 'قوة عادية';
-  const amountControls = <>
-    <ModeSwitch value={brewMode} onChange={m => { setBrewMode(m); if (!doseTouched.current) setRefDose(prefFor(d.prefs, m).doseG); }} />
-    <CupAmount dose={refDose} cup={Math.round(refDose * ratioNow)} iced={brewMode === 'iced'} onDose={setDoseUser} onCup={ml => setDoseUser(ml / ratioNow)} />
-    {estP?.mode === 'iced' && <div className="split">
-      <div className="part hotw"><I.Flame size={16} /><span><b className="num">{estP.brewWaterMl}</b> مل</span><small>ماء حار — يصبه الجهاز</small></div>
-      <div className="part ice"><I.Snow size={16} /><span><b className="num">{estP.iceG}</b> غ</span><small>ثلج — في السيرفر</small></div>
-    </div>}
-  </>;
-  const tasteFold = <details className="fold">
-    <summary><span>المذاق والقوة</span><span className="grow" /><b>{TASTE_AR[goal] ?? goal} · {strengthAr}</b><I.Chevron size={16} /></summary>
-    <div className="stack" style={{ gap: 12, paddingTop: 10 }}>
-      <div className="chips" style={{ margin: 0 }} role="group" aria-label="المذاق">
-        {GOALS.map(g => <button key={g} type="button" className="chip" aria-pressed={goal === g} onClick={() => setGoal(goal === g && g !== 'متوازنة' ? 'متوازنة' : g)}>{TASTE_AR[g] ?? g}</button>)}
-      </div>
-      <div className="row between">
-        <span className="muted small">القوة</span>
-        <div className="strength-seg" role="radiogroup" aria-label="القوة">
-          {([[-1, 'أخف'], [0, 'عادية'], [1, 'أقوى']] as const).map(([v, l]) =>
-            <button key={v} type="button" role="radio" aria-checked={strength === v} onClick={() => setStrength(v)}>{l}</button>)}
-        </div>
-      </div>
-    </div>
-  </details>;
-  const controls = <>{amountControls}{tasteFold}</>;
-  const ready = mode === 'manual' || (mode === 'paste' && !!parsed?.ok) || (mode === 'link' && !!imported) || (mode === 'ref' && !!sug);
-  const previewing = mode === 'paste' || (mode === 'link' && !!imported) || mode === 'ref';
-
-  const saveStructured = (allowDuplicate = false, brewAfter = false) => mode === 'ref' && sug ? create({
-    title, source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'وصفة مقترحة',
-    params: canonical(params), mode: params.mode, goal, explanation: [smart ? `${sug.label} + تعديل ذكي` : sug.label, ...sug.notes, ...(smart?.reason ? [`تعديل ذكي: ${smart.reason}`] : [])].join('\n'),
-    equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
-    change_summary: allowDuplicate ? 'تجربة بنفس إعدادات وصفة موجودة' : null,
-  }, brewAfter) : create({
-    title, source_type: imported && mode === 'link' ? 'xbloom_import' : mode === 'manual' ? 'manual' : parsed?.format === 'json' ? 'paste_json' : 'paste_text', params: canonical(params), mode: params.mode,
-    ...(imported && mode === 'link' ? { source_url: imported.url, source_url_norm: normalizeUrl(imported.url), source_label: label || 'xBloom' } : {}),
-    equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, allow_duplicate: allowDuplicate,
-    change_summary: allowDuplicate ? 'تجربة بنفس إعدادات وصفة موجودة' : null,
-  }, brewAfter);
-
-  return (<>
-    <div className="topbar">{saveOnly && <button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>}<h1 className="grow">{saveOnly ? 'وصفة جديدة' : 'حضّر'}</h1></div>
-
-
-    <div className="card stack">
-      <div className="coffee-strip" role="radiogroup" aria-label="المحصول" ref={stripRef}>
-        {coffees.map(cf => <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="cs-item"
-          onClick={() => { coffeeTouched.current = true; setCoffee(cf.id); }}>
-          <Thumb c={cf} size="xs" /><span className="ellipsis" dir="auto">{baseName(cf.name)}</span></button>)}
-        {saveOnly && coffee && <button type="button" className="cs-item ghost" onClick={() => setCoffee('')}>بدون محصول</button>}
-        <button type="button" className="cs-item add" onClick={() => setNewCoffee('')}><I.Plus size={16} />{coffees.length ? 'جديد' : 'أضف محصولك الأول'}</button>
-      </div>
-      <div className="src-seg"><Seg value={mode === 'ours' || mode === 'ref' ? mode : 'add'} onChange={v => setMode((v === 'add' ? 'paste' : v) as AddMode)} label="مصدر الوصفة"
-        options={[...((ours.length || others.length) && !saveOnly ? [['ours', 'وصفاتنا']] : []), ['ref', 'مقترحة'], ['add', 'لصق']] as [string, string][]} /></div>
-      {mode === 'ours' && <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="وصفاتنا">
-        {coffeeObj && !ours.length && <div className="small muted">ما عندكم وصفة لهذا المحصول بعد — اختر من وصفاتكم الثانية، أو جرّب «مقترحة».</div>}
-        {ours.map((x, i) => <OurRow key={x.recipe.id} r={x.recipe} on={(pick ?? ours[0]?.recipe.id) === x.recipe.id} note={i === 0 ? `الأنسب لك — ${x.why}` : x.why} onPick={() => setPick(x.recipe.id)} />)}
-        {others.length > 0 && <details className="fold" open={!ours.length}>
-          <summary><span>{ours.length ? 'وصفات محاصيل ثانية' : 'وصفاتكم'}</span><span className="grow" /><b className="num">{others.length}</b><I.Chevron size={16} /></summary>
-          <div className="stack" style={{ gap: 8, paddingBottom: 6 }}>
-            {others.map(x => <OurRow key={x.id} r={x} withCoffee on={pick === x.id || (!ours.length && !pick && others[0]?.id === x.id)} onPick={() => setPick(x.id)} />)}
-          </div>
-        </details>}
-      </div>}
-
-      {mode === 'paste' && <>
-        <button className="btn primary block big" onClick={pasteFromClipboard}><I.Clipboard size={20} />لصق من الحافظة</button>
-        <Field label="أو الصق هنا: رابط xBloom، رد المساعد، أو وصفة مكتوبة">
-          <textarea dir="auto" value={text} onChange={e => doParse(e.target.value)} placeholder="نعرف نوعه تلقائيًا ونجهّز الوصفة" />
-        </Field>
-        {hint === 'coffee' && <div className="issue warning"><I.Info size={18} /><span>هذي بيانات محصول مو وصفة. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setNewCoffee(text)}>أضفها كمحصول</button></span></div>}
-        {parsed && !parsed.ok && <div className="issue error"><I.Alert size={18} /><span>ما قدرت أقرأ الوصفة. افتح «ما عندك رد؟» تحت وانسخ الطلب لمساعدك، ثم الصق رده كامل.</span></div>}
-        <details className="fold">
-          <summary><span>ما عندك رد؟ انسخ طلب لمساعدك</span><span className="grow" /><I.Chevron size={16} /></summary>
-          <div className="stack" style={{ gap: 10, paddingTop: 10 }}>
-            {controls}
-            <div className="field" style={{ margin: 0 }}><input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمساعد (اختياري)" /></div>
-            <div className="small muted">{coffeeObj ? `فيه بيانات «${coffeeObj.name}» والجهاز والقمع والقيود والصيغة اللي يفهمها التطبيق.` : 'اختر محصول فوق عشان نضيف بياناته للطلب.'}</div>
-            <button className="btn primary sm" style={{ alignSelf: 'flex-start' }} onClick={async () => { await copyText(tpl(coffee || undefined, { goal, dose: refDose >= SAFE.doseG.min && refDose <= SAFE.doseG.max ? refDose : undefined, mode: brewMode, strength, note: askNote })); toast(`تم نسخ طلب وصفة ${brewMode === 'iced' ? 'باردة' : 'حارة'} — أرسله لمساعدك ثم الصق رده هنا`); }}><I.Copy size={16} />نسخ الطلب</button>
-          </div>
-        </details>
-        <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setMode('manual')}><I.Pencil size={16} />أو اكتب الإعدادات بنفسك</button>
-      </>}
-      {mode === 'manual' && <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setMode('paste')}><I.Clipboard size={16} />رجوع للصق من المساعد</button>}
-
-      {mode === 'link' && <>
-        {hint && hint !== 'coffee' && <div className="issue okay"><I.Check size={18} /><span>{hint}</span></div>}
-        <Field label="الرابط">
-          <div className="row">
-            <input dir="ltr" inputMode="url" className="grow" value={url} onChange={e => { const v = e.target.value; if (v.trim() && !extractUrl(v) && (v.length > 40 || /[\n{]/.test(v))) { setMode('paste'); doParse(v); return; } setUrl(v); setDupe(null); setImported(null); setImportErr(null); }} placeholder="https://share-h5.xbloom.com/?id=…" style={{ flex: 1 }} />
-            <button type="button" className="icon-btn soft" aria-label="لصق من الحافظة" onClick={pasteFromClipboard}><I.Clipboard /></button>
-          </div>
-        </Field>
-        <Field label="اسم مختصر *"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="مثلًا: وصفة إثيوبيا من Collective" /></Field>
-        <Field label="مصدر الوصفة (اختياري)">
-          <div className="chips" style={{ margin: '0 0 8px' }}>{SOURCE_CHOICES.map(x => <button key={x} type="button" className="chip" aria-pressed={label === x} onClick={() => setLabel(l => l === x ? '' : x)}>{x}</button>)}</div>
-          <input value={label} onChange={e => setLabel(e.target.value)} placeholder="أو اكتب: اسم المحمصة، الخبير…" />
-        </Field>
-        {isXbloomShare(url) && !imported && <button className="btn primary block" disabled={importBusy} onClick={importFromXbloom}>{importBusy ? <span className="spinner" /> : <><I.Clipboard size={18} />استيراد الإعدادات من xBloom</>}</button>}
-        {importErr && <div className="issue error"><I.Alert size={18} /><span>{importErr} تقدر تحفظه كرابط فقط.</span></div>}
-        {imported && <div className="issue okay"><I.Check size={18} /><span>استوردنا الإعدادات الفعلية من xBloom. راجعها تحت ثم احفظ.</span></div>}
-        {imported?.warnings.map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
-        {!imported && <div className="banner info small"><I.Info size={18} /><span>{isXbloomShare(url) ? 'نقرأ إعدادات الوصفة من xBloom مباشرة (ما يحتاج ربط حساب). إذا تعذر، تقدر تحفظه كبطاقة «رابط فقط».' : 'يُحفظ الرابط كبطاقة تقدر تفتحها وتصنّفها وتشاركها.'} ما نخترع إعدادات ما انقرأت.</span></div>}
-      </>}
-
-      {mode === 'ref' && <div className="stack">
-        {!coffeeObj ? <div className="banner info small"><I.Info size={18} /><span>{coffees.length ? 'اختر المحصول فوق، ونجهّز لك وصفته من وصفات المحمصة ووصفاتكم وتقييماتكم.' : 'أضف محصولك، ونجهّز لك وصفته.'}</span></div> : <>
-          {amountControls}
-          {sug && <div className="result">
-            <div className={`basis ${sug.basis === 'general' ? 'gen' : ''}`}>{sug.basis === 'general' ? <I.Info size={14} /> : <I.Check size={14} />}<span>{sug.label}</span></div>
-            {smart && <div className="basis"><I.Sparkle size={14} /><span className="grow">تعديل ذكي: {smart.reason || 'أبقاها كما هي'}</span><button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setSmart(null)}>تراجع</button></div>}
-          </div>}
-          {tasteFold}
-          {sug && <details className="fold">
-            <summary><span>التفاصيل</span><span className="grow" /><small className="muted">الطحنة، الحرارة، الصبات، الاسم</small><I.Chevron size={16} /></summary>
-            <div className="stack" style={{ gap: 12, paddingTop: 10 }}>
-            <div className="result-line" style={{ padding: 0 }}><span>طحنة <b className="num">{params.grindSize}</b></span><span><b className="num">{Math.round(params.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, params.brewWaterMl))}</b>°</span><span><b className="num">{params.pours.length}</b> صبات</span><span>نسبة <b className="num">1:{cupRatio(params)}</b></span></div>
-              <Field label="اسم الوصفة"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} /></Field>
-              {sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
-                {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => go(`recipe/${x.recipe.id}`)}>
-                  <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} />
-                </button>)}
-              </div>}
-              {sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => <li key={n}>{n}</li>)}</ul>}
-              {labOn && !smart && <div className="row" style={{ gap: 8 }}>
-                <input className="input grow" dir="auto" value={smartNote} onChange={e => setSmartNote(e.target.value)} maxLength={300} placeholder="ملاحظة للتحسين الذكي (اختياري)" style={{ flex: 1 }} />
-                <button className="btn" disabled={smartBusy} onClick={runSmart}>{smartBusy ? <span className="spinner" /> : <><I.Sparkle size={18} />تحسين</>}</button>
-              </div>}
-              {smartErr && <div className="issue error"><I.Alert size={18} /><span>{smartErr}</span></div>}
-              <RecipeEditor value={params} onChange={setParams} />
-            </div>
-          </details>}
-          {sug && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
-          {sug && <button className="link-btn" style={{ alignSelf: 'center' }} disabled={busy || !title.trim() || hasErrors(issues)} onClick={() => saveStructured(false, false)}>احفظها بدون تحضير</button>}
-        </>}
-      </div>}
-    </div>
-
-    {ready && mode !== 'ref' && <div className="card stack">
-      <div className="row between"><h3 style={{ margin: 0 }}>{previewing ? 'معاينة الوصفة' : 'الإعدادات'}</h3>{previewing && !hasErrors(issues) && stillMissing.length === 0 && <span className="tag ok"><I.Check size={14} />سليمة</span>}</div>
-      <Field label="اسم الوصفة *"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} /></Field>
-      {previewing && <>
-        <div className={params.mode === 'iced' ? 'grid4' : 'grid3'}>
-          <div className="stat"><b className="num">{Number.isFinite(params.doseG) ? params.doseG : '—'}</b><span>غ بن</span></div>
-          <div className={`stat ${params.mode === 'iced' ? 'hotw' : ''}`}><b className="num">{Number.isFinite(params.brewWaterMl) ? params.brewWaterMl : '—'}</b><span>{params.mode === 'iced' ? 'مل ماء حار' : 'مل ماء'}</span></div>
-          {params.mode === 'iced' && <div className="stat ice"><b className="num">{params.iceG || '—'}</b><span>غ ثلج</span></div>}
-          <div className="stat"><b className="num">{params.doseG > 0 && Number.isFinite(params.brewWaterMl) ? `1:${Math.round(cupMl(params) / params.doseG * 10) / 10}` : '—'}</b><span>{params.mode === 'iced' ? 'قوة الكوب' : 'النسبة'}</span></div>
-        </div>
-        {<div className="row" style={{ gap: 10, alignItems: 'center' }}>
-          <div className={`mode-seg ${params.mode === 'iced' ? 'is-iced' : 'is-hot'}`} style={{ flex: 1 }}><Seg value={params.mode} label="حار أو بارد"
-            onChange={m => setParams(p => ({ ...p, mode: m, iceG: m === 'iced' ? (p.iceG || Math.max(0, Math.round(p.doseG * 16 - p.brewWaterMl)) || 0) : 0 }))} options={[['hot', 'حار'], ['iced', 'بارد']]} /></div>
-          {params.mode === 'iced' && <label className="ice-input"><I.Snow size={16} /><NumInput label="الثلج بالجرام" value={params.iceG} onChange={n => setParams(p => ({ ...p, iceG: Number.isFinite(n) ? Math.max(0, n) : 0 }))} /><span>غ ثلج</span></label>}
-        </div>}
-        <div className="row wrap small muted" style={{ gap: 12 }}>
-          <span>{params.mode === 'iced' ? 'بارد' : 'حار'}</span>
-          <span>الطحنة <span className="num">{Number.isFinite(params.grindSize) ? params.grindSize : '—'}</span></span>
-          <span>{params.pours.length} صبات</span>
-          <span>~<span className="num">{Math.round(c.estTimeS / 6) / 10}</span> د</span>
-        </div>
-        {stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. أكمله تحت — ما نخمّن.</span></div>}
-        {!editOpen ? <><IssueList issues={issues} />
-          <button className="link-btn" onClick={() => setEditOpen(true)}><I.Pencil size={16} />عرض وتعديل التفاصيل</button></>
-          : <RecipeEditor value={params} onChange={setParams} />}
-      </>}
-      {mode === 'manual' && <RecipeEditor value={params} onChange={setParams} />}
-    </div>}
-
-    {mode === 'ours' && pickedOurs && <div className="sticky-cta">
-      <button className="btn primary block big" onClick={() => setBrewing(true)}><I.Dripper size={22} />حضّر</button>
-    </div>}
-    {mode === 'ours' && pickedOurs && <div style={{ height: 88 }} aria-hidden />}
-    {brewing && pickedOurs && pickedV && <BrewSheet recipe={pickedOurs} version={pickedV} onClose={() => setBrewing(false)} />}
-
-    {mode === 'ref' && sug && <div className="sticky-cta"><button className="btn primary block big" disabled={busy || !title.trim() || hasErrors(issues)} onClick={() => saveStructured(false, !saveOnly)}>{busy ? <span className="spinner" /> : saveOnly ? 'حفظ الوصفة' : <><I.Dripper size={22} />حضّر</>}</button></div>}
-    {mode === 'ref' && sug && <div style={{ height: 88 }} aria-hidden />}
-    {mode === 'ref' && (near || dupe) && <div className="card stack">
-      {near && <div className="banner info" style={{ display: 'block' }}>
-        <b>تشبه وصفة عندكم: «{near.title}»</b>
-        <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
-          {!saveOnly && <button className="btn sm primary" onClick={() => go(`recipe/${near.id}?brew=1`)}><I.Dripper size={16} />حضّر الموجودة</button>}
-          <button className="btn sm" disabled={busy} onClick={() => near.retry()}>احفظها كوصفة مختلفة</button>
-        </div></div>}
-      {dupe?.kind === 'params' && <div className="banner info" style={{ display: 'block' }}><b>فيه وصفة بنفس الإعدادات بالضبط.</b>
-        <div className="row" style={{ marginTop: 8 }}><button className="btn sm" onClick={() => go(`recipe/${dupe.id}`)}>افتح الموجودة</button>
-          <button className="btn sm primary" disabled={busy} onClick={() => saveStructured(true, !saveOnly)}>احفظها كتجربة جديدة</button></div></div>}
-    </div>}
-    {mode !== 'ours' && mode !== 'ref' && (ready || mode === 'link') && <div className="card stack">
-      {saveOnly && <div>
-        <div className="muted small" style={{ marginBottom: 6 }}>وسوم (اختياري)</div>
-        <div className="chips" style={{ margin: 0 }}>{[...new Set([...TAG_SUGGESTIONS, ...tags])].map(t =>
-          <button key={t} className="chip" aria-pressed={tags.includes(t)} onClick={() => setTags(s => s.includes(t) ? s.filter(x => x !== t) : [...s, t])}>{t}</button>)}</div>
-        <input className="input" style={{ marginTop: 8 }} value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="وسم آخر…" />
-      </div>}
-      {dupe?.kind === 'link' && <div className="banner err" style={{ alignItems: 'center' }}><span className="grow">هذا الرابط محفوظ من قبل.</span><button className="btn sm" onClick={() => go(`recipe/${dupe.id}`)}>افتحه</button></div>}
-      {near && <div className="banner info" style={{ display: 'block' }}>
-        <b>تشبه وصفة عندكم: «{near.title}»</b>
-        <div className="small" style={{ marginTop: 4 }}>نفس النسبة والطحنة والحرارة تقريبًا.</div>
-        <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
-          {!saveOnly && <button className="btn sm primary" onClick={() => go(`recipe/${near.id}?brew=1`)}><I.Dripper size={16} />حضّر الموجودة</button>}
-          <button className="btn sm" onClick={() => go(`recipe/${near.id}`)}>افتحها</button>
-          <button className="btn sm" disabled={busy} onClick={() => near.retry()}>احفظها كوصفة مختلفة</button>
-        </div>
-      </div>}
-      {dupe?.kind === 'params' && <div className="banner info" style={{ display: 'block' }}>
-        <b>فيه وصفة بنفس الإعدادات بالضبط.</b>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn sm" onClick={() => go(`recipe/${dupe.id}`)}>افتح الموجودة</button>
-          <button className="btn sm primary" disabled={busy} onClick={() => saveStructured(true, !saveOnly)}>احفظها كتجربة جديدة</button>
-        </div>
-      </div>}
-      {mode === 'link' && !imported
-        ? <button className="btn primary block big" disabled={busy || !title.trim() || !normalizeUrl(url)} onClick={() =>
-            create({ title, source_type: 'link', source_url: url.trim(), source_url_norm: normalizeUrl(url), source_label: label || (isXbloomShare(url) ? 'xBloom' : '') })}>{busy ? <span className="spinner" /> : 'حفظ الرابط'}</button>
-        : <>
-          <button className="btn primary block big" disabled={busy || !title.trim() || hasErrors(issues) || stillMissing.length > 0} onClick={() => saveStructured(false, !saveOnly)}>{busy ? <span className="spinner" /> : saveOnly ? 'حفظ الوصفة' : <><I.Dripper size={22} />حضّر</>}</button>
-          {!saveOnly && <button className="link-btn" style={{ alignSelf: 'center' }} disabled={busy || !title.trim() || hasErrors(issues) || stillMissing.length > 0} onClick={() => saveStructured(false, false)}>احفظ فقط</button>}
-        </>}
-      {ready && (hasErrors(issues) || stillMissing.length > 0) && <p className="muted small center" style={{ margin: 0 }}>صحّح الملاحظات أعلاه قبل الحفظ.</p>}
-      {ready && !title.trim() && !hasErrors(issues) && <p className="muted small center" style={{ margin: 0 }}>اكتب اسم الوصفة.</p>}
-    </div>}
-
-    <CoffeeForm open={newCoffee !== false} onClose={() => setNewCoffee(false)} initialPaste={newCoffee || undefined}
-      onCreated={id => { setCoffee(id); if (hint === 'coffee') { setText(''); setHint(null); } toast('تمت إضافة المحصول واختياره'); }} />
-  </>);
-}
-
 // ───────────────────────── recipe detail ─────────────────────────
 export function RecipeDetail({ id, autoBrew, improve }: { id: string; autoBrew?: boolean; improve?: boolean }) {
   const d = useStore();
