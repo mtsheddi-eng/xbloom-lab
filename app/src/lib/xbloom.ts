@@ -18,8 +18,8 @@ export interface XMapping { id: string; recipe_version_id: string; connection_id
 export interface XJob { id: string; recipe_version_id: string; connection_id: string | null; status: string; error: string | null; share_url: string | null; updated_at: string }
 export type SyncStatus = 'synced_verified' | 'synced_unverified' | 'unknown' | 'sending';
 export interface SyncResult { status: SyncStatus; share_url?: string; share_verified?: boolean; diffs?: XRow[]; reused?: boolean }
-export interface ImportResult { title: string; params: RecipeParams; warnings: string[] }
-export { importMissing, importParams } from '../domain/xbloomImport';
+export interface ImportResult { title: string; params: RecipeParams; warnings: string[]; raw?: Record<string, unknown> }
+export { importIce, importMissing, importParams } from '../domain/xbloomImport';
 
 export class XbError extends Error { constructor(public code: string) { super(code); } }
 
@@ -73,7 +73,10 @@ export const WARN_AR = (w: string) => {
   if (w === 'vibration_not_supported') return 'الوصفة الأصلية فيها اهتزاز قبل/بعد الصبة — ما نحفظه حاليًا.';
   if (w === 'iced_detected:name') return 'وصفة باردة (من اسمها في xBloom).';
   if (w === 'iced_detected:ratio') return 'وصفة باردة على الأغلب: ماؤها الحار قليل على كمية البن.';
-  if (w.startsWith('ice_suggested:')) return `xBloom ما يحفظ كمية الثلج — حطينا ${w.slice(14)} غ ثلج (إجمالي 1:16). عدّلها تحت إذا الوصفة الأصلية تقول غير كذا.`;
+  if (w.startsWith('ice_suggested:')) return '';   // never used: the ice comes from the source, or you choose it
+  if (w === 'ice_from:name') return 'كمية الثلج من اسم الوصفة.';
+  if (w === 'ice_from:description') return 'كمية الثلج من وصف الوصفة.';
+  if (w === 'ice_unknown') return 'الوصفة ما تذكر كمية الثلج — حددها تحت.';
   if (w.startsWith('missing:')) return 'بعض القيم ما وصلت من xBloom — أكملها تحت قبل الحفظ.';
   if (w.startsWith('bypass:')) return `الوصفة الأصلية تضيف ماء جانبي (${w.slice(7)}) — أضفه بنفسك بعد التحضير.`;
   if (w.startsWith('ratio_vs_pours:')) { const [, a, b] = w.split(':'); return `النسبة في xBloom تعطي ${a} مل لكن مجموع الصبات ${b} مل — اعتمدنا مجموع الصبات.`; }

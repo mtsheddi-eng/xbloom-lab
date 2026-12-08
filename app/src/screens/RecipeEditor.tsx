@@ -43,8 +43,8 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
         <Field label="ماء بعد التقطير (مل)"><NumInput value={p.postBrewWaterMl} onChange={n => set({ postBrewWaterMl: Number.isNaN(n) ? 0 : n })} /></Field>
       </div>}
       <div className="grid2">
-        <Field label={`الطحنة (${API_RANGES.grindSize.min}–${API_RANGES.grindSize.max})`}><NumInput value={p.grindSize} onChange={n => set({ grindSize: n })} /></Field>
-        <Field label={`سرعة المطحنة (${API_RANGES.grindRpm.min}–${API_RANGES.grindRpm.max})`}><NumInput value={p.grindRpm} onChange={n => set({ grindRpm: n })} /></Field>
+        <Field label={`الطحنة (${API_RANGES.grindSize.min}–${API_RANGES.grindSize.max})`}><NumInput value={p.grindSize} onChange={n => set({ grindSize: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
+        <Field label={`سرعة المطحنة (${API_RANGES.grindRpm.min}–${API_RANGES.grindRpm.max})`}><NumInput value={p.grindRpm} onChange={n => set({ grindRpm: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
       </div>
       <div className="grid3">
         <div className="stat"><b className="num">{c.pourTotalMl}</b><span>مجموع الصبات</span></div>

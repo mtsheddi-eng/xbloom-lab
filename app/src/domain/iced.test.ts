@@ -83,8 +83,26 @@ describe('xBloom link import', () => {
 
 describe('iced split warnings', () => {
   it('too little hot water is flagged', () => {
-    const p = importParams(RASHF);
+    const p = { ...importParams(RASHF), iceG: 153 };   // ice as if the source had stated it
     expect(icedWarnings(derive(p, { iceShare: 0.6 })).join()).toContain('قليل');
     expect(icedWarnings(derive(p, { iceShare: 0.4 }))).toEqual([]);
+  });
+});
+
+import { iceFromText, importIce } from './xbloomImport';
+describe('imported iced recipes: ice only from the source', () => {
+  it('reads the ice from the name or a description, never invents it', () => {
+    expect(iceFromText('Chelbesa Iced · Ice 120g')).toBe(120);
+    expect(iceFromText('بارد — ثلج ١٢٠ غ')).toBe(120);
+    expect(iceFromText('use 100g ice in the server')).toBe(100);
+    expect(iceFromText('تشيلشيلي Iced #rashf')).toBeNull();
+    const base = { params: { ...importParams(RASHF) }, warnings: [] };
+    expect(importIce({ ...base, title: 'تشيلشيلي Iced #rashf' })).toEqual({ iceG: 0, known: false });
+    expect(importIce({ ...base, title: 'x', raw: { theDesc: 'Brew over 90g of ice' } })).toEqual({ iceG: 90, known: true, from: 'description' });
+    expect(importParams({ ...RASHF, title: 'تشيلشيلي Iced #rashf' } as never).iceG).toBe(0);   // the server's 1:16 suggestion is not used
+  });
+  it('completing a missing ice keeps the hot water; the user example (180 ml hot)', () => {
+    const ice = (s: number) => Math.round(180 * s / (1 - s));
+    expect([ice(0.3), ice(0.4), ice(0.5)]).toEqual([77, 120, 180]);
   });
 });

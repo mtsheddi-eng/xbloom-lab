@@ -655,3 +655,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .nav button.snap { color: var(--primary); font-weight: 600; }
 .nav button.snap[aria-current="page"] { font-weight: 700; }
 .nav button.snap[aria-current="page"] .fab { box-shadow: 0 0 0 3px var(--primary-soft), 0 4px 12px rgba(60,75,45,.25); }
+/* ice amount inside its card: compact stepper (tap the number to type it) */
+.bp-step.compact { background: transparent; border: 0; padding: 0; min-height: 0; gap: 2px; justify-content: flex-start; }
+.bp-step.compact .bp-step-b { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.65); color: var(--cold); }
+.bp-step.compact .bp-step-v input { font-size: 16px; color: var(--cold); }
+.bp-step.compact .bp-step-v small { color: var(--cold); font-size: 12px; }
+.bp-split .ice.open b { color: var(--cold); opacity: .7; }
+.bp-chips { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+.bp-step-b { touch-action: manipulation; user-select: none; -webkit-user-select: none; }

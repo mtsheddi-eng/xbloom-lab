@@ -13,7 +13,7 @@ import { brewFinal } from '../lib/brewFinal';
 import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../domain/overrides';
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
-import { importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
+import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
 import { Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
@@ -23,7 +23,8 @@ import { OurRow, baseName, suggestFor, useTemplate } from './Recipes';
 
 /** What was pasted: an xBloom share link (read from xBloom) or an assistant's reply. */
 type Pasted = { kind: 'link' | 'reply' | 'brew'; params: RecipeParams; orig: RecipeParams; title: string; url?: string; warnings: string[]; missing: string[]; format?: string;
-  parentId?: string; partial?: boolean };   // 'brew': an earlier brew's final settings («أعدها»); partial = rebuilt from what an older brew recorded
+  parentId?: string; partial?: boolean;
+  iceUnknown?: boolean; iceFrom?: 'name' | 'description' | 'reply' };   // iced source that never said its ice: we don't invent it, you choose it   // 'brew': an earlier brew's final settings («أعدها»); partial = rebuilt from what an older brew recorded
 type Start = { coffee: string; mode: 'hot' | 'iced'; pickId?: string; pasted?: Pasted } | null;
 
 /** Where an explicit entry starts: a saved recipe as written, or an earlier brew with the settings it was brewed with. */
@@ -57,12 +58,25 @@ function AmountInput({ value, lo, hi, label, onChange }: { value: number; lo: nu
     onChange={e => { const t = e.target.value.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[^\d.]/g, ''); setTxt(t); const n = Number(t); if (t !== '' && Number.isFinite(n) && n >= lo && n <= hi) onChange(n); }}
     onBlur={() => { setFocus(false); const n = Number(txt); if (txt !== '' && Number.isFinite(n)) onChange(clampN(n)); }} />;
 }
-function Stepper({ value, unit, label, onChange, step, lo, hi }: { value: number; unit: string; label: string; onChange: (n: number) => void; step: number; lo: number; hi: number }) {
-  const go1 = (n: number) => onChange(Math.max(lo, Math.min(hi, n)));
-  return <div className="bp-step" role="group" aria-label={label}>
-    <button type="button" className="bp-step-b" aria-label={`${label}: أكثر`} onClick={() => go1(value + step)}><I.Plus size={18} /></button>
+/** + / − that repeat while held (a short press = one step; holding speeds up). */
+function useHold(step: () => void) {
+  const t = useRef<number | null>(null), fired = useRef(false), fn = useRef(step); fn.current = step;
+  const stop = () => { if (t.current != null) window.clearTimeout(t.current); t.current = null; };
+  const start = () => { fired.current = false; stop(); let n = 0;
+    const tick = () => { fired.current = true; fn.current(); n++; t.current = window.setTimeout(tick, n < 6 ? 140 : n < 20 ? 70 : 35); };
+    t.current = window.setTimeout(tick, 420); };
+  useEffect(() => stop, []);
+  return { onPointerDown: start, onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop, onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onClick: () => { if (!fired.current) fn.current(); fired.current = false; } };
+}
+function Stepper({ value, unit, label, onChange, step, lo, hi, compact }: { value: number; unit: string; label: string; onChange: (n: number) => void; step: number; lo: number; hi: number; compact?: boolean }) {
+  const v = useRef(value); v.current = value;
+  const go1 = (d: number) => { const n = Math.max(lo, Math.min(hi, Math.round((v.current + d) * 10) / 10)); v.current = n; onChange(n); };
+  const up = useHold(() => go1(step)), down = useHold(() => go1(-step));
+  return <div className={`bp-step${compact ? ' compact' : ''}`} role="group" aria-label={label}>
+    <button type="button" className="bp-step-b" aria-label={`${label}: أكثر`} {...up}><I.Plus size={compact ? 15 : 18} /></button>
     <div className="bp-step-v"><AmountInput label={label} value={value} lo={lo} hi={hi} onChange={onChange} /><small>{unit}</small></div>
-    <button type="button" className="bp-step-b" aria-label={`${label}: أقل`} onClick={() => go1(value - step)}><I.Minus size={18} /></button>
+    <button type="button" className="bp-step-b" aria-label={`${label}: أقل`} {...down}><I.Minus size={compact ? 15 : 18} /></button>
   </div>;
 }
 const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
@@ -101,6 +115,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
   const [pickId, setPickId] = useState<string | null>(S?.pickId ?? null);
   const [nameEdit, setNameEdit] = useState('');
+  const [iceFill, setIceFill] = useState<number | null>(null);        // ice chosen for a pasted iced recipe that never said its ice (grams, at its own dose)
   const [ov, setOv] = useState<Overrides | null>(null);              // my hand edits for this brew (grind, pours…), kept across amount / strength changes
   const [draft, setDraft] = useState<RecipeParams | null>(null);      // the editor while a value is half-typed
   const [pasted, setPasted] = useState<Pasted | null>(S?.pasted ?? null);
@@ -143,6 +158,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       if (t?.verdict === 'needs_work') keepBase = false;
     }
     setOv(m && keepBase && !baseTouched.current ? (m.overrides as Overrides) ?? null : null); setDraft(null);
+    setIceFill(m && keepBase && !baseTouched.current ? m.iceFill ?? null : null);
     const T = touched.current;
     if (!T.has('mode') && m) setBrewMode(m.mode);
     if (!T.has('dose')) setDoseUser(m?.doseG ?? null);
@@ -179,6 +195,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     [sugKey]);
 
   // the recipe as it will be brewed this time. A chosen (saved or pasted) recipe stays the base: strength / taste tune IT, from scratch each time.
+  // a pasted iced recipe without its ice is completed (hot water and pours stay), never re-split
+  const iceOpen = kind === 'pasted' && !!pasted?.iceUnknown && pasted.params.mode === 'iced';
+  const pastedParams = pasted ? (iceOpen ? { ...pasted.params, iceG: iceFill ?? 0 } : pasted.params) : null;
   const origIced = kind === 'ours' ? oursV?.params.mode === 'iced' : kind === 'pasted' ? pasted?.params.mode === 'iced' : false;
   const viewShare = brewMode === 'iced' ? (iceShareUser ?? (origIced ? undefined : mineNow.iceShare)) : undefined;
   const view: BrewView = { mode: brewMode, ...(doseUser != null ? { doseG: doseUser } : {}), ...(viewShare != null ? { iceShare: viewShare } : {}) };
@@ -188,7 +207,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     let p: RecipeParams | null;
     const chosen = (b: RecipeParams) => { const v = derive(b, view); return tuned ? tune(v, { coffee: prof, strength: cupUser != null ? 0 : strength, goal }).params : v; };
     if (kind === 'ours') p = oursV ? chosen(oursV.params) : null;
-    else if (kind === 'pasted') p = pasted ? (pastedOk ? chosen(pasted.params) : pasted.params) : null;
+    else if (kind === 'pasted') p = pastedParams ? (pastedOk ? chosen(pastedParams) : pastedParams) : null;
     else { p = sug ? sug.params : null;
     }
     if (p && cupUser != null && Number.isFinite(p.doseG)) p = withCup(p, cupUser);
@@ -196,7 +215,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (p && p.mode === 'iced' && iceShareUser != null && Math.abs(iceShareOf(p) - iceShareUser) > 0.002) p = withIceShare(p, iceShareUser, true);
     return p;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, oursV, pasted, pastedOk, sug, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof]);
+  }, [kind, oursV, pasted, pastedParams, pastedOk, sug, brewMode, doseUser, cupUser, iceShareUser, strength, goal, prof]);
   // my hand edits go on last, so a change of water / strength / taste keeps them (only the pour split may fall back if it no longer fits)
   const applied = useMemo(() => Q && (kind !== 'pasted' || pastedOk) ? applyOverrides(Q, ov) : { params: Q, dropped: false, grindHint: null }, [Q, ov, kind, pastedOk]);
   const P = applied.params;
@@ -205,7 +224,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const tasteBlocked = useMemo(() => {
     if (!edited || goal === 'متوازنة' || !Q) return null;
     const plain = kind === 'ref' ? (coffeeObj ? suggestFor(d, coffeeObj.id, refDoseOk, 'متوازنة', { mode: brewMode, strength: cupUser != null ? 0 : strength, ...(iceShareUser != null ? { iceShare: iceShareUser } : {}) })?.params : null)
-      : (() => { const b = kind === 'ours' ? oursV?.params : pasted?.params; if (!b) return null; const v = derive(b, view); return strength !== 0 && cupUser == null ? tune(v, { coffee: prof, strength }).params : v; })();
+      : (() => { const b = kind === 'ours' ? oursV?.params : pastedParams; if (!b) return null; const v = derive(b, view); return strength !== 0 && cupUser == null ? tune(v, { coffee: prof, strength }).params : v; })();
     if (!plain) return null;
     const grindMoved = plain.grindSize !== Q.grindSize, poursMoved = JSON.stringify(plain.pours.map(x => [x.temperatureC, x.flowMlS, x.pattern, x.pauseAfterS, x.volumeMl])) !== JSON.stringify(Q.pours.map(x => [x.temperatureC, x.flowMlS, x.pattern, x.pauseAfterS, x.volumeMl]));
     const lostG = grindMoved && ov?.grind != null, lostP = poursMoved && !!ov?.pours && !applied.dropped;
@@ -221,7 +240,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const setCup = (ml: number) => { touch('cup'); touch('strength'); setCupUser(Math.round(ml)); setStrength(0); };
   const pickStrength = (v: -1 | 0 | 1) => { touch('strength'); touch('cup'); setCupUser(null); setStrength(v); };
   const pickTaste = (g: Goal) => { touch('goal'); setGoal(goal === g ? 'متوازنة' : g); };
-  const pickBase = (f: () => void) => { interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null); setPasted(null); setNameEdit(''); f(); setChangeOpen(false); };
+  const pickBase = (f: () => void) => { interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null); setIceFill(null); setPasted(null); setNameEdit(''); f(); setChangeOpen(false); };
   const tasteWord = TASTE_TILES.find(([g]) => g === goal)?.[1];
   const tuneWords = [strength !== 0 && cupUser == null ? STRENGTH_WORD[String(strength) as '1'] : '', goal !== 'متوازنة' ? tasteWord : ''].filter(Boolean).join(' و');
 
@@ -252,13 +271,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const v = mm ? (pasted!.params.pours[Number(mm[1])] as unknown as Record<string, unknown>)?.[mm[2]] : (pasted!.params as unknown as Record<string, unknown>)[m];
     return v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
   });
-  const canGo = (kind === 'ours' ? !!oursV && !hasErrors(issues)
+  const iceNeeded = iceOpen && brewMode === 'iced' && iceFill == null;
+  const canGo = !iceNeeded && (kind === 'ours' ? !!oursV && !hasErrors(issues)
     : kind === 'pasted' ? !!pasted && !hasErrors(issues) && stillMissing.length === 0
     : !!sug && !!P && !hasErrors(issues));
 
   // ───── paste: one box for an xBloom link or an assistant's reply — taken exactly as it is (no earlier amounts or tuning) ─────
   const acceptPaste = (p: Pasted) => {
-    interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null);
+    interacted.current = true; baseTouched.current = true; setOv(null); setDraft(null); setIceFill(null);
     setPasted(p); setNameEdit(''); setDoseUser(null); setCupUser(null); setIceShareUser(null); setStrength(0); setGoal('متوازنة'); setPickId(null); setNear(null); setPasteTxt(''); setPasteErr(null);
     if (p.params.mode === 'hot' || p.params.mode === 'iced') setBrewMode(p.params.mode);
   };
@@ -273,7 +293,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       try {
         const r = await xb<ImportResult>({ action: 'import', url: u });
         const p = { ...blankRecipe({ mode: 'hot' }), ...importParams(r) } as RecipeParams;
-        acceptPaste({ kind: 'link', params: p, orig: p, title: r.title, url: u, warnings: r.warnings, missing: importMissing(r) });
+        const ice = p.mode === 'iced' ? importIce(r) : null;
+        acceptPaste({ kind: 'link', params: p, orig: p, title: r.title, url: u, warnings: r.warnings.filter(w => !w.startsWith('ice_suggested')), missing: importMissing(r),
+          ...(ice ? (ice.known ? { iceFrom: ice.from } : { iceUnknown: true }) : {}) });
       } catch (e) { setPasteErr(xbMessage(e)); }
       finally { setReading(false); }
       return;
@@ -283,9 +305,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (!r.ok || r.format === 'unknown') { setPasteErr('ما قدرنا نقرأ الوصفة. اضغط «انسخ الطلب» وخذ رد من مساعدك.'); return; }
     const base = blankRecipe({ mode: r.params.mode ?? 'hot' });
     const merged = { ...base, ...r.params, grindSize: r.params.grindSize ?? NaN, grindRpm: r.params.grindRpm ?? NaN,
-      pours: (r.params.pours ?? []).map(x => ({ volumeMl: x.volumeMl ?? NaN, temperatureC: x.temperatureC ?? NaN, flowMlS: x.flowMlS ?? NaN, pattern: x.pattern ?? ('' as never), pauseAfterS: x.pauseAfterS ?? NaN })) } as RecipeParams;
+      pours: (r.params.pours ?? []).map(x => ({ ...x, volumeMl: x.volumeMl ?? NaN, temperatureC: x.temperatureC ?? NaN, flowMlS: x.flowMlS ?? NaN, pattern: x.pattern ?? ('' as never), pauseAfterS: x.pauseAfterS ?? NaN })) } as RecipeParams;
     if (!merged.pours.length) merged.pours = base.pours.map(x => ({ ...x, volumeMl: NaN, temperatureC: NaN }));
-    acceptPaste({ kind: 'reply', params: merged, orig: merged, title: r.title ?? '', warnings: [], missing: r.missing, format: r.format });
+    const iceKnown = merged.mode !== 'iced' || (merged.iceG ?? 0) > 0;
+    acceptPaste({ kind: 'reply', params: merged, orig: merged, title: r.title ?? '', warnings: [], missing: r.missing, format: r.format, ...(merged.mode === 'iced' ? (iceKnown ? { iceFrom: 'reply' as const } : { iceUnknown: true }) : {}) });
   };
   const pasteFromClipboard = async () => {
     try { await processPaste(await navigator.clipboard.readText()); }
@@ -315,7 +338,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const remember = (resultId: string) => {
     if (saveOnly || !coffee) return;
     const base: BrewMemo['base'] = kind === 'ours' && oursRec ? { kind: 'ours', id: oursRec.id } : kind === 'pasted' && pasted ? { kind: 'pasted', p: pasted } : { kind: 'ref' };
-    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(edited ? { overrides: ov } : {}) };
+    const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(edited ? { overrides: ov } : {}), ...(iceOpen && iceFill != null ? { iceFill } : {}) };
     void d.savePrefs({ lastBrew: { ...(d.prefs.lastBrew ?? {}), [coffee]: memo } }).catch(() => undefined);
   };
   const commit = (allowDup = false, sure = false) => run(async () => {
@@ -387,7 +410,23 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   const cupLo = Math.max(10, Math.round(doseNow * 5)), cupHi = Math.round(doseNow * 25);
   const share = P ? iceShareOf(P) : 0;
-  const warns = P && iced ? icedWarnings(P) : [];
+  const warns = P && iced && !iceNeeded ? icedWarnings(P) : [];
+  // two different operations: completing a pasted recipe's missing ice (hot water stays), or re-splitting a complete one (cup stays)
+  const pickShare = (v: number) => {
+    touch('share');
+    if (iceOpen && pasted) { const hot = pasted.params.brewWaterMl; setIceFill(Math.round(hot * v / (1 - v))); return; }
+    setIceShareUser(v);
+  };
+  const setIce = (g: number) => {
+    if (!P) return; touch('share');
+    if (iceOpen && pasted) { setIceFill(Math.max(0, Math.round(g * pasted.params.doseG / Math.max(1, P.doseG)))); return; }
+    const cup = P.brewWaterMl + P.iceG; if (cup > 0) setIceShareUser(Math.min(0.9, g / cup));
+  };
+  const iceLabel = iceNeeded ? 'الوصفة ما ذكرت الثلج: اختر توزيعًا أو اكتب الكمية'
+    : (iceOpen ? iceFill != null : iceShareUser != null) ? 'ثلج بالكوب · حددته أنت'
+    : kind === 'pasted' && pasted?.iceFrom === 'name' ? 'ثلج بالكوب · من اسم الوصفة'
+    : kind === 'pasted' && pasted?.iceFrom === 'description' ? 'ثلج بالكوب · من وصف الوصفة'
+    : kind === 'ref' ? 'ثلج بالكوب · مقترح' : 'ثلج بالكوب · من الوصفة';
 
   return (<>
     {saveOnly
@@ -412,15 +451,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </div>
       <div className="bp-amounts">
         <Stepper label="البن بالجرام" unit="غ" value={doseNow} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={setDose} />
-        <Stepper label={iced ? 'الكوب بالملّي (ماء + ثلج)' : 'الماء بالملّي'} unit="مل" value={cupNow} step={10} lo={cupLo} hi={cupHi} onChange={setCup} />
+        <Stepper label={iced && !iceNeeded ? 'الكوب بالملّي (ماء + ثلج)' : iced ? 'الماء الحار بالملّي' : 'الماء بالملّي'} unit="مل" value={cupNow} step={5} lo={cupLo} hi={cupHi} onChange={setCup} />
       </div>
       {iced && P && <>
         <div className="bp-split">
           <div className="hotw"><b className="num">{P.brewWaterMl} مل</b><small>ماء حار، يصبه الجهاز</small></div>
-          <div className="ice"><b className="num">{P.iceG} غ</b><small>ثلج، تحطه أنت بالكوب</small></div>
+          <div className={`ice${iceNeeded ? ' open' : ''}`}>
+            {iceNeeded ? <b className="num">— غ</b> : <Stepper compact label="الثلج بالجرام" unit="غ" value={P.iceG} step={1} lo={0} hi={600} onChange={setIce} />}
+            <small>{iceLabel}</small></div>
         </div>
         <div className="bp-chips" role="radiogroup" aria-label="توزيع الماء الحار والثلج">
-          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={Math.abs(share - v) < 0.03} onClick={() => { touch('share'); setIceShareUser(v); }}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
+          {origIced && !iceOpen && <button type="button" role="radio" aria-checked={iceShareUser == null} onClick={() => { touch('share'); setIceShareUser(null); }}>الأصل</button>}
+          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={iceOpen ? iceFill != null && Math.abs(share - v) < 0.01 : (iceShareUser != null || !origIced) && Math.abs(share - v) < 0.01} onClick={() => pickShare(v)}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
         </div>
         {warns.map(w => <small key={w} className="bp-note">{w}</small>)}
       </>}
