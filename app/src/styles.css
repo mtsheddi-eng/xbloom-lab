@@ -38,7 +38,7 @@ svg { flex: none; }
 .banner.ok { background: var(--ok-bg); color: var(--ok); }
 /* ───────── bottom navigation ───────── */
 .nav { position: fixed; inset-inline: 0; bottom: 0; background: rgba(255,253,248,.94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 20; }
-.nav button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: var(--text-2); min-height: var(--tap); cursor: pointer; }
+.nav button, .nav .tab { background: none; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: var(--text-2); min-height: var(--tap); cursor: pointer; }
 .nav .pill { width: 54px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: background .15s; }
 .nav button[aria-current="page"] { color: var(--primary); font-weight: 700; }
 .nav button[aria-current="page"] .pill { background: var(--primary-soft); }
@@ -649,3 +649,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .topbar.bp-head { justify-content: center; gap: 10px; }
 .bp-head h1 { font-size: 22px; }
 .bp-head-art { color: var(--primary); flex: none; }
+/* nav: «صوّر» is a plain tab (opens the camera), «حضّر» is the raised middle button */
+.nav .tab input { display: none; }
+.nav .tab { position: relative; z-index: 1; }
+.nav button.snap { color: var(--primary); font-weight: 600; }
+.nav button.snap[aria-current="page"] { font-weight: 700; }
+.nav button.snap[aria-current="page"] .fab { box-shadow: 0 0 0 3px var(--primary-soft), 0 4px 12px rgba(60,75,45,.25); }

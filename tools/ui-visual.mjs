@@ -189,7 +189,7 @@ await go('recipes', 'recipes');
 if ((await page.locator('.rc-tabs button').count()) !== 2) errors.push(`${W} recipes: «وصفاتنا | التجارب» tabs missing`);
 if (!EMPTY) { await page.locator('.rc-tabs button', { hasText: 'التجارب' }).click(); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/${W}_experiments.png` }); await page.locator('.rc-tabs button', { hasText: 'وصفاتنا' }).click(); await page.waitForTimeout(150); }
 await go('brew', 'brew');
-if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.nav .snap input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
+if (!EMPTY) await go('brew', 'brew_snap', async () => { await page.locator('.nav .tab input').setInputFiles(`${OUT}/${W}_brew.png`); await page.waitForSelector('text=احفظ واقترح وصفة'); await page.waitForTimeout(900); });
 await go('settings', 'settings');
 await go('settings', 'settings_open', async () => { await page.evaluate(() => document.querySelectorAll('details.set').forEach(x => { x.open = true; })); await page.waitForTimeout(200); });
 await go('recipes/new', 'add_recipe');

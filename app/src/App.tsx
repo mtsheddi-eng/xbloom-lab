@@ -106,11 +106,14 @@ function Shell() {
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
-      {([['home', I.House, 'الرئيسية'], ['coffees', I.BeanBag, 'محاصيلنا'], ['snap', I.ScanBean, 'صوّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر']] as const).map(([k, Ic, l]) =>
+      {/* the order puts «حضّر» in the middle (most used) and «محاصيلنا» at the end (least used; coffees are also added by «صوّر») */}
+      {([['home', I.House, 'الرئيسية'], ['snap', I.ScanBean, 'صوّر'], ['brew', I.Dripper, 'حضّر'], ['recipes', I.RecipeCard, 'وصفاتنا'], ['coffees', I.BeanBag, 'محاصيلنا']] as const).map(([k, Ic, l]) =>
         k === 'snap'
-          ? <label key={k} className="snap" aria-label="صوّر كيس البن"><span className="fab"><Ic size={26} strokeWidth={2} /></span><span>{l}</span>
+          ? <label key={k} className="tab" aria-label="صوّر كيس البن"><span className="pill"><Ic size={22} strokeWidth={1.75} /></span>{l}
               <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBag(f); }} /></label>
-          : <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span>{l}</button>)}
+          : k === 'brew'
+            ? <button key={k} className="snap" aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span><span>{l}</span></button>
+            : <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span>{l}</button>)}
     </div></nav>
     <CoffeeForm open={!!bag} onClose={() => setBag(null)} initialPhotos={bag ?? undefined} saveLabel="احفظ واقترح وصفة"
       onCreated={id => { setBag(null); go(`brew?coffee=${id}&src=ref`); }} />
