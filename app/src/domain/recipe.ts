@@ -29,7 +29,23 @@ export interface RecipeParams {
   pours: Pour[];
 }
 
-/** Ranges as documented by the unofficial xBloom Agent README (not yet verified against the live API). */
+// ───────── Limits and where they come from (keep these three apart) ─────────
+// 1) INTEGRATION — what xBloom's recipe API accepts when we create a recipe (API_RANGES below, mirrored server-side in
+//    supabase/functions/xbloom/brewcheck.ts). Source: denull0/xbloom-agent README "Recipe Parameters → Coffee (Omni dripper)"
+//    (dose 1–31 g, grind 40–120, rpm 60–120, temperature 40–95 °C, flow 3.0–3.5 ml/s, pause 0–255 s, patterns centered/circular/spiral).
+//    Pours: up to 9 entries in pourList, the bloom being the first one. Sources: xBloom Help Center, "Update Overview
+//    iOS V1.0.10 / Android V1.0.14": "Limit recipe to a maximum of 9 pours"; and a live test on 2026-12-08 in the household
+//    account: a 9-pour recipe (bloom + 8) was created (tableId 2536773) and read back with every field matching.
+//    No documented minimum pour volume: the server only rejects 0 ml.
+// 2) MACHINE — what the xBloom Studio itself is sold with (xbloom.com/pages/xbloom-studio, technical specifications):
+//    80 grind settings, 18.75 μm per step, 60–120 RPM; centered / circular / spiral pours. The machine may heat higher than
+//    95 °C (xBloom's own pages mention up to 98 °C), but the integration documents 95 °C, so the app never sends more until
+//    that is confirmed against the API.
+// 3) DRIPPER / BREW-QUALITY — advice only, never blocks a brew: xBloom's 18 g guidance for the Omni Dripper 2 (SAFE.dripperDoseG),
+//    pours under 10 ml (SAFE.minPourMl), hot-water ratios under 1:7 iced / 1:8 hot (pages warn). Suggestions made by the app's
+//    own engine keep to these; imported recipes and hand edits are only held to (1).
+
+/** (1) Integration ranges — see the note above. */
 export const API_RANGES = {
   doseG: { min: 1, max: 31 },
   grindSize: { min: 40, max: 120, step: 1 },
@@ -45,8 +61,8 @@ export const API_RANGES = {
 export const SAFE = {
   doseG: { min: API_RANGES.doseG.min, max: API_RANGES.doseG.max },
   dripperDoseG: 18,
-  maxPours: 8,
-  minPourMl: 10,
+  maxPours: 9,          // (1) integration: 9 pour entries, bloom included — see the note above
+  minPourMl: 10,        // (3) advice only: the engine never makes smaller pours; elsewhere it is a warning
   /** heuristic only: a single pour above this multiple of the dose risks overflow in a small dripper */
   pourWarnPerGram: 6,
 } as const;

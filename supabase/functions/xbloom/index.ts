@@ -290,7 +290,7 @@ function publicRecipeFields(rv: Record<string, unknown>): Record<string, unknown
   for (const [k, v] of Object.entries(rv)) {
     if (personal.test(k)) continue;
     if (v === null || ["string", "number", "boolean"].includes(typeof v)) out[k] = typeof v === "string" ? (v as string).slice(0, 120) : v;
-    else if (Array.isArray(v)) out[k] = v.slice(0, 8).map(x => x && typeof x === "object" ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([kk, vv]) => !personal.test(kk) && (vv === null || typeof vv !== "object"))) : x);
+    else if (Array.isArray(v)) out[k] = v.slice(0, 9).map(x => x && typeof x === "object" ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([kk, vv]) => !personal.test(kk) && (vv === null || typeof vv !== "object"))) : x);
   }
   return out;
 }

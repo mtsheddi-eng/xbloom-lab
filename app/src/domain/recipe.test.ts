@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compute, validate, hasErrors, solveQuantity, diffSummary, canonical, type RecipeParams } from './recipe';
+import { blankRecipe, compute, validate, hasErrors, solveQuantity, diffSummary, canonical, type RecipeParams } from './recipe';
 import { scale } from './brew';
 import { parseRecipe, normalizeUrl, asciiDigits, requestTemplate } from './parse';
 
@@ -182,5 +182,18 @@ describe('near-duplicate recipes', () => {
     expect(nearlySame(SPEC, { ...SPEC, grindSize: SPEC.grindSize + 1 })).toBe(true);
     expect(nearlySame(SPEC, { ...SPEC, grindSize: SPEC.grindSize + 4 })).toBe(false);
     expect(nearlySame(SPEC, { ...SPEC, pours: SPEC.pours.map(p => ({ ...p, temperatureC: p.temperatureC - 3 })) })).toBe(false);
+  });
+});
+
+import { check } from '../../../supabase/functions/xbloom/brewcheck';
+describe('pour count limit (9 entries, bloom included)', () => {
+  const mk = (n: number) => { const pours = Array.from({ length: n }, (_, i) => ({ volumeMl: i === 0 ? 45 : 0, temperatureC: 93, flowMlS: 3.2, pattern: 'spiral' as const, pauseAfterS: 5 }));
+    const rest = 288 - 45, each = Math.floor(rest / (n - 1)); pours.forEach((x, i) => { if (i) x.volumeMl = i === n - 1 ? rest - each * (n - 2) : each; });
+    return { ...blankRecipe({ mode: 'hot' }), doseG: 18, brewWaterMl: 288, grindSize: 62, grindRpm: 80, pours }; };
+  it('9 is accepted by the app and the server guard, 10 is not', () => {
+    expect(validate(mk(9)).filter(x => x.severity === 'error' && x.field === 'pours')).toEqual([]);
+    expect(check(mk(9) as never)).toEqual([]);
+    expect(validate(mk(10)).some(x => x.severity === 'error' && x.field === 'pours')).toBe(true);
+    expect(check(mk(10) as never)).toContain('pours_invalid');
   });
 });

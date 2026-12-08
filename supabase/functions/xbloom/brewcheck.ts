@@ -10,7 +10,8 @@ export function check(p: Params): string[] {
   if (!n(p.doseG) || p.doseG < 1 || p.doseG > 31) e.push("dose_out_of_range");
   if (!n(p.grindSize) || p.grindSize < 40 || p.grindSize > 120) e.push("grind_out_of_range");
   if (!n(p.grindRpm) || p.grindRpm < 60 || p.grindRpm > 120) e.push("rpm_out_of_range");
-  if (!Array.isArray(p.pours) || !p.pours.length || p.pours.length > 8) e.push("pours_invalid");
+  // 9 pour entries, bloom included: xBloom Help Center (iOS V1.0.10 / Android V1.0.14 "maximum of 9 pours") + live test 2026-12-08
+  if (!Array.isArray(p.pours) || !p.pours.length || p.pours.length > 9) e.push("pours_invalid");
   else {
     for (const x of p.pours) {
       if (!n(x.volumeMl) || x.volumeMl <= 0) e.push("pour_volume");
