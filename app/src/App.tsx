@@ -28,7 +28,7 @@ function Page({ children }: { children: React.ReactNode }) {
 const RATE_AFTER_MS = 15 * 60000, RATE_UNTIL_MS = 12 * 3600000;
 
 /** 15 min after a brew: «قيّم قهوتك» on any screen (once per brew; × hides it). Also opens from a push notification link (?rate=<brew>). */
-function RatePrompt({ deepId }: { deepId?: string | null }) {
+function RatePrompt({ deepId, onHome }: { deepId?: string | null; onHome?: boolean }) {
   const d = useStore();
   const [, tick] = useState(0);
   const [open, setOpen] = useState<string | null>(deepId ?? null);
@@ -53,9 +53,9 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   const hide = (id: string) => { hideRating(id); tick(x => x + 1); };
   const title = (b: { recipe_id: string }) => d.recipes.find(r => r.id === b.recipe_id)?.title;
   return (<>
-    {due && !sheetBrew && <div className="banner info rate-prompt" role="status" style={{ alignItems: 'center' }}>
+    {due && !sheetBrew && !onHome && <div className="banner info rate-prompt" role="status" style={{ alignItems: 'center' }}>
       <I.Note size={18} /><button className="grow link-btn" style={{ textAlign: 'start', minHeight: 0 }} onClick={() => setOpen(due.id)}>قيّم «{title(due)}» ونعدّلها لك</button>
-      <button className="icon-btn soft sm" aria-label="إخفاء" onClick={() => hide(due.id)}><I.Close size={16} /></button></div>}
+      <button className="row-x" aria-label="إخفاء" onClick={() => hide(due.id)}><I.Close size={16} /></button></div>}
     {sheetBrew && <TastingSheet brew={sheetBrew} onClose={() => { setOpen(null); if (deepId) go('home'); }} />}
   </>);
 }
@@ -107,7 +107,7 @@ function Shell() {
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
       {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
-      <RatePrompt deepId={params.get('rate')} />
+      <RatePrompt deepId={params.get('rate')} onHome={tab === 'home' && head !== 'settings'} />
       <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
