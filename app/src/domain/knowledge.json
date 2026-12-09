@@ -1,0 +1,1332 @@
+{
+ "coffees": {
+  "k:lonya": {
+   "name": "Lonya Grande (لونيا غراندي)",
+   "roaster": "Twelve Cups",
+   "country": "Peru",
+   "region": "Lonya Grande",
+   "variety": "Bourbon",
+   "process": "Natural",
+   "altitude": "1253-1717",
+   "flavor_notes": [
+    "فاكهية",
+    "حلاوة",
+    "رمان",
+    "قوام ممتلئ"
+   ],
+   "page": "https://12cups.com.sa/products/lonya"
+  },
+  "k:guji": {
+   "name": "Guji (قوجي)",
+   "roaster": "Twelve Cups",
+   "country": "Ethiopia",
+   "region": "Guji",
+   "variety": "Heirloom",
+   "process": "Natural",
+   "roast_level": "Medium",
+   "altitude": "1600-1850",
+   "flavor_notes": [
+    "فاكهية",
+    "قوام ممتلئ",
+    "حلاوة"
+   ],
+   "page": "https://12cups.com.sa/products/ethiopia-guji-natural"
+  },
+  "k:mogiana": {
+   "name": "Mogiana (موجيانا)",
+   "roaster": "Twelve Cups",
+   "country": "Brazil",
+   "region": "Sao Paulo",
+   "variety": "Bourbon, Typica",
+   "process": "Natural",
+   "roast_level": "Medium",
+   "altitude": "900-1200",
+   "flavor_notes": [
+    "أزهار",
+    "لوز محمص",
+    "شوكولاتة خام"
+   ],
+   "page": "https://12cups.com.sa/products/brazil-mogiana"
+  },
+  "k:chel12": {
+   "name": "Ethiopia Chelchele",
+   "roaster": "Twelve Cups",
+   "country": "Ethiopia",
+   "process": "Natural",
+   "page": "https://12cups.com.sa/products/coffee-beans-ethiopia-chelchele-natural"
+  },
+  "k:alma": {
+   "name": "Colombia Alma Andina",
+   "roaster": "Twelve Cups",
+   "country": "Colombia",
+   "region": "Huila",
+   "variety": "Caturra",
+   "process": "Washed",
+   "roast_level": "Medium",
+   "altitude": "1600-1850",
+   "flavor_notes": [
+    "حمضيات",
+    "عطري",
+    "شوكولاتة"
+   ],
+   "page": "https://12cups.com.sa/products/colombia-alma-andina",
+   "page2": "https://qavashop.com/en/coffee/beans/Colombia-Alma-Andina-1kg-8790.html"
+  },
+  "k:sidamo": {
+   "name": "Ethiopia Sidamo",
+   "roaster": "Twelve Cups",
+   "country": "Ethiopia",
+   "region": "Sidamo",
+   "variety": "Heirloom",
+   "process": "Natural",
+   "altitude": "1950-2150",
+   "flavor_notes": [
+    "فواكه",
+    "سكر بني",
+    "تفاح أخضر"
+   ],
+   "page": "https://12cups.com.sa/products/ethiopia-sidamo",
+   "page2": "https://qavashop.com/en/coffee/filter/Ethiopia-Sidamo-250g-8792.html"
+  },
+  "k:wchel": {
+   "name": "Chelchele (شيلشلي)",
+   "roaster": "W (دبليو)",
+   "country": "Ethiopia",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:wguji": {
+   "name": "Guji (قوجي)",
+   "roaster": "W (دبليو)",
+   "country": "Ethiopia",
+   "region": "Guji",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:wham": {
+   "name": "Hambella (هامبيلا)",
+   "roaster": "W (دبليو)",
+   "country": "Ethiopia",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:wfruta": {
+   "name": "Fruta (فروتا)",
+   "roaster": "W (دبليو)",
+   "country": "Colombia",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:woscar": {
+   "name": "Oscar (اوسكار)",
+   "roaster": "W (دبليو)",
+   "country": "Brazil",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:wnuz": {
+   "name": "Nuzori (نزوري)",
+   "roaster": "W (دبليو)",
+   "country": "Uganda",
+   "page": "https://www.caf-xbloom.com/roasters/%D9%85%D8%AD%D9%85%D8%B5%D8%A9-%D8%AF%D8%A8%D9%84%D9%8A%D9%88"
+  },
+  "k:rgent": {
+   "name": "Gentiana (جينتيانا)",
+   "roaster": null,
+   "country": null,
+   "page": "https://share-h5.xbloom.com/?id=qbguaSdDvppmX9KOBH4pOA%3D%3D"
+  }
+ },
+ "refs": [
+  {
+   "id": "k:12c_lonya_hot",
+   "title": "Peru Lonya - Hot",
+   "coffee": "k:lonya",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=YnMWYvi7X063HyuBkpXafQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 270,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 88,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_lonya_cold",
+   "title": "Peru Lonya - ICE",
+   "coffee": "k:lonya",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=4e1n8dUGwYa4Y%2B85j8Qvxw%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 153,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 60,
+    "grindRpm": 90,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 43,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_guji_hot",
+   "title": "Ethiopia Guji - Hot",
+   "coffee": "k:guji",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=%2BSBvk3tdWVOrt%2FknK8dplQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 270,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 88,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_guji_cold",
+   "title": "Ethiopia Guji - ICE",
+   "coffee": "k:guji",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=%2FHBM%2FetAmt4SXgTiooX0dw%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 153,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 60,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 33,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_mogiana_hot",
+   "title": "Brazil Mogiana - Hot",
+   "coffee": "k:mogiana",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=B3xD8fvTnpuHGme5aUznzg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 252,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 50,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 32,
+      "temperatureC": 88,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_mogiana_cold",
+   "title": "Brazil Mogiana - ICE",
+   "coffee": "k:mogiana",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=DyslmSQiyHnvpNWKX3NAPg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 135,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 55,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_chelchele_hot",
+   "title": "Ethiopia Chelchele - Hot",
+   "coffee": "k:chel12",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=niVTxSEomDOM8nxm4Bp9XQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 270,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 88,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_chelchele_cold",
+   "title": "Ethiopia Chelchele - ICE",
+   "coffee": "k:chel12",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=qhk9SJBG%2FoLLY6VyALtaVg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 153,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 60,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 33,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_alma_hot",
+   "title": "Colombia Alma Andina - Hot",
+   "coffee": "k:alma",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=ILheUrURZItfhJkd8XQ5Nw%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 270,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 50,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 93,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_alma_cold",
+   "title": "Colombia Alma Andina - ICE",
+   "coffee": "k:alma",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=qu5YYUiEINfp%2Bl7tuQ4hzg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 153,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 93,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 92,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 43,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_sidamo_hot",
+   "title": "Ethiopia Sidamo - Hot",
+   "coffee": "k:sidamo",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=rBryoYRw6r6q%2BaAp6fIC9w%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 18,
+    "brewWaterMl": 270,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 55,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 60,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 90,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:12c_sidamo_cold",
+   "title": "Ethiopia Sidamo - ICE",
+   "coffee": "k:sidamo",
+   "src": "12c",
+   "link": "https://share-h5.xbloom.com/?id=ZCOv2Z49dLQEVuO%2BWG3BwQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 18,
+    "brewWaterMl": 153,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 60,
+    "grindRpm": 100,
+    "pours": [
+     {
+      "volumeMl": 60,
+      "temperatureC": 92,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 25,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 91,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 43,
+      "temperatureC": 89,
+      "flowMlS": 3.1,
+      "pattern": "spiral",
+      "pauseAfterS": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_chelchele_hot",
+   "title": "شيلشلي اثيوبيا - chelchele",
+   "coffee": "k:wchel",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=KsJtaX%2B75Rrvkeu5ySQcnA%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 20,
+    "brewWaterMl": 300,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 40,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 100,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 70,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 90,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_chelchele_cold",
+   "title": "شيلشلي اثيوبيا - chelchele",
+   "coffee": "k:wchel",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=c01uHCrJGWHUOMYMpfZ85w%3D%3D",
+   "dripper": "other",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 161,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 51,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_guji_cold",
+   "title": "قوجي 89 - Guji",
+   "coffee": "k:wguji",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=%2BvM7iE6gb4oe6oe7ig%2BH7w%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 160,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_hambella_hot",
+   "title": "هامبيلا اثيوبيا - hambella",
+   "coffee": "k:wham",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=%2B9juPx0c11vtF9o04sDRyw%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 20,
+    "brewWaterMl": 300,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 40,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 100,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 70,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 90,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_hambella_cold",
+   "title": "هامبيلا اثيوبيا - hambella",
+   "coffee": "k:wham",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=e4WnDhSBxVtXl%2BBzjWKbWQ%3D%3D",
+   "dripper": "other",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 161,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 51,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_fruta_hot",
+   "title": "فروتا كولومبيا - fruta",
+   "coffee": "k:wfruta",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=gFIAYWW21iPCGHHbtbntqQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 20,
+    "brewWaterMl": 300,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 40,
+      "temperatureC": 88,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 100,
+      "temperatureC": 88,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 70,
+      "temperatureC": 88,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 90,
+      "temperatureC": 88,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_fruta_cold",
+   "title": "فروتا كولومبيا - fruta",
+   "coffee": "k:wfruta",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=9ppUWvCwLBQf%2BgeDGHph%2BQ%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 160,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_oscar_hot",
+   "title": "اوسكار البرازيل - oscar",
+   "coffee": "k:woscar",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=5Ct7aW5RakmpwPgEpjuyXA%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 20,
+    "brewWaterMl": 300,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 40,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 100,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 70,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 90,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_oscar_cold",
+   "title": "اوسكار البرازيل - oscar",
+   "coffee": "k:woscar",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=Uknwx0qfF8qzS%2B7eF2UbVg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 160,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_nuzori_hot",
+   "title": "نزوري اوغندا - nuzori",
+   "coffee": "k:wnuz",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=EI2dRrZ0mDOd2U%2F1In0rHw%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "hot",
+    "doseG": 20,
+    "brewWaterMl": 300,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 40,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 100,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 70,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 15
+     },
+     {
+      "volumeMl": 90,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:w_nuzori_cold",
+   "title": "نزوري اوغندا - nuzori",
+   "coffee": "k:wnuz",
+   "src": "w",
+   "link": "https://share-h5.xbloom.com/?id=oudJDiHPbNDER0d98QFVtg%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": true,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 23,
+    "brewWaterMl": 160,
+    "iceG": 170,
+    "postBrewWaterMl": 0,
+    "grindSize": 63,
+    "grindRpm": 80,
+    "pours": [
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 30
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 50,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 10
+     },
+     {
+      "volumeMl": 30,
+      "temperatureC": 89,
+      "flowMlS": 3,
+      "pattern": "circular",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "k:user_example",
+   "title": "GENTIANA Iced #rashf",
+   "coffee": "k:rgent",
+   "src": "rashf",
+   "link": "https://share-h5.xbloom.com/?id=qbguaSdDvppmX9KOBH4pOA%3D%3D",
+   "dripper": "omni_dripper_2",
+   "iceKnown": false,
+   "params": {
+    "schemaVersion": 1,
+    "mode": "iced",
+    "doseG": 17,
+    "brewWaterMl": 127,
+    "iceG": 0,
+    "postBrewWaterMl": 0,
+    "grindSize": 46,
+    "grindRpm": 120,
+    "pours": [
+     {
+      "volumeMl": 34,
+      "temperatureC": 90,
+      "flowMlS": 3,
+      "pattern": "spiral",
+      "pauseAfterS": 24,
+      "vibrateBefore": true,
+      "vibrateAfter": true
+     },
+     {
+      "volumeMl": 47,
+      "temperatureC": 90,
+      "flowMlS": 3.5,
+      "pattern": "spiral",
+      "pauseAfterS": 14
+     },
+     {
+      "volumeMl": 46,
+      "temperatureC": 90,
+      "flowMlS": 3.5,
+      "pattern": "spiral",
+      "pauseAfterS": 0
+     }
+    ]
+   }
+  }
+ ]
+}

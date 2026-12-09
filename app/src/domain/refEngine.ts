@@ -9,7 +9,7 @@
 //   6. learn from the user's own ratings    7. general rules only when nothing matches
 //   8. say briefly what it is based on — only what the saved data actually says.
 
-import { cupMl, iceShareOf, rewater, scale, toHot, toIced } from './brew';
+import { ICE, cupMl, iceShareOf, rewater, scale, toHot, toIced } from './brew';
 import { tune, type Learned, type TuneNote } from './tune';
 import { norm, originOf } from './origin';
 import { API_RANGES, SAFE, canonical, type Pour, type PourPattern, type RecipeParams } from './recipe';
@@ -23,6 +23,16 @@ export interface RefCoffee {
 export interface RefRecipe {
   id: string; title: string; coffee_id: string | null; source_type: string; source_label: string | null; source_url: string | null;
   created_by: string | null; params: RecipeParams | null;
+  /** set for the knowledge shelf (published references kept apart from «وصفاتنا»); absent for the house's own recipes */
+  kind?: RefKind;
+  shelf?: ShelfInfo;
+}
+/** Where a shelf reference comes from and how far its numbers can be trusted on our machine. */
+export interface ShelfInfo {
+  by: string; via?: string; page: string; link?: string;
+  dripper: 'omni_dripper_2' | 'other';   // Studio + Omni Dripper 2 = every number usable; another dripper = no grind
+  iceKnown: boolean;                     // iced recipe whose ice amount was published (otherwise only the hot part is known)
+  template: string;                      // one roaster template reused across coffees counts once
 }
 export interface RefTasting { recipe_id: string; user_id: string; verdict: 'great' | 'ok' | 'needs_work'; descriptors: string[]; created_at: string }
 
@@ -132,6 +142,7 @@ export const SOURCE_CHOICES = ['المحمصة', 'xBloom الرسمي', 'خبي�
 const host = (u?: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
 /** Classified only from what was saved (label, link, how it was added) — never guessed beyond that. */
 export function kindOf(r: RefRecipe, coffee?: RefCoffee): RefKind {
+  if (r.kind) return r.kind;
   const l = norm(r.source_label ?? '');
   const rk = key(coffee?.roaster);
   if (/محمص|roaster|roastery/.test(l) || (rk && l && ` ${l} `.includes(` ${rk} `)) ||
@@ -148,24 +159,44 @@ export interface RankedRef { recipe: RefRecipe; coffee?: RefCoffee; level: Match
 const VERDICT_W = { great: 0.5, ok: 0.1, needs_work: -0.4 } as const;
 const LEVEL_W: Record<MatchLevel, number> = { same: 1, close: 0.75, similar: 0.5, far: 0 };
 
+/** The share id of an xBloom link (so the same recipe imported twice, or also on the shelf, is one recipe). */
+export const shareKey = (u?: string | null) => { if (!u) return ''; try { const x = new URL(u); return decodeURIComponent(x.searchParams.get('id') ?? '') || x.href; } catch { return u; } };
+const fpOf = (r: RefRecipe, coffeeKey: string) => `${coffeeKey}|${JSON.stringify(canonical(r.params!))}`;
+
 export function rankReferences(target: RefCoffee, coffees: RefCoffee[], recipes: RefRecipe[], tastings: RefTasting[], uid: string, mode?: 'hot' | 'iced'): RankedRef[] {
   const tp = profileOf(target);
   const byId = new Map(coffees.map(c => [c.id, c]));
   const profiles = new Map<string, Profile>();
   const out: RankedRef[] = [];
+  // the house's own copy of a shelf link wins (it carries the tastings)
+  const houseLinks = new Set(recipes.filter(r => !r.shelf && r.source_url).map(r => shareKey(r.source_url)));
+  const seen = new Map<string, number>();
   for (const r of recipes) {
     if (!r.params || !r.coffee_id) continue;
+    if (r.shelf?.link && houseLinks.has(shareKey(r.shelf.link))) continue;
     const c = byId.get(r.coffee_id); if (!c) continue;
     if (!profiles.has(c.id)) profiles.set(c.id, profileOf(c));
     const m = similarity(tp, profiles.get(c.id)!);
     if (m.level === 'far') continue;
     const ts = tastings.filter(t => t.recipe_id === r.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
     const mine = ts.find(t => t.user_id === uid);
-    const other = ts.find(t => t.user_id !== uid);
-    const personal = Math.min(2, Math.max(0.3, 1 + (mine ? VERDICT_W[mine.verdict] : 0) + (other ? VERDICT_W[other.verdict] * 0.4 : 0)));
+    // what the house learned about the RECIPE (everyone's latest verdict, small) is kept apart from MY taste (my verdict only):
+    // someone else's rating never moves my personal weight, it only says a little about the recipe itself
+    const byUser = new Map<string, RefTasting>(); for (const t of ts) if (!byUser.has(t.user_id)) byUser.set(t.user_id, t);
+    const all = [...byUser.values()];
+    const quality = 1 + (all.length ? 0.25 * all.reduce((a, t) => a + VERDICT_W[t.verdict], 0) / all.length : 0);
+    const personal = 1 + (mine ? VERDICT_W[mine.verdict] : 0);
     const kind = kindOf(r, c);
     const modeW = mode && r.params.mode !== mode ? 0.7 : 1; // hot vs iced recipes are not interchangeable
-    const weight = LEVEL_W[m.level] * (m.level === 'same' ? 1 : m.score / 100) * KIND_W[kind] * personal * modeW;
+    // one good experiment says a lot about its own coffee and only a little about other coffees
+    const ownFar = kind === 'own' && m.level !== 'same' ? 0.5 : 1;
+    const gear = r.shelf?.dripper === 'other' ? 0.8 : 1;
+    const weight = LEVEL_W[m.level] * (m.level === 'same' ? 1 : m.score / 100) * KIND_W[kind] * Math.max(0.3, Math.min(2, quality * personal)) * modeW * ownFar * gear;
+    // the same recipe for the same coffee saved twice counts once
+    const fp = fpOf(r, c.id);
+    const prev = seen.get(fp);
+    if (prev != null) { if (out[prev].weight >= weight) continue; out[prev] = { recipe: r, coffee: c, level: m.level, score: m.score, kind, weight, shared: m.shared, mine }; continue; }
+    seen.set(fp, out.length);
     out.push({ recipe: r, coffee: c, level: m.level, score: m.score, kind, weight, shared: m.shared, mine });
   }
   return out.sort((a, b) => b.weight - a.weight);
@@ -246,7 +277,7 @@ export function withCup(p: RecipeParams, cup: number): RecipeParams {
   return p.mode === 'iced' ? toIced(r, share, true) : r;
 }
 /** Keep every value inside what the machine accepts (same ranges the validator enforces). */
-function fit(p: RecipeParams): RecipeParams {
+export function fit(p: RecipeParams): RecipeParams {
   const T = API_RANGES;
   return canonical({
     ...p,
@@ -263,18 +294,27 @@ function fit(p: RecipeParams): RecipeParams {
   });
 }
 
-export function suggest(input: {
+export interface BaseInput {
   target: RefCoffee; coffees: RefCoffee[]; recipes: RefRecipe[]; tastings: RefTasting[]; uid: string;
-  doseG: number; goal?: Goal; mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number;
-  learned?: Learned | null;                                  // this person's tastings of this coffee in this mode
-  base?: { id: string; title: string; params: RecipeParams }; // customise a saved recipe instead of picking references
-}): Suggestion {
+  doseG: number; mode?: 'hot' | 'iced'; iceShare?: number;
+  base?: { id: string; title: string; params: RecipeParams };
+}
+export interface Base { params: RecipeParams; basis: Suggestion['basis']; used: RankedRef[]; ranked: RankedRef[]; label: string; notes: string[]; tp: Profile; doseG: number }
+
+/** An iced reference whose ice was never published: hot water and pours are the source's, the ice comes from the split. */
+const iceUnknown = (r: RefRecipe) => r.params?.mode === 'iced' && r.shelf ? !r.shelf.iceKnown : false;
+
+const shareOr = (s?: number) => clamp(s ?? ICE.share, ICE.min, ICE.max);
+/** completion, never invention: the published hot water stays, the ice follows the chosen split */
+const completeIce = (p: RecipeParams, share?: number): RecipeParams => ({ ...p, iceG: Math.round(p.brewWaterMl * shareOr(share) / (1 - shareOr(share))) });
+
+/** Step 1 of every suggestion: the starting recipe at this dose, before hot/iced, strength and taste. */
+export function baseFor(input: BaseInput): Base {
   const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
-  const goal = input.goal ?? 'متوازنة';
   const tp = profileOf(input.target);
   const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid, input.mode);
   const notes: string[] = [];
-  let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string; let noteBasis: TuneNote[] = [];
+  let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string;
 
   const top = ranked[0];
   if (input.base) {
@@ -287,17 +327,30 @@ export function suggest(input: {
     params = scale(p, doseG);
     label = `مبنية على ${KIND_AR[top.kind]} لنفس المحصول`;
     if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من ${p.doseG} إلى ${doseG} غ بنفس النسبة`);
+    if (iceUnknown(top.recipe)) {
+      params = completeIce(params, input.iceShare);
+      notes.push(`الثلج غير منشور في الوصفة: ${params.iceG} غ من توزيع ${Math.round((1 - shareOr(input.iceShare)) * 100)}/${Math.round(shareOr(input.iceShare) * 100)} مع الماء الحار كما نُشر`);
+    }
   } else if (top) {
     basis = ranked.length > 1 ? 'blend' : 'reference';
-    // up to 5 closest references, at most 2 from any one coffee, closest weighted most
-    const per = new Map<string, number>();
-    used = ranked.filter(x => { const k = x.recipe.coffee_id ?? x.recipe.id; const n = per.get(k) ?? 0; if (n >= 2) return false; per.set(k, n + 1); return true; }).slice(0, 5);
-    const base = top.recipe.params!;
+    // up to 5 closest references: at most 2 from any one coffee, one per published template, closest weighted most
+    const per = new Map<string, number>(); const tpl = new Set<string>();
+    used = ranked.filter(x => {
+      const t = x.recipe.shelf?.template; if (t && tpl.has(t)) return false;
+      const k = x.recipe.coffee_id ?? x.recipe.id; const n = per.get(k) ?? 0; if (n >= 2) return false;
+      per.set(k, n + 1); if (t) tpl.add(t); return true;
+    }).slice(0, 5);
+    // pour structure from the closest reference in the wanted mode (an iced one keeps its hot part; its ice is completed from the split)
+    const structure = used.find(x => x.recipe.params!.mode === (input.mode ?? x.recipe.params!.mode)) ?? top;
+    const base = iceUnknown(structure.recipe) ? completeIce(structure.recipe.params!, input.iceShare) : structure.recipe.params!;
     const w = (x: RankedRef) => x.weight;
     const ratioOf = (p: RecipeParams) => (p.brewWaterMl + (p.iceG ?? 0) + (p.postBrewWaterMl ?? 0)) / p.doseG; // whole-cup ratio, so hot and iced refs compare
-    const ratio = Math.round(wMedian(used.map(x => [ratioOf(x.recipe.params!), w(x)])) * 2) / 2;
-    const grind = wMedian(used.map(x => [toHot(x.recipe.params!).grindSize, w(x)])); // iced refs compared at their hot-equivalent grind
-    const rpm = wMedian(used.map(x => [x.recipe.params!.grindRpm, w(x)]));
+    const forRatio = used.filter(x => !iceUnknown(x.recipe));
+    const forGrind = used.filter(x => !iceUnknown(x.recipe) && x.recipe.shelf?.dripper !== 'other');   // grind numbers only from our machine + dripper
+    const ratio = forRatio.length ? Math.round(wMedian(forRatio.map(x => [ratioOf(x.recipe.params!), w(x)])) * 2) / 2 : ratioOf(toHot(base));
+    const grind = forGrind.length ? wMedian(forGrind.map(x => [toHot(x.recipe.params!).grindSize, w(x)])) : generalBaseline(tp, doseG).params.grindSize; // iced refs compared at their hot-equivalent grind
+    if (!forGrind.length) notes.push('الطحن من القاعدة العامة: المراجع المشابهة لجهاز أو قمع مختلف');
+    const rpm = wMedian((forGrind.length ? forGrind : used).map(x => [x.recipe.params!.grindRpm, w(x)]));
     let tMean = wMedian(used.map(x => [meanTemp(x.recipe.params!), w(x)]));
     // roast difference between this coffee and the references: lighter → a little hotter
     const refRoast = used.map(x => classifyRoast(x.coffee?.roast_level)).filter((v): v is number => v != null);
@@ -318,23 +371,32 @@ export function suggest(input: {
     params = g.params; notes.push(...g.notes);
     label = 'قاعدة عامة — ما عندكم وصفة محفوظة لمحصول مشابه بعد';
   }
+  return { params, basis, used, ranked, label, notes, tp, doseG };
+}
 
-  // hot ↔ iced: same cup strength, ~60 % hot water / 40 % ice, bloom untouched, grind a little finer (domain/brew.ts)
-  const want = input.mode ?? params.mode;
+/** hot ↔ iced: same cup strength, ~60 % hot water / 40 % ice, bloom untouched, grind a little finer (domain/brew.ts) */
+export function toMode(params: RecipeParams, want: 'hot' | 'iced', iceShare?: number): { params: RecipeParams; note?: string } {
   if (want === 'iced' && params.mode === 'hot') {
-    params = toIced(params, input.iceShare);
-    notes.push(`بارد: ${params.brewWaterMl} مل ماء حار فوق ${params.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم`);
-  } else if (want === 'hot' && params.mode === 'iced') {
-    params = toHot(params);
-    notes.push('حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن');
+    const p = toIced(params, iceShare);
+    return { params: p, note: `بارد: ${p.brewWaterMl} مل ماء حار فوق ${p.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم` };
   }
+  if (want === 'hot' && params.mode === 'iced') return { params: toHot(params), note: 'حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن' };
+  return { params };
+}
 
+export function suggest(input: BaseInput & {
+  goal?: Goal; strength?: -1 | 0 | 1;
+  learned?: Learned | null;                                  // this person's tastings of this coffee in this mode
+}): Suggestion {
+  const goal = input.goal ?? 'متوازنة';
+  const b = baseFor(input);
+  const notes = [...b.notes];
+  const m = toMode(b.params, input.mode ?? b.params.mode, input.iceShare);
+  let params = m.params; if (m.note) notes.push(m.note);
   // strength (concentration) and taste (extraction) from the fixed base, then this person's own tastings of this coffee
-  const t = tune(params, { coffee: tp, strength: input.strength, goal, learned: input.learned });
+  const t = tune(params, { coffee: b.tp, strength: input.strength, goal, learned: input.learned });
   params = t.params; notes.push(...t.notes.map(n => n.text));
-  noteBasis = t.notes;
-
-  return { params: fit(params), basis, refs: used, label, notes, noteBasis, baseRecipeId: input.base?.id ?? used[0]?.recipe.id ?? null };
+  return { params: fit(params), basis: b.basis, refs: b.used, label: b.label, notes, noteBasis: t.notes, baseRecipeId: input.base?.id ?? b.used[0]?.recipe.id ?? null };
 }
 
 function describeShared(r: RankedRef, tp: Profile): string {
