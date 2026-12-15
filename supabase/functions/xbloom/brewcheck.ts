@@ -42,3 +42,8 @@ export function isDerivedFrom(b: Params, a: Params): boolean {
 export const iceFromName = (name: unknown): number | null => { const m = String(name ?? "").match(/Ice (\d+)g/); return m ? Number(m[1]) : null; };
 /** A recipe in xBloom fits these settings' ice only if its name says exactly this ice (iced) or no ice at all (hot). */
 export const iceMatches = (p: Pick<Params, "mode" | "iceG">, name: unknown) => { const n = iceFromName(name); return p.mode === "iced" ? n === p.iceG : n === null; };
+
+/** xBloom stores water as dose × ratio (2 decimals) and rejects pours that exceed it: round the ratio UP. (1e-9 guards float noise: 270/18 stays 15.) */
+export const ratioOf = (p: Params) => Math.ceil((p.brewWaterMl / p.doseG) * 100 - 1e-9) / 100;
+/** stored ratio × dose covers the pours (at most 1 ml over, as xBloom's own recipes do) */
+export const ratioCovers = (p: Params, stored: unknown) => { const w = Number(stored) * p.doseG; return Number.isFinite(w) && w >= p.brewWaterMl - 0.01 && w - p.brewWaterMl <= 1; };

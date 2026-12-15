@@ -13,7 +13,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { Buffer } from "node:buffer";
 import { constants, publicEncrypt } from "node:crypto";
-import { check, iceFromName, iceMatches, isDerivedFrom, PATTERN_TO_X, type Params } from "./brewcheck.ts";
+import { check, iceFromName, iceMatches, isDerivedFrom, ratioCovers, ratioOf, PATTERN_TO_X, type Params } from "./brewcheck.ts";
 
 const API_BASE = "https://client-api.xbloom.com";
 const SHARE_BASE = "https://share-h5.xbloom.com";
@@ -101,7 +101,10 @@ const authBase = (s: XSession) => ({ interfaceVersion: 20240918, skey: "testskey
 
 // ───────── recipe mapping ─────────
 
-const ratioOf = (p: Params) => Math.round((p.brewWaterMl / p.doseG) * 100) / 100;
+// xBloom keeps the water as dose × ratio (two decimals) and REJECTS a recipe whose pours add up to more than that
+// («Les données de versement de cette recette sont anormales»): 19 g × 15.47 = 293.93 < 294 ml of pours.
+// Every recipe xBloom itself stores has dose × ratio ≥ the pours (e.g. 23 g × 6.96 = 160.08 for 160 ml), so the ratio is
+// rounded UP to the next 0.01 — never down. (1e-9 guards float noise: 270/18 stays 15.)
 const pourList = (p: Params) => p.pours.map((x, i) => ({
   theName: i === 0 ? "Bloom" : `Pour ${i + 1}`, volume: x.volumeMl, temperature: x.temperatureC, flowRate: x.flowMlS,
   pattern: PATTERN_TO_X[x.pattern], pausing: x.pauseAfterS, isEnableVibrationBefore: x.vibrateBefore ? 1 : 2, isEnableVibrationAfter: x.vibrateAfter ? 1 : 2,
@@ -126,7 +129,7 @@ function compare(p: Params, name: string, r: Record<string, unknown>) {
   add("name", cleanName(name), r.theName, true);
   add("iceG (name)", p.mode === "iced" ? p.iceG : 0, iceFromName(r.theName) ?? 0, iceMatches(p, r.theName));
   add("doseG", p.doseG, r.dose);
-  add("ratio", ratioOf(p), r.grandWater, Math.abs(Number(r.grandWater) - ratioOf(p)) < 0.011);
+  add("ratio", ratioOf(p), r.grandWater, ratioCovers(p, r.grandWater));
   add("brewWaterMl (dose×ratio)", p.brewWaterMl, Math.round(Number(r.dose) * Number(r.grandWater) * 10) / 10, Math.abs(Number(r.dose) * Number(r.grandWater) - p.brewWaterMl) <= 1);
   add("grindSize", p.grindSize, r.grinderSize);
   add("grindRpm", p.grindRpm, r.rpm);
@@ -334,7 +337,7 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const versionId = String(body.recipe_version_id ?? "");
   const { data: v } = await svc.from("recipe_versions").select("id, household_id, recipe_id, params").eq("id", versionId).maybeSingle();
   if (!v || v.household_id !== ctx.householdId) throw new Fail("not_found", 404);
-  const { data: rec } = await svc.from("recipes").select("title").eq("id", v.recipe_id).single();
+  const { data: rec } = await svc.from("recipes").select("title, source_url").eq("id", v.recipe_id).single();
   const conn = await findConn(ctx);
   if (!conn || conn.status !== "connected") throw new Fail("not_connected", 409);
   // optional: the same recipe resized to another amount (not saved in the app; sent to xBloom under its own name)
@@ -350,6 +353,18 @@ async function actSync(ctx: Ctx, body: Record<string, unknown>) {
   const sendName = cleanName(`${cleanName(rec?.title ?? "xBloom Lab").slice(0, 40 - suffix.length).trim()}${suffix}`); // the suffix always survives the 40-char limit
   const errs = check(p);
   if (errs.length) throw new Fail("invalid_recipe:" + errs.join(","), 422);
+  // an imported recipe brewed as it is: its own xBloom link is used when it STILL holds exactly these settings
+  // (dose, water, grind, rpm, every pour's volume, temperature, flow, pattern, pause and vibration). Nothing is created.
+  // (xBloom has no ice: an iced import's link carries its hot part, which is what is compared.)
+  if (!scaled && rec?.source_url) {
+    const sid = shareIdFromUrl(String(rec.source_url));
+    const d = sid ? await detailByShareId(sid).catch(() => null) : null;
+    if (d) {
+      const rows = compare(p, String(d.theName ?? ""), d).rows.filter(r => r.field !== "iceG (name)");
+      if (rows.every(r => r.ok)) { log("sync.original", { ok: true }); return { status: "synced_verified", share_url: String(rec.source_url), share_verified: true, diffs: [], original: true }; }
+      log("sync.original", { ok: false, diffs: rows.filter(r => !r.ok).map(r => r.field) });
+    }
+  }
   const session = await sessionFor(conn);
   const key = scaled ? `${v.id}:${conn.id}:${p.mode}:${p.doseG}:${p.brewWaterMl}:${p.iceG}:${p.grindSize}` : `${v.id}:${conn.id}`;
   const now = () => new Date().toISOString();

@@ -17,7 +17,7 @@ export interface XTest {
 export interface XMapping { id: string; recipe_version_id: string; connection_id: string; external_recipe_id: string; share_url: string | null; verified: boolean; share_verified: boolean; diffs: XRow[] | null; created_at: string; updated_at: string }
 export interface XJob { id: string; recipe_version_id: string; connection_id: string | null; status: string; error: string | null; share_url: string | null; updated_at: string }
 export type SyncStatus = 'synced_verified' | 'synced_unverified' | 'unknown' | 'sending';
-export interface SyncResult { status: SyncStatus; share_url?: string; share_verified?: boolean; diffs?: XRow[]; reused?: boolean }
+export interface SyncResult { status: SyncStatus; share_url?: string; share_verified?: boolean; diffs?: XRow[]; reused?: boolean; original?: boolean }
 export interface ImportResult { title: string; params: RecipeParams; warnings: string[]; raw?: Record<string, unknown> }
 export { importIce, importMissing, importParams } from '../domain/xbloomImport';
 
