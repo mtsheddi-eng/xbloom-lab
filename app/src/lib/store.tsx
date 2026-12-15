@@ -40,7 +40,7 @@ const REALTIME: Record<string, TableKey> = {
 };
 
 interface Store extends Data {
-  session: Session | null; ready: boolean; loaded: boolean; loading: boolean; online: boolean; fromCache: boolean;
+  session: Session | null; ready: boolean; loaded: boolean; loading: boolean; online: boolean; fromCache: boolean; loadFailed: boolean;
   me: Profile | null; prefs: Prefs; uid: string | null;
   reload: (keys?: TableKey[]) => Promise<void>; savePrefs: (p: Partial<Prefs>) => Promise<void>; prefsLoaded: boolean;
   profileOf: (id: string | null | undefined) => Profile | undefined; partner: Profile | undefined; isOwner: boolean;
@@ -65,6 +65,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [fromCache, setFromCache] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);   // the first load could not reach the server (offline): never read as «no household yet»
   const uid = session?.user.id ?? null;
   const uidRef = useRef<string | null>(null); uidRef.current = uid;
 
@@ -112,9 +113,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (s?.prefs) setPrefs({ ...DEFAULT_PREFS, ...(s.prefs as Prefs) });
         setPrefsLoaded(true);
       }
-      setFromCache(false);
+      setFromCache(false); if (!keys) setLoadFailed(false);
     } catch {
       // keep what we have; banner shows offline/cached state
+      if (!keys) setLoadFailed(true);
     } finally { setLoading(false); if (!keys && uidRef.current === u) setLoaded(true); }
   }, [loadHousehold]);
 
@@ -190,10 +192,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const me = uid ? profileOf(uid) ?? null : null;
     const partnerId = data.members.find(m => m.user_id !== uid)?.user_id;
     return {
-      ...data, session, ready, loaded, loading, online, fromCache, me, prefs, prefsLoaded, uid, reload, savePrefs, profileOf,
+      ...data, session, ready, loaded, loading, online, fromCache, loadFailed, me, prefs, prefsLoaded, uid, reload, savePrefs, profileOf,
       partner: profileOf(partnerId), isOwner: data.members.some(m => m.user_id === uid && m.role === 'owner'), signOut,
     };
-  }, [data, session, ready, loaded, loading, online, fromCache, prefs, prefsLoaded, uid, reload, savePrefs, signOut]);
+  }, [data, session, ready, loaded, loading, online, fromCache, loadFailed, prefs, prefsLoaded, uid, reload, savePrefs, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
