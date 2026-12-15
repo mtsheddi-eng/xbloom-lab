@@ -11,6 +11,7 @@ import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult }
 import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
 import { feedbackTweak } from '../domain/refEngine';
+import { DirectBrew, type ConfirmResult } from './Direct';
 
 /**
  * Brew flow without a proven xBloom link: we never fake a send.
@@ -63,26 +64,42 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   }, [connected, invalid, have, sig, syncBusy, syncErr]);
   useEffect(() => { setSyncErr(null); }, [sig]);
 
+  /** logs this brew (one id per sheet: a retry, a double tap or the direct path can never log it twice) */
+  const logBrew = async () => {
+    const eq = d.equipment.find(e => e.is_default) ?? null;
+    const { error } = await supabase.from('brew_sessions').insert({
+      id: brewId.current,                  // one id per press of this sheet: a retry or double tap can't log the same brew twice
+      household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
+      dose_g: P.doseG,
+      // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
+      // the full settings this brew used (pours, temperatures… as brewed), so the experiment and its rating stay true even if the recipe changes
+      equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P } },
+    });
+    if (error && error.code !== '23505') throw error;
+    await d.reload(['brews']);
+  };
   const start = async (opened = false) => {
     if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
     if (starting.current) return;            // a second tap while the first is on its way
     starting.current = true; setBusy(true);
     try {
-      const eq = d.equipment.find(e => e.is_default) ?? null;
-      const { error } = await supabase.from('brew_sessions').insert({
-        id: brewId.current,                  // one id per press of this sheet: a retry or double tap can't log the same brew twice
-        household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
-        dose_g: P.doseG,
-        // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
-        // the full settings this brew used (pours, temperatures… as brewed), so the experiment and its rating stay true even if the recipe changes
-        equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P } },
-      });
-      if (error && error.code !== '23505') throw error;
-      await d.reload(['brews']);
+      await logBrew();
       toast('سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.');
       onBrewed?.();   // memory of my choices is updated only by a brew that was really logged
       setTimeout(() => { onClose(); go('home'); }, opened ? 150 : 0);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); starting.current = false; }
+  };
+
+  // direct (Bluetooth) path: the brew is logged when the machine really starts pouring, and confirmed (stock, rating reminder) when it says «ready»
+  const [rateBrew, setRateBrew] = useState<Brew | null>(null);
+  const directLog = async () => { try { await logBrew(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
+  const directConfirm = async (): Promise<ConfirmResult> => {
+    try {
+      const { data, error } = await supabase.rpc('confirm_brew', { p_session_id: brewId.current, p_allow_shortfall: false });
+      if (error) throw error;
+      await d.reload(['brews', 'lots']);
+      return { status: data?.status === 'insufficient' ? 'insufficient' : data?.status === 'already_confirmed' ? 'already_confirmed' : 'confirmed', deducted: Number(data?.deducted ?? 0) };
+    } catch { return { status: 'error' }; }
   };
 
   // proven different in xBloom (read back, fields differ) → no brewing from here; could not read back → said plainly, never shown as a match
@@ -90,7 +107,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   // connected: a brew is logged only once xBloom really holds the recipe — never while it is being prepared, after a refusal,
   // or after a lost connection (nothing would have been brewed, so no experiment, no coffee deducted, no memory, no rating)
   const notReady = connected && !(shown?.status === 'synced_verified' || (shown?.status === 'synced_unverified' && !mismatch));
-  return (
+  return (<>
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
       footer={connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
         ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
@@ -105,6 +122,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
           </details>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div>
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} onRate={() => { const b = d.brews.find(x => x.id === brewId.current); if (b) setRateBrew(b); else toast('ستجد التقييم في «حضّرت؟».'); }} />}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
@@ -131,6 +149,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
         <p className="muted small" style={{ margin: 0 }}>الإرسال ما يشغّل الجهاز. البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>
       </div>
     </Sheet>
+  {rateBrew && <TastingSheet brew={rateBrew} onClose={() => setRateBrew(null)} />}</>
   );
 }
 

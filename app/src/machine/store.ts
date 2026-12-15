@@ -1,0 +1,66 @@
+// One machine connection for the whole app (module singleton) + a React hook. The only place that creates the transport.
+import { useSyncExternalStore } from 'react';
+import { Session } from './session';
+import { bluetoothSupported, WebBluetoothTransport, type Transport } from './transport';
+
+const KEY = 'xbl.machine';
+export type Status = 'off' | 'connecting' | 'connected' | 'lost';
+export interface Snap { status: Status; error: string | null; name: string; remembered: { id: string; name: string } | null; supported: boolean; v: number }
+
+const readMem = (): { id: string; name: string } | null => { try { const j = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return j?.id ? j : null; } catch { return null; } };
+const writeMem = (m: { id: string; name: string } | null) => { try { if (m) localStorage.setItem(KEY, JSON.stringify(m)); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
+
+let transport: Transport | null = null;
+let session: Session | null = null;
+let snap: Snap = { status: 'off', error: null, name: '', remembered: readMem(), supported: bluetoothSupported(), v: 0 };
+const subs = new Set<() => void>();
+const set = (p: Partial<Snap>) => { snap = { ...snap, ...p, v: snap.v + 1 }; subs.forEach(f => f()); };
+let busyBrew = false;       // while a brew is armed/running we never write anything on reconnect
+let retry = 0;
+
+export function getSession(): Session {
+  if (!session) {
+    transport = new WebBluetoothTransport();
+    session = new Session(transport);
+    session.subscribe(e => { if (e.kind === 'disconnected') { set({ status: 'lost' }); void autoReconnect(); } });
+  }
+  return session;
+}
+const msg = (e: unknown) => {
+  const m = String((e as Error)?.message ?? e);
+  if (/cancel|chooser|user/i.test(m)) return 'أُلغي الاختيار';
+  if (/no-silent/.test(m)) return 'تعذّر الاتصال التلقائي';
+  if (/timeout|انتهت/i.test(m)) return 'الجهاز لم يستجب. تأكد أنه مشغّل وقريب، وأن تطبيق xBloom مفصول.';
+  return 'تعذّر الاتصال: ' + m.slice(0, 120);
+};
+
+export const machine = {
+  snapshot: () => snap,
+  subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  setBusyBrew: (b: boolean) => { busyBrew = b; },
+  /** silent=true: only reuse a device the browser remembers (no picker). A tap is needed otherwise. */
+  async connect(silent = false) {
+    if (!snap.supported) { set({ error: 'هذا المتصفح لا يدعم البلوتوث. افتح التطبيق في Bluefy.' }); return false; }
+    const s = getSession(); set({ status: 'connecting', error: null });
+    try {
+      await transport!.connect({ silent, knownId: snap.remembered?.id });
+      const mem = { id: transport!.deviceId, name: transport!.name || 'XBLOOM' }; writeMem(mem);
+      set({ status: 'connected', name: mem.name, remembered: mem, error: null }); retry = 0;
+      if (!busyBrew) { s.clear(); await s.open(); }
+      return true;
+    } catch (e) { set({ status: 'off', error: silent ? null : msg(e) }); return false; }
+  },
+  async disconnect() { busyBrew = false; await transport?.disconnect(); set({ status: 'off' }); },
+  forget() { writeMem(null); set({ remembered: null }); },
+};
+
+async function autoReconnect() {
+  if (retry >= 4 || !snap.remembered) return;
+  retry++;
+  await new Promise(r => setTimeout(r, 3000));
+  if ((snap.status as Status) === 'connected') return;
+  const ok = await machine.connect(true);
+  if (!ok && (snap.status as Status) !== 'connected') { set({ status: 'lost' }); void autoReconnect(); }
+}
+
+export const useMachine = () => useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
