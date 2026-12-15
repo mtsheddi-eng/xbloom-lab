@@ -122,9 +122,10 @@ export function createRecipes(input: CreateInput): Creation[] {
   }
 
   // 3) other ways of building it, for the final cup (same dose, same hot water and ice as the pick)
-  const anchor = toMode(b.params, input.mode, input.iceShare).params;
+  // styles are built at the FINAL cup (the chosen amounts), so their pour durations and waits are the real ones
+  const anchor = (() => { let q = toMode(b.params, input.mode, input.iceShare).params; if (same.cupMl != null) q = withCup(q, same.cupMl); if (q.mode === 'iced' && same.iceShare != null) q = withIceShare(q, same.iceShare, true); return q; })();
   const anchorFrom = basis === 'trial' ? 'القاعدة العامة' : top ? `«${top.recipe.title}»` : 'المرجع';
-  const ranked = STYLES.map(s => { const f = s.fit(b.tp); return { s, f, score: f.score + (input.styleVotes?.[s.id] ?? 0) }; })
+  const ranked = STYLES.map(s => { const f = s.fit(b.tp, { mode: input.mode, brewWaterMl: anchor.brewWaterMl, doseG: anchor.doseG }); return { s, f, score: f.score + (input.styleVotes?.[s.id] ?? 0) }; })
     .filter(x => x.score >= 1)   // a style the coffee does not clearly suit is not offered
     .sort((x, y) => y.score - x.score);
   for (const { s, f } of ranked) {

@@ -133,9 +133,9 @@ export function similarity(t: Profile, r: Profile): { score: number; level: Matc
 }
 
 // ───────── reliability ─────────
-export type RefKind = 'roaster' | 'official' | 'expert' | 'community' | 'own' | 'assistant';
-export const KIND_AR: Record<RefKind, string> = { roaster: 'وصفة المحمصة', official: 'وصفة xBloom الرسمية', expert: 'وصفة خبير', community: 'وصفة من مجتمع xBloom', own: 'وصفة من تجاربكم', assistant: 'وصفة من مساعد' };
-const KIND_W: Record<RefKind, number> = { roaster: 1, official: 0.9, expert: 0.85, own: 0.75, community: 0.7, assistant: 0.5 };
+export type RefKind = 'roaster' | 'indirect' | 'official' | 'expert' | 'community' | 'own' | 'assistant';
+export const KIND_AR: Record<RefKind, string> = { roaster: 'وصفة المحمصة', indirect: 'وصفة منشورة للمحمصة عبر موقع آخر', official: 'وصفة xBloom الرسمية', expert: 'وصفة خبير', community: 'وصفة منشورة من مجتمع xBloom', own: 'وصفة من تجاربكم', assistant: 'وصفة من مساعد' };
+const KIND_W: Record<RefKind, number> = { roaster: 1, indirect: 0.8, official: 0.9, expert: 0.85, own: 0.75, community: 0.7, assistant: 0.5 };
 /** Source labels users can pick when saving a link — stored in recipes.source_label. */
 export const SOURCE_CHOICES = ['المحمصة', 'xBloom الرسمي', 'خبير', 'مجتمع xBloom'] as const;
 
@@ -375,12 +375,39 @@ export function baseFor(input: BaseInput): Base {
 }
 
 /** hot ↔ iced: same cup strength, ~60 % hot water / 40 % ice, bloom untouched, grind a little finer (domain/brew.ts) */
+/** After hot ↔ iced the pours are re-evaluated, not just re-split: the SIZE of a main pour is kept (what the source chose for
+ *  this coffee), so the number of main pours follows the new amount of hot water — fewer or more, never fixed. Each pour takes the
+ *  temperature, flow and pattern of the source pour at the same position in the sequence; the bloom keeps its volume and wait;
+ *  every wait keeps the source's start-to-start rhythm (xBloom waits AFTER a pour ends, so wait = rhythm − the pour's own duration). */
+export function reshape(src: RecipeParams, conv: RecipeParams): { params: RecipeParams; changed: string[] } {
+  const sp = src.pours, cp = conv.pours;
+  if (sp.length < 3 || cp.length < 2) return { params: conv, changed: [] };
+  const mainSrc = sp.slice(1), bloom = cp[0];
+  const avg = mainSrc.reduce((a, x) => a + x.volumeMl, 0) / mainSrc.length;
+  const mainW = conv.brewWaterMl - bloom.volumeMl;
+  const m = clamp(Math.round(mainW / Math.max(1, avg)), 1, 8);
+  if (m === mainSrc.length) return { params: conv, changed: [] };
+  const share = mainSrc.map(x => x.volumeMl / mainSrc.reduce((a, y) => a + y.volumeMl, 0));
+  const pick = (i: number) => mainSrc[m === 1 ? mainSrc.length - 1 : Math.round(i * (mainSrc.length - 1) / (m - 1))];
+  // sizes: equal parts of the main water (a clean sequence; the source's own unevenness is carried by temperature/flow/pattern)
+  const a0 = Math.round(mainW / m);
+  const vols = Array.from({ length: m }, (_, i) => i < m - 1 ? a0 : mainW - a0 * (m - 1));
+  void share;
+  const rhythm = mainSrc.slice(0, -1).map(x => x.volumeMl / Math.max(1, x.flowMlS) + x.pauseAfterS);
+  const cycle = rhythm.length ? rhythm.reduce((a, x) => a + x, 0) / rhythm.length : 30;
+  const main = vols.map((v, i) => { const o = pick(i); return { ...o, volumeMl: v, pauseAfterS: i === m - 1 ? 0 : Math.max(8, Math.round(cycle - v / Math.max(1, o.flowMlS))) }; });
+  const pours = [bloom, ...main].slice(0, SAFE.maxPours);
+  const sum = pours.reduce((a, x) => a + x.volumeMl, 0);
+  if (sum !== conv.brewWaterMl) pours[pours.length - 1] = { ...pours[pours.length - 1], volumeMl: pours[pours.length - 1].volumeMl + conv.brewWaterMl - sum };
+  return { params: { ...conv, pours }, changed: [`عدد الصبات الرئيسية من ${mainSrc.length} إلى ${m} (حجم الصبة الرئيسية قريب من الأصل: ${Math.round(avg)} مل)`, 'الانتظار بعد كل صبة يحفظ إيقاع الأصل مع مدة الصب الجديدة'] };
+}
+
 export function toMode(params: RecipeParams, want: 'hot' | 'iced', iceShare?: number): { params: RecipeParams; note?: string } {
   if (want === 'iced' && params.mode === 'hot') {
-    const p = toIced(params, iceShare);
-    return { params: p, note: `بارد: ${p.brewWaterMl} مل ماء حار فوق ${p.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم` };
+    const r = reshape(params, toIced(params, iceShare)), p = r.params;
+    return { params: p, note: `بارد: ${p.brewWaterMl} مل ماء حار فوق ${p.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم${r.changed.length ? '؛ ' + r.changed.join('؛ ') : ''}` };
   }
-  if (want === 'hot' && params.mode === 'iced') return { params: toHot(params), note: 'حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن' };
+  if (want === 'hot' && params.mode === 'iced') { const r = reshape(params, toHot(params)); return { params: r.params, note: `حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن${r.changed.length ? '؛ ' + r.changed.join('؛ ') : ''}` }; }
   return { params };
 }
 

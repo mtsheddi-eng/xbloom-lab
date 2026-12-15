@@ -14,8 +14,8 @@ import type { RecipeParams } from './recipe';
 interface Src { by: string; kind: RefKind; via?: string }
 export const SHELF_SOURCES: Record<string, Src> = {
   '12c': { by: 'Twelve Cups', kind: 'roaster' },                                      // links on the roaster's own product pages
-  w: { by: 'محمصة دبليو', kind: 'roaster', via: 'موقع كاف (caf-xbloom.com) — معلّمة معتمدة من المحمصة' },
-  rashf: { by: 'رشف', kind: 'community' },                                            // link shared by the user; author not named
+  w: { by: 'محمصة دبليو', kind: 'indirect', via: 'عبر موقع كاف (caf-xbloom.com) — مصدر غير مباشر، لم يُتحقق من اعتماد المحمصة لها' },   // lower weight until verified
+  rashf: { by: 'رشف', kind: 'community' },                                            // published; not necessarily approved by the roaster
 };
 
 type Raw = { coffees: Record<string, RefCoffee & { page: string; page2?: string }>; refs: { id: string; title: string; coffee: string; src: string; link: string; dripper: 'omni_dripper_2' | 'other'; iceKnown: boolean; params: RecipeParams }[] };
