@@ -250,7 +250,7 @@ pre.code { direction: ltr; text-align: left; background: var(--surface); border:
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin-bottom: 10px; min-width: 0; }
 .topbar h1.title2 { font-size: 22px; line-height: 1.3; white-space: normal; min-width: 0; }
 /* a long recipe name wraps (up to 3 lines) instead of being cut on one line */
-.topbar h1.title2 .ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.topbar h1.title2 .ellipsis { white-space: normal; display: block; overflow: visible; overflow-wrap: anywhere; }
 /* brew screen: snap the bag → read it → suggested recipe */
 
 /* brew plan: hot / iced switch, hot water vs ice split, facts and steps */
