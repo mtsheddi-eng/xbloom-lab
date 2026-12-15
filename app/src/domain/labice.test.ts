@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecipes } from './create';
 import { shelf } from './knowledge';
-import { labIceShare, rankReferences } from './refEngine';
+import { labIceShare } from './refEngine';
 import { ICE } from './brew';
 
 const S = shelf();
