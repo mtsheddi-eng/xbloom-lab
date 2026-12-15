@@ -19,10 +19,12 @@ import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, baseName, suggestFor, useTemplate } from './Recipes';
+import { OurRow, baseName, createFor, suggestFor, useTemplate } from './Recipes';
+import { CreateSheet } from './Create';
+import type { Creation } from '../domain/create';
 
 /** What was pasted: an xBloom share link (read from xBloom) or an assistant's reply. */
-type Pasted = { kind: 'link' | 'reply' | 'brew'; params: RecipeParams; orig: RecipeParams; title: string; url?: string; warnings: string[]; missing: string[]; format?: string;
+type Pasted = { kind: 'link' | 'reply' | 'brew' | 'created'; created?: Creation; params: RecipeParams; orig: RecipeParams; title: string; url?: string; warnings: string[]; missing: string[]; format?: string;
   parentId?: string; partial?: boolean;
   iceUnknown?: boolean; iceFrom?: 'name' | 'description' | 'reply' };   // iced source that never said its ice: we don't invent it, you choose it   // 'brew': an earlier brew's final settings («أعدها»); partial = rebuilt from what an older brew recorded
 type Start = { coffee: string; mode: 'hot' | 'iced'; pickId?: string; pasted?: Pasted } | null;
@@ -123,6 +125,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [pasteErr, setPasteErr] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [createItems, setCreateItems] = useState<Creation[] | null>(null);   // «ابتكر لي وصفة»: the engine's candidates, shown while the sheet is open
   const [askNote, setAskNote] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
@@ -320,6 +323,20 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     setAskOpen(false);
   };
 
+  // ───── «ابتكر لي وصفة»: candidates for exactly what is chosen above (amounts I set stay as set; strength and taste are applied once, inside) ─────
+  const openCreate = () => {
+    if (!coffeeObj) return;
+    setCreateItems(createFor(d, coffeeObj.id, { doseG: refDoseOk, mode: brewMode, goal, strength: cupUser != null ? 0 : strength, ...(cupUser != null ? { cupMl: cupUser } : {}), ...(iceShareUser != null ? { iceShare: iceShareUser } : {}) }));
+  };
+  const useCreated = (c: Creation) => {
+    setCreateItems(null);
+    if (c.existingRecipeId && d.recipes.some(r => r.id === c.existingRecipeId && !r.archived_at)) { const id = c.existingRecipeId; pickBase(() => { setPickId(id); setForceRef(false); }); return; }
+    const cf = baseName(coffeeObj?.name) || 'وصفة';
+    const title = `${cf} — ${c.key === 'lab' ? 'مبتكرة' : c.name}${c.params.mode === 'iced' ? ' · بارد' : ''}`;
+    // the candidate already holds the chosen amounts, strength and taste: nothing of them is applied again on top
+    acceptPaste({ kind: 'created', created: c, params: c.params, orig: c.params, title, warnings: [], missing: [] });
+  };
+
   // ───── the details editor: amounts go to the steppers above, everything else becomes a hand edit kept on top ─────
   const onEdit = (np: RecipeParams) => {
     if (kind === 'pasted' && !pastedOk) { setPasted(p => p ? { ...p, params: np } : p); return; }   // still filling in what the reply left out
@@ -354,9 +371,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const title = uniqueName();
     const equipment = d.equipment.find(e => e.is_default) ?? null;
     const src = kind === 'ref' && sug
-      ? { source_type: sug.baseRecipeId ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId, source_label: 'وصفة مقترحة', explanation: [sug.label, ...sug.notes].join('\n') }
+      ? { source_type: sug.baseRecipeId && !sug.baseRecipeId.startsWith('k:') ? 'fork' : 'manual', parent_recipe_id: sug.baseRecipeId && !sug.baseRecipeId.startsWith('k:') ? sug.baseRecipeId : null, source_label: 'وصفة مقترحة', explanation: [sug.label, ...sug.notes].join('\n') }
       : kind === 'ours' && oursRec
         ? { source_type: 'fork', parent_recipe_id: oursRec.id, source_label: 'معدّلة', explanation: `معدّلة من «${oursRec.title}»: ${[tuneWords, edited ? 'تعديل يدوي' : ''].filter(Boolean).join(' + ')}` }
+        : pasted!.kind === 'created' && pasted!.created ? { source_type: 'manual', parent_recipe_id: null, source_label: 'مبتكرة', explanation: [pasted!.created.basisAr, ...pasted!.created.reasons, ...pasted!.created.derived].join('\n') }
         : pasted!.kind === 'brew' ? { source_type: 'fork', parent_recipe_id: pasted!.parentId, source_label: 'إعادة تجربة', explanation: `إعادة تجربة من «${pasted!.title}»` }
         : { source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text',
             // in the library (from «+ وصفة») a link is kept once; an experiment only remembers where it came from
@@ -405,7 +423,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const iced = P?.mode === 'iced';
   const facts = P && Number.isFinite(P.grindSize) ? <>طحنة <b className="num">{P.grindSize}</b> · <b className="num">{Math.round(P.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, P.brewWaterMl))}</b>° · <b className="num">{P.pours.length}</b> {P.pours.length === 1 ? 'صبة' : 'صبات'}</> : <>اضغط لإكمال التفاصيل</>;
   const lineTitle = kind === 'ours' ? (oursRec?.title ?? '') : kind === 'pasted' ? (pasted?.title.trim() || (pasted?.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')) : 'وصفة مقترحة لمحصولك';
-  const pastedTag = pasted?.kind === 'brew' ? (pasted.partial ? 'أُعيدت من البيانات المتوفرة' : 'من تجربة سابقة') : pasted?.kind === 'link' ? 'من رابطك' : 'من مساعدك';
+  const pastedTag = pasted?.kind === 'created' ? 'مبتكرة' : pasted?.kind === 'brew' ? (pasted.partial ? 'أُعيدت من البيانات المتوفرة' : 'من تجربة سابقة') : pasted?.kind === 'link' ? 'من رابطك' : 'من مساعدك';
   const lineTag = (kind === 'ours' ? (tuned || edited ? 'معدّلة من وصفاتنا' : 'من وصفاتنا') : kind === 'pasted' ? `${pastedTag}${tuned ? ' · معدّلة' : ''}` : 'مقترحة') + (edited ? ' · تعديل يدوي' : '');
 
   const cupLo = Math.max(10, Math.round(doseNow * 5)), cupHi = Math.round(doseNow * 25);
@@ -502,8 +520,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           <button className="btn sm" disabled={busy} onClick={() => near.retry()}>احفظها كوصفة مختلفة</button>
         </div></div></div>}
 
+    {!saveOnly && coffeeObj && <div className="bp-sec"><button type="button" className="bp-create" onClick={openCreate}><I.Flask size={18} />ابتكر لي وصفة</button></div>}
+
     <div className="bp-sec">
-      {pasted && pasted.kind !== 'brew'
+      {pasted && pasted.kind !== 'brew' && pasted.kind !== 'created'
         ? <div className="bp-pasted"><I.Check size={18} /><span className="grow">تم اللصق: {pasted.kind === 'link' ? 'وصفة من رابط xBloom' : 'وصفة من مساعدك'}</span>
             <button type="button" className="link-btn" onClick={() => { baseTouched.current = true; setPasted(null); setDoseUser(null); }}>إزالة</button></div>
         : reading
@@ -534,7 +554,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         {applied.grindHint != null && <small className="bp-note">أبقينا طحنتك {P.grindSize} كما اخترتها. {P.mode === 'iced' ? 'للبارد' : 'للحار'} نقترح عادةً {applied.grindHint}. <button type="button" className="link-btn bp-inline" onClick={() => setOv(o => ({ ...(o ?? {}), grind: { v: applied.grindHint!, mode: P.mode, share: iceShareOf(P) } }))}>تطبيق</button></small>}
         <RecipeEditor value={draft ?? (kind === 'pasted' && !pastedOk ? pasted!.params : P)} onChange={onEdit} />
         {kind === 'ref' && sug && sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
-          {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
+          {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { if (x.recipe.shelf) { window.open(x.recipe.shelf.link, '_blank', 'noopener,noreferrer'); return; } setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
         </div>}
         {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { ...(d.prefs.learnReset ?? {}), [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
@@ -544,6 +564,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         </div>
       </div>}
     </Sheet>
+
+    <CreateSheet open={createItems !== null} onClose={() => setCreateItems(null)} items={createItems ?? []} onUse={useCreated} />
 
     <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="غيّر الوصفة">
       <div className="stack" role="radiogroup" aria-label="الوصفة" style={{ gap: 8 }}>

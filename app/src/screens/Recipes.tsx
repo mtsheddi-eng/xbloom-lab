@@ -17,7 +17,9 @@ import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
 import { learnFrom } from '../domain/tune';
 import { brewFinal } from '../lib/brewFinal';
-import { applyTweak, feedbackTweak, GOALS, suggest, withCup, type Goal, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { applyTweak, feedbackTweak, GOALS, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { createRecipes, type Creation } from '../domain/create';
+import { shelf } from '../domain/knowledge';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -27,23 +29,34 @@ export function useVersion(r?: Recipe): Version | undefined {
   return r?.current_version_id ? versions.find(v => v.id === r.current_version_id) : undefined;
 }
 
-/** Reference-based suggestion from what the house saved (local, instant). */
-export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number; base?: { id: string; title: string; params: RecipeParams } } = {}) {
+/** What the engine reads: the house's recipes + the published shelf (kept separate: shelf ids start with «k:»), my tastings (a tasting teaches only the recipe as written). */
+function refData(d: ReturnType<typeof useStore>, coffeeId: string, want: 'hot' | 'iced') {
   const target = d.coffees.find(c => c.id === coffeeId); if (!target) return null;
   const vById = new Map(d.versions.map(v => [v.id, v]));
-  const recipes: RefRecipe[] = d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
+  const S = shelf();
+  const recipes: RefRecipe[] = [...d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
     id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
-    created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null }));
-  // a tasting only teaches us about the recipe as written: a hot recipe brewed iced (or the reverse) is left out
+    created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null })), ...S.recipes];
   const modeOf = new Map(d.recipes.map(r => [r.id, r.mode]));
   const brewRecipe = new Map(d.brews.filter(b => { const m = (b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode; return !m || m === modeOf.get(b.recipe_id); }).map(b => [b.id, b.recipe_id]));
   const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
   // what I keep saying about THIS coffee in THIS mode (never other coffees), newest first
-  const want = opts.mode ?? d.prefs.mode;
   const since = d.prefs.learnReset?.[coffeeId] ?? '';   // «تصفير»: tastings before this are not learned from
   const mineHere = tastings.filter(t => t.user_id === d.uid && t.created_at > since && recipes.find(r => r.id === t.recipe_id && r.coffee_id === coffeeId && (r.params?.mode ?? 'hot') === want))
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(t => t.descriptors);
-  return suggest({ target, coffees: d.coffees, recipes, tastings, uid: d.uid ?? '', doseG, goal, iceShare: prefFor(d.prefs, 'iced').iceShare, learned: learnFrom(mineHere), ...opts });
+  return { target, coffees: [...d.coffees, ...S.coffees] as RefCoffee[], recipes, tastings, learned: learnFrom(mineHere) };
+}
+
+/** Reference-based suggestion from what the house saved and the published shelf (local, instant). */
+export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number; base?: { id: string; title: string; params: RecipeParams } } = {}) {
+  const r = refData(d, coffeeId, opts.mode ?? d.prefs.mode); if (!r) return null;
+  return suggest({ ...r, uid: d.uid ?? '', doseG, goal, iceShare: prefFor(d.prefs, 'iced').iceShare, ...opts });
+}
+
+/** «ابتكر لي وصفة»: one to three candidates from the same engine. `cupMl` only when the person set the cup (it then never moves). */
+export function createFor(d: ReturnType<typeof useStore>, coffeeId: string, o: { doseG: number; mode: 'hot' | 'iced'; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number }): Creation[] {
+  const r = refData(d, coffeeId, o.mode); if (!r) return [];
+  return createRecipes({ ...r, uid: d.uid ?? '', doseG: o.doseG, mode: o.mode, goal: o.goal, strength: o.strength, iceShare: o.mode === 'iced' ? (o.iceShare ?? prefFor(d.prefs, 'iced').iceShare) : undefined, ...(o.cupMl != null ? { cupMl: o.cupMl } : {}) });
 }
 
 /** Template context: selected coffee + my defaults + household tools. */
