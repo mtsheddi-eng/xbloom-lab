@@ -14,6 +14,7 @@ import { baseFor, fit, toMode, type BaseInput, type Goal, type RankedRef } from 
 import { hasErrors, sameParams, validate, type RecipeParams } from './recipe';
 import { withCup } from './refEngine';
 import { tune, type Learned, type TuneNote } from './tune';
+import { contactS } from './styles';
 
 export type BasisKey = 'saved' | 'tried' | 'from_tried' | 'roaster_original' | 'from_roaster' | 'same_coffee' | 'similar' | 'trial';
 export const BASIS_AR: Record<BasisKey, string> = {
@@ -35,7 +36,10 @@ export interface CreateInput extends BaseInput {
   styleVotes?: Partial<Record<StyleId, number>>; // MY ratings of each style (+ liked / − disliked), when known
 }
 export interface Source { by: string; via?: string; url?: string; link?: string; title?: string }
+/** What really differs from the lab's pick, from the settings themselves, and what that is EXPECTED to do (a hypothesis to test by brewing, never a promise). */
+export interface Contrast { points: string[]; hypothesis: string; lean: -1 | 0 | 1; risk?: boolean }
 export interface Creation {
+  contrast?: Contrast;                   // only for alternatives (against the lab's pick)
   key: 'lab' | 'similar' | StyleId;
   name: string;                          // «اختيار المختبر» or the style's name
   aim?: string;
@@ -49,6 +53,43 @@ export interface Creation {
   tuneNotes: TuneNote[];
 }
 
+const meanT = (p: RecipeParams) => p.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, p.brewWaterMl);
+const vibes = (p: RecipeParams) => p.pours.reduce((n, x) => n + (x.vibrateBefore ? 1 : 0) + (x.vibrateAfter ? 1 : 0), 0);
+const N = (n: number) => String(n);
+/** The real method difference between a candidate and the pick: concrete points (≥2 or the candidate is not offered), the extraction
+ *  direction they add up to (several pushes the same way is a risk, not an idea), and one hypothesis in plain words. */
+export function contrast(c: RecipeParams, ref: RecipeParams): Contrast {
+  const pts: string[] = [], hyp: string[] = []; let lean = 0;
+  const share = (p: RecipeParams) => p.pours[0].volumeMl / Math.max(1, p.brewWaterMl);
+  const dN = c.pours.length - ref.pours.length, dB = Math.round((share(c) - share(ref)) * 100);
+  const cs = contactS(c), rs = contactS(ref), dC = cs - rs, dG = c.grindSize - ref.grindSize, dT = Math.round((meanT(c) - meanT(ref)) * 10) / 10;
+  const dV = vibes(c) - vibes(ref);
+  const centered = (p: RecipeParams) => p.pours.filter(x => x.pattern === 'centered').length / p.pours.length;
+  if (dN !== 0) {
+    pts.push(`${N(c.pours.length)} صبات بدل ${N(ref.pours.length)}`);
+    if (dN < 0) { hyp.push('تحريك أقل: نتوقع كوبًا أنظف وأخف قوامًا'); lean -= 1; }
+    else { hyp.push('نبضات أكثر وتحريك أكثر: نتوقع استخلاصًا أكثر انتظامًا قد يبرز الحلاوة، مع احتمال مرارة أعلى'); lean += dN >= 2 ? 2 : 1; }
+  }
+  if (Math.abs(dB) >= 8) {
+    pts.push(`ترطيب ${c.pours[0].volumeMl} مل (${N(Math.round(share(c) * 100))}٪ من الماء) بدل ${ref.pours[0].volumeMl} مل`);
+    if (dB > 0) { hyp.push('ترطيب أوفى قبل الصب الرئيسي: قد يخفف الحموضة الحادة'); lean += 1; } else { hyp.push('ترطيب أقصر: قد تبقى الحموضة أوضح'); lean -= 1; }
+  }
+  if (Math.abs(dC) >= 25) {
+    pts.push(`زمن ملامسة الماء ≈ ${N(cs)} ث بدل ${N(rs)} ث`);
+    if (dC > 0) { hyp.push('ملامسة أطول: نتوقع استخلاصًا أعلى (حلاوة وجسم أكثر، ومرارة أعلى إن زاد)'); lean += dC >= 60 ? 2 : 1; } else { hyp.push('ملامسة أقصر: أخف وأوضح'); lean -= dC <= -60 ? 2 : 1; }
+  }
+  if (Math.abs(dG) >= 2) { pts.push(`طحن ${dG > 0 ? 'أخشن' : 'أنعم'} ${N(Math.abs(dG))} درجات`); lean += dG > 0 ? -1 : 1; hyp.push(dG > 0 ? 'طحن أخشن: أخف وأوضح وأقل مرارة' : 'طحن أنعم: استخلاص أعلى'); }
+  if (Math.abs(dT) >= 1.5) { pts.push(`حرارة ${dT > 0 ? 'أعلى' : 'أقل'} ${N(Math.abs(Math.round(dT)))}°`); lean += dT > 0 ? 1 : -1; }
+  if (dV !== 0 && dN === 0) { pts.push(dV > 0 ? 'اهتزاز إضافي مكان التحريك اليدوي' : 'بلا اهتزاز'); lean += dV > 0 ? 1 : -1; }
+  const dCent = Math.round((centered(c) - centered(ref)) * 100);
+  if (Math.abs(dCent) >= 30) { pts.push(dCent > 0 ? 'صب مركزي أكثر (تحريك أقل للطبقة)' : 'صب دائري أكثر (تحريك أكثر)'); }
+  if (c.mode === 'iced' && c.brewWaterMl / c.doseG < 8 && dN < 0) pts.push(`ماء حار قليل (${N(c.brewWaterMl)} مل لـ${N(c.doseG)} غ): صبات أقل تحفظ حرارة الطبقة`);
+  const l = lean >= 1 ? 1 : lean <= -1 ? -1 : 0;
+  return { points: pts, hypothesis: hyp.slice(0, 2).join('، ') + (hyp.length ? '. فرضية نختبرها بالتجربة.' : ''), lean: (Math.abs(lean) >= 3 ? (lean > 0 ? 1 : -1) : l) as -1 | 0 | 1, ...(Math.abs(lean) >= 3 ? { risk: true } : {}) };
+}
+/** several changes pushing the extraction the same way (net ≥ 3 steps) is a risk, not a different idea */
+const stacked = (c: Contrast) => c.risk === true;
+
 const titles = (us: RankedRef[]) => [...new Set(us.map(u => `«${u.recipe.title}»`))].slice(0, 3).join('، ');
 const uniq = (xs: Source[]) => xs.filter((x, i) => xs.findIndex(y => y.by === x.by && y.title === x.title) === i);
 const srcOf = (r: RankedRef): Source => r.recipe.shelf
@@ -56,8 +97,8 @@ const srcOf = (r: RankedRef): Source => r.recipe.shelf
   : { by: r.recipe.source_label || 'وصفاتنا', link: r.recipe.source_url ?? undefined, title: r.recipe.title };
 
 /** The steps every candidate shares, so all of them end with the same amounts and the same strength/taste applied once. */
-function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>[1]['coffee'], derivedOnly = false) {
-  const m = toMode(p, input.mode, input.iceShare);
+function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>[1]['coffee'], derivedOnly = false, dflt?: number) {
+  const m = toMode(p, input.mode, input.iceShare ?? dflt);
   const t = tune(m.params, { coffee: tp, strength: input.cupMl != null ? 0 : input.strength, goal: input.goal ?? 'متوازنة', learned: input.learned });
   let q = t.params;
   if (input.cupMl != null) q = withCup(q, input.cupMl);
@@ -76,7 +117,7 @@ export function createRecipes(input: CreateInput): Creation[] {
   const b = loved ? baseFor({ ...input, base: { id: loved.recipe.id, title: loved.recipe.title, params: loved.recipe.params! } }) : probe;
   const top: RankedRef | undefined = loved ?? b.used[0];
 
-  const lab = finish(b.params, input, b.tp);
+  const lab = finish(b.params, input, b.tp, false, b.iceShare);
   // every other candidate gets exactly the pick's amounts: the person's cup (or the pick's, strength already inside) and ice split
   const same: CreateInput = { ...input, cupMl: input.cupMl ?? cupMl(lab.params), iceShare: input.iceShare ?? (lab.params.mode === 'iced' ? iceShareOf(lab.params) : undefined) };
   const orig = top?.recipe.params ? fit(top.recipe.params) : null;
@@ -110,7 +151,9 @@ export function createRecipes(input: CreateInput): Creation[] {
     const sim = baseFor({ ...input, base: undefined, recipes: input.recipes.filter(r => !sameIds.has(r.coffee_id)) });
     if (sim.basis !== 'general') {
       const done = finish(sim.params, same, b.tp, true);
-      if (!hasErrors(validate(done.params)) && out.every(o => difference(o.params, done.params) >= 2)) out.push({
+      const ct = contrast(done.params, lab.params);
+      if (!hasErrors(validate(done.params)) && out.every(o => difference(o.params, done.params) >= 2) && ct.points.length >= 2 && !stacked(ct) && Math.abs(done.params.grindSize - lab.params.grindSize) <= 4) out.push({   // a grind far from the pick is sources disagreeing, not a method
+        contrast: ct,
         key: 'similar', name: 'من محاصيل قريبة', aim: 'ما نشرته محامص لمحاصيل قريبة من محصولك، بدل وصفة محصولك نفسها',
         basis: 'similar', basisAr: BASIS_AR.similar, existingRecipeId: null, params: done.params,
         reasons: [`${sim.label}: ${titles(sim.used)}`, ...sim.notes.slice(0, 1)],
@@ -123,7 +166,7 @@ export function createRecipes(input: CreateInput): Creation[] {
 
   // 3) other ways of building it, for the final cup (same dose, same hot water and ice as the pick)
   // styles are built at the FINAL cup (the chosen amounts), so their pour durations and waits are the real ones
-  const anchor = (() => { let q = toMode(b.params, input.mode, input.iceShare).params; if (same.cupMl != null) q = withCup(q, same.cupMl); if (q.mode === 'iced' && same.iceShare != null) q = withIceShare(q, same.iceShare, true); return q; })();
+  const anchor = (() => { let q = toMode(b.params, input.mode, b.iceShare ?? input.iceShare).params; if (same.cupMl != null) q = withCup(q, same.cupMl); if (q.mode === 'iced' && same.iceShare != null) q = withIceShare(q, same.iceShare, true); return q; })();
   const anchorFrom = basis === 'trial' ? 'القاعدة العامة' : top ? `«${top.recipe.title}»` : 'المرجع';
   const ranked = STYLES.map(s => { const f = s.fit(b.tp, { mode: input.mode, brewWaterMl: anchor.brewWaterMl, doseG: anchor.doseG }); return { s, f, score: f.score + (input.styleVotes?.[s.id] ?? 0) }; })
     .filter(x => x.score >= 1)   // a style the coffee does not clearly suit is not offered
@@ -138,7 +181,10 @@ export function createRecipes(input: CreateInput): Creation[] {
     const done = finish(built, same, b.tp, true);
     if (hasErrors(validate(done.params))) continue;
     if (out.some(o => difference(o.params, done.params) < 2)) continue;   // not really a different approach
+    const ct = contrast(done.params, lab.params);
+    if (ct.points.length < 2 || stacked(ct)) continue;                      // no clear extraction reason, or every change pushes the same way
     out.push({
+      contrast: ct,
       key: s.id, name: s.name, aim: s.aim, basis: 'trial', basisAr: BASIS_AR.trial, existingRecipeId: null,
       params: done.params,
       reasons: [s.aim, ...f.why.slice(0, 2), ...f.against.slice(0, 1).map(a => `تنبيه: ${a}`)],

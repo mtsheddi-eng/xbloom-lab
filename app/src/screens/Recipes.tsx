@@ -17,7 +17,7 @@ import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
 import { learnFrom } from '../domain/tune';
 import { brewFinal } from '../lib/brewFinal';
-import { applyTweak, feedbackTweak, GOALS, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { applyTweak, feedbackTweak, GOALS, labIceShare, rankReferences, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
 import { createRecipes, type Creation } from '../domain/create';
 import { shelf } from '../domain/knowledge';
 
@@ -50,13 +50,19 @@ function refData(d: ReturnType<typeof useStore>, coffeeId: string, want: 'hot' |
 /** Reference-based suggestion from what the house saved and the published shelf (local, instant). */
 export function suggestFor(d: ReturnType<typeof useStore>, coffeeId: string, doseG: number, goal: Goal, opts: { mode?: 'hot' | 'iced'; strength?: -1 | 0 | 1; iceShare?: number; base?: { id: string; title: string; params: RecipeParams } } = {}) {
   const r = refData(d, coffeeId, opts.mode ?? d.prefs.mode); if (!r) return null;
-  return suggest({ ...r, uid: d.uid ?? '', doseG, goal, iceShare: prefFor(d.prefs, 'iced').iceShare, ...opts });
+  return suggest({ ...r, uid: d.uid ?? '', doseG, goal, ...opts });   // iceShare only when the person set it: otherwise «اختيار المختبر» decides
+}
+
+/** «اختيار المختبر» for the water/ice split of this coffee (from the iced references actually published). */
+export function labIceFor(d: ReturnType<typeof useStore>, coffeeId: string | undefined) {
+  const r = coffeeId ? refData(d, coffeeId, 'iced') : null;
+  return labIceShare(r ? rankReferences(r.target, r.coffees, r.recipes, r.tastings, d.uid ?? '', 'iced') : []);
 }
 
 /** «ابتكر لي وصفة»: one to three candidates from the same engine. `cupMl` only when the person set the cup (it then never moves). */
 export function createFor(d: ReturnType<typeof useStore>, coffeeId: string, o: { doseG: number; mode: 'hot' | 'iced'; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number }): Creation[] {
   const r = refData(d, coffeeId, o.mode); if (!r) return [];
-  return createRecipes({ ...r, uid: d.uid ?? '', doseG: o.doseG, mode: o.mode, goal: o.goal, strength: o.strength, iceShare: o.mode === 'iced' ? (o.iceShare ?? prefFor(d.prefs, 'iced').iceShare) : undefined, ...(o.cupMl != null ? { cupMl: o.cupMl } : {}) });
+  return createRecipes({ ...r, uid: d.uid ?? '', doseG: o.doseG, mode: o.mode, goal: o.goal, strength: o.strength, ...(o.mode === 'iced' && o.iceShare != null ? { iceShare: o.iceShare } : {}), ...(o.cupMl != null ? { cupMl: o.cupMl } : {}) });
 }
 
 /** Template context: selected coffee + my defaults + household tools. */

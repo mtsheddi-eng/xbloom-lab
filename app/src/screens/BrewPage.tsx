@@ -19,7 +19,7 @@ import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, baseName, createFor, suggestFor, useTemplate } from './Recipes';
+import { OurRow, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { CreateSheet } from './Create';
 import type { Creation } from '../domain/create';
 
@@ -112,6 +112,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [doseUser, setDoseUser] = useState<number | null>(initialDose && Number.isFinite(initialDose) ? initialDose : null);
   const [cupUser, setCupUser] = useState<number | null>(null);        // whole cup typed by the user: grams stay, the ratio changes
   const [iceShareUser, setIceShareUser] = useState<number | null>(null);
+  const [iceLab, setIceLab] = useState(false);   // «اختيار المختبر» picked on an imported iced recipe (its own split is then replaced by the lab's)
   const [strength, setStrength] = useState<-1 | 0 | 1>(() => (initialStrength === 1 || initialStrength === -1 ? initialStrength : 0));
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
@@ -202,7 +203,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const iceOpen = kind === 'pasted' && !!pasted?.iceUnknown && pasted.params.mode === 'iced';
   const pastedParams = pasted ? (iceOpen ? { ...pasted.params, iceG: iceFill ?? 0 } : pasted.params) : null;
   const origIced = kind === 'ours' ? oursV?.params.mode === 'iced' : kind === 'pasted' ? pasted?.params.mode === 'iced' : false;
-  const viewShare = brewMode === 'iced' ? (iceShareUser ?? (origIced ? undefined : mineNow.iceShare)) : undefined;
+  const labIce = useMemo(() => labIceFor(d, coffeeObj?.id), [d.recipes, d.versions, d.tastings, d.coffees, d.uid, coffeeObj?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const viewShare = brewMode === 'iced' ? (iceShareUser ?? (origIced ? undefined : labIce.share)) : undefined;
   const view: BrewView = { mode: brewMode, ...(doseUser != null ? { doseG: doseUser } : {}), ...(viewShare != null ? { iceShare: viewShare } : {}) };
   const prof = useMemo(() => coffeeObj ? profileOf(coffeeObj as never) : { roast: null, process: null, flavors: new Set<string>() }, [coffeeObj]);
   const pastedOk = !!pasted && Number.isFinite(pasted.params.doseG) && Number.isFinite(pasted.params.brewWaterMl) && pasted.params.pours.every(x => Number.isFinite(x.volumeMl));
@@ -430,17 +432,25 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const share = P ? iceShareOf(P) : 0;
   const warns = P && iced && !iceNeeded ? icedWarnings(P) : [];
   // two different operations: completing a pasted recipe's missing ice (hot water stays), or re-splitting a complete one (cup stays)
-  const pickShare = (v: number) => {
+  const pickLab = () => {
     touch('share');
+    if (iceOpen && pasted) { const hot = pasted.params.brewWaterMl; setIceLab(true); setIceFill(Math.round(hot * labIce.share / (1 - labIce.share))); return; }
+    if (origIced) { setIceLab(true); setIceShareUser(labIce.share); return; }
+    setIceLab(false); setIceShareUser(null);   // a new recipe: the lab's choice IS the default
+  };
+  const pickShare = (v: number) => {
+    touch('share'); setIceLab(false);
     if (iceOpen && pasted) { const hot = pasted.params.brewWaterMl; setIceFill(Math.round(hot * v / (1 - v))); return; }
     setIceShareUser(v);
   };
   const setIce = (g: number) => {
-    if (!P) return; touch('share');
+    if (!P) return; touch('share'); setIceLab(false);
     if (iceOpen && pasted) { setIceFill(Math.max(0, Math.round(g * pasted.params.doseG / Math.max(1, P.doseG)))); return; }
     const cup = P.brewWaterMl + P.iceG; if (cup > 0) setIceShareUser(Math.min(0.9, g / cup));
   };
-  const iceLabel = iceNeeded ? 'الوصفة ما ذكرت الثلج: اختر توزيعًا أو اكتب الكمية'
+  const labOn = iceLab || (!origIced && iceShareUser == null && !iceOpen) || (iceOpen && iceLab && iceFill != null);
+  const iceLabel = iceNeeded ? 'الثلج غير منشور في المصدر: اختر «اختيار المختبر» أو حدّده'
+    : iceLab || (iceShareUser == null && !origIced && kind !== 'pasted') ? `ثلج بالكوب · اختيار المختبر (${labIce.why})`
     : (iceOpen ? iceFill != null : iceShareUser != null) ? 'ثلج بالكوب · حددته أنت'
     : kind === 'pasted' && pasted?.iceFrom === 'name' ? 'ثلج بالكوب · من اسم الوصفة'
     : kind === 'pasted' && pasted?.iceFrom === 'description' ? 'ثلج بالكوب · من وصف الوصفة'
@@ -479,8 +489,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
             <small>{iceLabel}</small></div>
         </div>
         <div className="bp-chips" role="radiogroup" aria-label="توزيع الماء الحار والثلج">
-          {origIced && !iceOpen && <button type="button" role="radio" aria-checked={iceShareUser == null} onClick={() => { touch('share'); setIceShareUser(null); }}>الأصل</button>}
-          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={iceOpen ? iceFill != null && Math.abs(share - v) < 0.01 : (iceShareUser != null || !origIced) && Math.abs(share - v) < 0.01} onClick={() => pickShare(v)}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
+          {origIced && !iceOpen && <button type="button" role="radio" aria-checked={iceShareUser == null && !iceLab} onClick={() => { touch('share'); setIceLab(false); setIceShareUser(null); }}>الأصل</button>}
+          <button type="button" role="radio" aria-checked={labOn} onClick={pickLab}>اختيار المختبر</button>
+          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={!labOn && (iceOpen ? iceFill != null && Math.abs(share - v) < 0.01 : (iceShareUser != null || !origIced) && Math.abs(share - v) < 0.01)} onClick={() => pickShare(v)}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
         </div>
         {warns.map(w => <small key={w} className="bp-note">{w}</small>)}
       </>}

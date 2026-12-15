@@ -299,7 +299,7 @@ export interface BaseInput {
   doseG: number; mode?: 'hot' | 'iced'; iceShare?: number;
   base?: { id: string; title: string; params: RecipeParams };
 }
-export interface Base { params: RecipeParams; basis: Suggestion['basis']; used: RankedRef[]; ranked: RankedRef[]; label: string; notes: string[]; tp: Profile; doseG: number }
+export interface Base { iceShare?: number; iceWhy?: string; params: RecipeParams; basis: Suggestion['basis']; used: RankedRef[]; ranked: RankedRef[]; label: string; notes: string[]; tp: Profile; doseG: number }
 
 /** An iced reference whose ice was never published: hot water and pours are the source's, the ice comes from the split. */
 const iceUnknown = (r: RefRecipe) => r.params?.mode === 'iced' && r.shelf ? !r.shelf.iceKnown : false;
@@ -308,6 +308,19 @@ const shareOr = (s?: number) => clamp(s ?? ICE.share, ICE.min, ICE.max);
 /** completion, never invention: the published hot water stays, the ice follows the chosen split */
 const completeIce = (p: RecipeParams, share?: number): RecipeParams => ({ ...p, iceG: Math.round(p.brewWaterMl * shareOr(share) / (1 - shareOr(share))) });
 
+/** «اختيار المختبر» for the water/ice split: not one fixed ratio — the weighted median of what the closest ICED references
+ *  actually published (hot water vs ice), so a coffee with iced references of its own follows them. Nothing published → the general default, said so. */
+export function labIceShare(ranked: RankedRef[]): { share: number; why: string; from: 'refs' | 'default' } {
+  const pts = ranked.filter(r => r.weight > 0 && r.recipe.params?.mode === 'iced' && !iceUnknown(r.recipe) && (r.recipe.params?.iceG ?? 0) > 0)
+    .map(r => { const p = r.recipe.params!; return { share: p.iceG / (p.iceG + p.brewWaterMl), w: r.weight, t: r.recipe.title }; })
+    .sort((a, b) => a.share - b.share);
+  if (!pts.length) return { share: ICE.share, why: 'لا مرجع بارد بثلج منشور لهذا المحصول أو المشابه: التوزيع العام', from: 'default' };
+  const half = pts.reduce((a, x) => a + x.w, 0) / 2; let acc = 0, m = pts[0];
+  for (const x of pts) { acc += x.w; m = x; if (acc >= half) break; }
+  const share = clamp(Math.round(m.share * 20) / 20, ICE.min, ICE.max);
+  return { share, why: `من ${pts.length > 1 ? `${pts.length} وصفات باردة منشورة` : `«${m.t}»`}`, from: 'refs' };
+}
+
 /** Step 1 of every suggestion: the starting recipe at this dose, before hot/iced, strength and taste. */
 export function baseFor(input: BaseInput): Base {
   const doseG = clamp(Math.round(input.doseG * 10) / 10 || 18, SAFE.doseG.min, SAFE.doseG.max);
@@ -315,6 +328,9 @@ export function baseFor(input: BaseInput): Base {
   const ranked = rankReferences(input.target, input.coffees, input.recipes, input.tastings, input.uid, input.mode);
   const notes: string[] = [];
   let params: RecipeParams; let basis: Suggestion['basis']; let used: RankedRef[] = []; let label: string;
+  // the split: the person's choice if any, else the lab's choice from the iced references (only used where the base has no published split of its own)
+  const labShare = input.mode === 'iced' && input.iceShare == null ? labIceShare(ranked) : null;
+  const iceShare = input.iceShare ?? labShare?.share;
 
   const top = ranked[0];
   if (input.base) {
@@ -328,8 +344,8 @@ export function baseFor(input: BaseInput): Base {
     label = `مبنية على ${KIND_AR[top.kind]} لنفس المحصول`;
     if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من ${p.doseG} إلى ${doseG} غ بنفس النسبة`);
     if (iceUnknown(top.recipe)) {
-      params = completeIce(params, input.iceShare);
-      notes.push(`الثلج غير منشور في الوصفة: ${params.iceG} غ من توزيع ${Math.round((1 - shareOr(input.iceShare)) * 100)}/${Math.round(shareOr(input.iceShare) * 100)} مع الماء الحار كما نُشر`);
+      params = completeIce(params, iceShare);
+      notes.push(`الثلج غير منشور في المصدر: ${params.iceG} غ من توزيع ${Math.round((1 - shareOr(iceShare)) * 100)}/${Math.round(shareOr(iceShare) * 100)} (${input.iceShare != null ? 'اخترته' : `اختيار المختبر ${labShare?.why}`})، والماء الحار كما نُشر`);
     }
   } else if (top) {
     basis = ranked.length > 1 ? 'blend' : 'reference';
@@ -342,7 +358,7 @@ export function baseFor(input: BaseInput): Base {
     }).slice(0, 5);
     // pour structure from the closest reference in the wanted mode (an iced one keeps its hot part; its ice is completed from the split)
     const structure = used.find(x => x.recipe.params!.mode === (input.mode ?? x.recipe.params!.mode)) ?? top;
-    const base = iceUnknown(structure.recipe) ? completeIce(structure.recipe.params!, input.iceShare) : structure.recipe.params!;
+    const base = iceUnknown(structure.recipe) ? completeIce(structure.recipe.params!, iceShare) : structure.recipe.params!;
     const w = (x: RankedRef) => x.weight;
     const ratioOf = (p: RecipeParams) => (p.brewWaterMl + (p.iceG ?? 0) + (p.postBrewWaterMl ?? 0)) / p.doseG; // whole-cup ratio, so hot and iced refs compare
     const forRatio = used.filter(x => !iceUnknown(x.recipe));
@@ -371,7 +387,7 @@ export function baseFor(input: BaseInput): Base {
     params = g.params; notes.push(...g.notes);
     label = 'قاعدة عامة — ما عندكم وصفة محفوظة لمحصول مشابه بعد';
   }
-  return { params, basis, used, ranked, label, notes, tp, doseG };
+  return { params, basis, used, ranked, label, notes, tp, doseG, ...(iceShare != null ? { iceShare } : {}), ...(labShare ? { iceWhy: labShare.why } : {}) };
 }
 
 /** hot ↔ iced: same cup strength, ~60 % hot water / 40 % ice, bloom untouched, grind a little finer (domain/brew.ts) */
@@ -418,7 +434,7 @@ export function suggest(input: BaseInput & {
   const goal = input.goal ?? 'متوازنة';
   const b = baseFor(input);
   const notes = [...b.notes];
-  const m = toMode(b.params, input.mode ?? b.params.mode, input.iceShare);
+  const m = toMode(b.params, input.mode ?? b.params.mode, b.iceShare);
   let params = m.params; if (m.note) notes.push(m.note);
   // strength (concentration) and taste (extraction) from the fixed base, then this person's own tastings of this coffee
   const t = tune(params, { coffee: b.tp, strength: input.strength, goal, learned: input.learned });
