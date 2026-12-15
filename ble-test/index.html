@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>اختبار اتصال xBloom</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f8f5ef;--card:#fff;--ink:#2d2620;--mute:#7a6f63;--line:#e6dfd3;--ok:#3f6b3a;--bad:#a8392b;--warn:#a8741a;--acc:#526044}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,"Segoe UI",Tahoma,sans-serif;padding:14px 14px 60px}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 8px}small,.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.banner{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}.warn{background:#fbf1dc;color:#6b4a0f}.err{background:#f8e2de;color:#7a241a}.good{background:#e3efe0;color:#2b5126}
+button{font:inherit;border:0;border-radius:12px;padding:12px 14px;background:var(--acc);color:#fff;font-weight:600;min-height:46px}
+button.sec{background:#ece6da;color:var(--ink)}button:disabled{opacity:.45}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.k div{background:#f4efe6;border-radius:12px;padding:8px 10px}.k b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#e3efe0;color:var(--ok);margin-inline-start:6px;vertical-align:middle}
+textarea{width:100%;min-height:210px;border:1px solid var(--line);border-radius:12px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;direction:ltr;background:#fcfaf6}
+canvas{width:100%;height:210px;background:#fcfaf6;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}td.h{direction:ltr;font:11px ui-monospace,Menlo,monospace;word-break:break-all}
+ol{margin:6px 0;padding-inline-start:22px;font-size:14px}pre{direction:ltr;white-space:pre-wrap;word-break:break-all;font:11px ui-monospace,Menlo,monospace;background:#f4efe6;border-radius:10px;padding:8px;margin:6px 0}
+</style>
+</head>
+<body>
+<h1>اختبار اتصال xBloom <small>(تجريبي)</small></h1>
+<small>صفحة مستقلة عن التطبيق. تقرأ من الجهاز وتحمّل وصفة دون بدء. لا تبدأ التحضير ولا تلغيه ولا تلمس مقابض A/B/C.</small>
+<div id="support"></div>
+<div class="banner warn">قبل البدء: أغلق تطبيق xBloom الرسمي وافصله عن الجهاز (الجهاز يقبل اتصالًا واحدًا). افتح هذه الصفحة في Bluefy.</div>
+
+<div class="card"><h2>١) الاتصال والحالة</h2>
+<div class="row"><button id="bConn">اتصال بالجهاز</button><button id="bInfo" class="sec" disabled>قراءة الحالة والإصدار</button><button id="bDisc" class="sec" disabled>قطع</button></div>
+<div id="conn" class="mute" style="margin-top:8px">غير متصل</div>
+<div class="k"><div>الحالة <span class="tag">من الجهاز</span><b id="vState">—</b></div><div>إصدار النظام <span class="tag">من الجهاز</span><b id="vInfo" style="font-size:15px">—</b></div>
+<div>وزن الماء <span class="tag">من الجهاز</span><b id="vWater">—</b></div><div>وزن القهوة <span class="tag">من الجهاز</span><b id="vCoffee">—</b></div></div>
+<small id="infoRaw"></small></div>
+
+<div class="card"><h2>٢) إرسال وصفة (بدون بدء)</h2>
+<small>التحميل يجعل الجهاز «مُهيَّأ». أنت من يضيف البن ويؤكد ويبدأ على الجهاز نفسه. الحد: البن 1–18 غ، تدفق 3.0–3.5.</small>
+<textarea id="recipe" spellcheck="false"></textarea>
+<div id="rsum" class="mute"></div>
+<div class="row" style="margin-top:8px"><button id="bLoad" disabled>حمّل الوصفة على الجهاز</button><button id="bEx" class="sec">الوصفة الافتراضية</button></div>
+<div id="lres"></div></div>
+
+<div class="card"><h2>٣) المتابعة اللحظية</h2>
+<div id="done"></div>
+<canvas id="cv" width="700" height="420"></canvas>
+<small>الخط الأزرق: ماء (غ). البني: قهوة/كوب (غ). كل نقطة قراءة فعلية من الجهاز، بلا تقدير ولا تنعيم. الخطوط الرأسية: تغيّر الحالة.</small>
+<h2 style="margin-top:12px">مراحل الجهاز (فعلية)</h2><ol id="stages"><li class="mute">لا شيء بعد</li></ol>
+<div class="row"><button id="bCopy" class="sec">نسخ البيانات (JSON)</button><button id="bCsv" class="sec">نسخ الأوزان (CSV)</button><button id="bDl" class="sec">تنزيل</button></div>
+<small id="exmsg"></small></div>
+
+<div class="card"><h2>الإطارات المستلمة</h2><small>أنواع الإطارات وآخر عيّنة لكل نوع، لنكتشف ما لا نعرفه (مثل عدّاد الصبات).</small>
+<table id="frames"></table></div>
+<script type="module" src="app.js"></script>
+</body></html>
