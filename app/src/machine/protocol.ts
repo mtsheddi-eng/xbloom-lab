@@ -1,7 +1,8 @@
 // xBloom Studio wire protocol — pure functions, NO Bluetooth, NO DOM. Safe to reuse unchanged under Capacitor.
 // Port of the verified builders in xbloom_ble/protocol.py (MIT, © 2026 Janczykkkko): https://github.com/Janczykkkko/xbloom-ble
-// Deliberately LOAD-ONLY: the commit / start / cancel frames, preset-slot (A/B/C) writes and mode switching are NOT ported.
-// Loading a recipe only arms the machine; the person starts the brew on the machine itself.
+// Loading a recipe only arms the machine (buildLoadFrames never carries a start opcode). The commit / start / cancel frames exist ONLY as
+// their own builders below and are sent only after an explicit confirmation in the UI. Preset-slot (A/B/C) writes, mode switching and any
+// undocumented command (scale tare, filter rinse, …) are deliberately NOT ported.
 
 export const SERVICE_UUID = '0000e0ff-3c17-d293-8e48-14fe2e4da212';
 export const CHAR_COMMAND = '0000ffe1-0000-1000-8000-00805f9b34fb'; // write without response
@@ -88,5 +89,9 @@ export function buildLoadFrames(r: MRecipe): Uint8Array[] {
   for (const f of frames) if ([0x42, 0x46, 0x47].includes(f[3])) throw new Error('load frames must never carry a brew-start/cancel opcode');
   return frames;
 }
+// Brew control — byte-exact vs the original library's captures. ⚠️ commit/start dispense hot water: call only from an explicit user confirmation.
+export const buildCommit = () => xbloomFrame(0x42, LOAD_SEQ, Uint8Array.of(1));
+export const buildStart = () => xbloomFrame(0x46, 0x9e, Uint8Array.of(1));
+export const buildCancel = () => xbloomFrame(0x47, 0x9e, Uint8Array.of(1));
 export const buildSessionStart = () => xbloomFrame(0xa4, LOAD_SEQ, buildA4());
 export const buildStatusQuery = () => xbloomFrame(0x56, LOAD_SEQ, Uint8Array.of(1));

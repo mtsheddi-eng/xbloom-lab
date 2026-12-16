@@ -43,10 +43,34 @@ function stageOf(session: Session): { text: string; real: boolean } {
   return { text: STATE_AR[n] ?? n, real: true };
 }
 
-export function LiveBrew({ P, title, session, finished, summary, onClose, onRate }: {
-  P: RecipeParams; title: string; session: Session; finished: boolean; summary: string | null; onClose: () => void; onRate?: () => void;
+/** before the brew: what to prepare, and the ONE explicit confirmation that starts it (or start on the machine itself) */
+function Prep({ P, starting, onStart }: { P: RecipeParams; starting: boolean; onStart: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const iced = P.mode === 'iced' && P.iceG > 0;
+  return (
+    <div className="lb-prep">
+      <b>قبل البدء</b>
+      <ul>
+        <li>إن رطّبت الفلتر فافرّغ ماء الترطيب من الكوب.</li>
+        <li>البن (<b className="num">{P.doseG}</b> غ) في مكانه، والكوب في مكانه.</li>
+        {iced && <li>ضع الثلج (<b className="num">{P.iceG}</b> غ) في الكوب.</li>}
+      </ul>
+      {starting ? <div className="issue okay"><span className="spinner" /><span>نرسل أمر البدء…</span></div>
+        : !ask ? <button className="btn primary big block" onClick={() => setAsk(true)}>ابدأ التحضير</button>
+        : <div className="lb-ask"><span>سيطحن الجهاز ويصب ماءً ساخنًا فور التأكيد. هذا التأكيد بديل عن التأكيد على الجهاز.</span>
+          <button className="btn primary big block" onClick={() => { setAsk(false); onStart(); }}>أؤكد، ابدأ الآن</button>
+          <button className="link-btn" onClick={() => setAsk(false)}>رجوع</button></div>}
+      <small className="lb-note">أو ابدأ من الجهاز نفسه كما كان.</small>
+    </div>
+  );
+}
+
+export function LiveBrew({ P, title, session, finished, summary, note, starting, onStart, onStop, onClose, onRate }: {
+  P: RecipeParams; title: string; session: Session; finished: boolean; summary: string | null; note?: string | null; starting?: boolean;
+  onStart?: () => void; onStop?: () => void; onClose: () => void; onRate?: () => void;
 }) {
   useTick(250, true);
+  const [askStop, setAskStop] = useState(false);
   const lock = useWakeLock(!finished);
   const pl = planOf(P);
   const run = session.run;
@@ -81,8 +105,9 @@ export function LiveBrew({ P, title, session, finished, summary, onClose, onRate
       <div className={`lb-stage ${finished ? 'done' : ''}`}>
         <span>{finished ? 'اكتمل التحضير' : stage.text}</span>{stage.real && <Real />}
         {prog && !finished && <small className="lb-sub">{prog.phase === 'drawdown' ? 'انتهى الصب، ينزل الماء' : <>الصبة <b className="num">{prog.pourIndex + 1}</b> من <b className="num">{prog.pourCount}</b> · {prog.phase === 'pouring' ? 'يصب' : 'انتظار'} <Est t="من الوزن" /></>}</small>}
-        {!brewing && !finished && <small className="lb-sub">أضف البن وأكّد وابدأ التحضير من الجهاز نفسه.</small>}
       </div>
+      {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span></div>}
+      {!brewing && !finished && onStart && <Prep P={P} starting={!!starting} onStart={onStart} />}
 
       <div className="lb-art" aria-hidden>
         <svg viewBox="0 0 120 150" width="120" height="150">
@@ -118,6 +143,9 @@ export function LiveBrew({ P, title, session, finished, summary, onClose, onRate
       </svg>
       <div className="lb-legend"><span><i style={{ background: 'var(--cold)' }} />ماء <Real /></span><span><i style={{ background: 'var(--bean)' }} />كوب <Real /></span><span><i className="dash" />المخطط <Est /></span></div>
 
+      {brewing && !finished && onStop && (askStop
+        ? <div className="lb-ask"><span>إيقاف التحضير الآن؟ لا يمكن استئنافه.</span><button className="btn block" onClick={() => { setAskStop(false); onStop(); }}>نعم، أوقف</button><button className="link-btn" onClick={() => setAskStop(false)}>متابعة</button></div>
+        : <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setAskStop(true)}>إيقاف التحضير</button>)}
       {finished && <div className="lb-done"><I.Check size={20} /><span>{summary ?? 'اكتمل التحضير (إشارة «جاهز» من الجهاز).'}</span></div>}
       {finished && onRate && <button className="btn primary big block" onClick={onRate}>قيّم التحضير</button>}
       <small className="lb-note">{lock === 'on' ? 'الشاشة لن تنطفئ أثناء المتابعة.' : lock === 'unsupported' ? 'هذا المتصفح لا يمنع انطفاء الشاشة: أطل مهلة القفل التلقائي أو المس الشاشة أثناء التحضير.' : ''}</small>

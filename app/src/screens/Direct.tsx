@@ -1,13 +1,15 @@
 // «التحضير المباشر»: connect to the machine over Bluetooth, load the chosen recipe, follow the brew live, and log it ONCE when the
-// machine itself says it is ready. The official-app path in BrewSheet stays untouched and keeps working.
+// machine itself says it is ready. One path: connect → (weigh beans) → send → start (explicit confirmation) → live → complete → log/stock/rating.
+// The official-app path in BrewSheet stays untouched and keeps working.
 import { useEffect, useRef, useState } from 'react';
 import * as I from '../ui/icons';
 import { useToast } from '../ui/kit';
 import type { RecipeParams } from '../domain/recipe';
 import { toMachine } from '../machine/map';
 import { getSession, machine, useMachine } from '../machine/store';
-import { STATE_AR } from '../machine/telemetry';
+import { sendBlock } from '../machine/status';
 import { LiveBrew, useTick } from './LiveBrew';
+import { ConnRow, ScalePanel, useAutoConnect } from './MachineBits';
 
 type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
@@ -25,13 +27,13 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
   const [step, setStep] = useState('');
   const [show, setShow] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
-  const logged = useRef(false), confirmed = useRef(false), started = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const logged = useRef(false), confirmed = useRef(false), started = useRef(false), stopped = useRef(false);
   const check = toMachine(P);
   useTick(500, m.status === 'connected' && phase === 'idle');
 
-  // remembered device → try to reconnect without the picker, once
-  const tried = useRef(false);
-  useEffect(() => { if (tried.current || !m.supported || !m.remembered || m.status !== 'off') return; tried.current = true; void machine.connect(true); }, [m.supported, m.remembered, m.status]);
+  useAutoConnect();
 
   // follow the machine once a recipe is armed
   useEffect(() => {
@@ -43,6 +45,10 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
         void log().then(ok => { if (!ok) logged.current = false; });
       }
       if (ev.kind === 'state' && ev.e.stateName === 'idle' && phase === 'armed' && !s.run?.brewingT) { setPhase('idle'); setShow(false); machine.setBusyBrew(false); setMsg({ ok: false, text: 'أُلغي التحضير على الجهاز قبل أن يبدأ. لم نسجّل شيئًا.' }); }
+      if (ev.kind === 'state' && ev.e.stateName === 'idle' && stopped.current && !confirmed.current) {   // only after the person pressed «إيقاف»
+        confirmed.current = true; setPhase('idle'); setShow(false); machine.setBusyBrew(false);
+        setMsg({ ok: false, text: 'أُوقف التحضير قبل اكتماله. إن كان قد بدأ فهو محفوظ غير مؤكد في «حضّرت؟»: أكّده أو احذفه من هناك.' });
+      }
       if (ev.kind === 'complete' && !confirmed.current) {
         confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
         try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
@@ -65,13 +71,10 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
     const s = getSession();
     try {
       const st = await s.knownState();
-      if (st !== 0x01 && st !== 0x1f) {
-        setPhase('idle'); machine.setBusyBrew(false);
-        setMsg({ ok: false, text: st == null ? 'لا نعرف حالة الجهاز بعد. انتظر لحظات وحاول.' : `الجهاز ليس جاهزًا الآن (${STATE_AR[s.states[s.states.length - 1]?.name ?? ''] ?? '0x' + st.toString(16)}). ارفع الكوب أو انتظر ثم حاول.` });
-        return;
-      }
+      const why = sendBlock(st);
+      if (why) { setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: why }); return; }
       const res = await s.loadRecipe(check.recipe, { log: setStep });
-      if (res.armed) { setPhase('armed'); setShow(true); setMsg(null); }
+      if (res.armed) { setPhase('armed'); setShow(true); setMsg(null); setNote(null); }
       else {
         setPhase('idle'); machine.setBusyBrew(false);
         setMsg({ ok: false, text: res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان وأعد المحاولة.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن.' : 'ما أكّد الجهاز استلام الوصفة. حضّرها من تطبيق xBloom الرسمي.' });
@@ -80,32 +83,42 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
     finally { started.current = false; }
   };
 
+  /** called only from the confirmation button on the live screen */
+  const startNow = async () => {
+    if (starting || phase !== 'armed') return;
+    setStarting(true); setNote(null);
+    try {
+      const r = await getSession().startBrew();
+      if (!r.started) setNote(r.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان ثم اضغط ابدأ من جديد.' : r.reason === 'no_beans' ? 'الجهاز يطلب البن. ضعه ثم اضغط ابدأ من جديد.'
+        : r.reason === 'not_armed' ? 'الجهاز لم يعد في حالة استلام الوصفة. أغلق هذه الشاشة وأعد إرسال الوصفة.' : 'أُرسل أمر البدء ولم يؤكد الجهاز بعد. إن لم يبدأ خلال لحظات فابدأ من الجهاز نفسه.');
+    } catch (e) { setNote('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر إرسال أمر البدء', 'err'); }
+    finally { setStarting(false); }
+  };
+  const stopNow = async () => {
+    try { stopped.current = true; const ok = await getSession().cancelBrew(); if (!ok) { stopped.current = false; setNote('لا يوجد تحضير جارٍ لإيقافه.'); } else setNote('أُرسل أمر الإيقاف. ننتظر الجهاز…'); }
+    catch { stopped.current = false; setNote('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); }
+  };
+
   if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>الاتصال المباشر بالجهاز يعمل داخل Bluefy فقط. الخيار الآخر أدناه يعمل دائمًا.</span></div></div>;
 
   const connected = m.status === 'connected';
-  const dot = connected ? 'on' : m.status === 'connecting' || m.status === 'lost' ? 'wait' : '';
-  const label = connected ? `متصل: ${m.name || 'XBLOOM'}` : m.status === 'connecting' ? 'جارٍ الاتصال…' : m.status === 'lost' ? 'انقطع الاتصال، نعيد المحاولة…' : m.remembered ? `غير متصل (${m.remembered.name})` : 'غير متصل بالجهاز';
   const busy = phase !== 'idle';
   return (<>
     <div className="dx">
-      <div className="dx-row"><span className={`dx-dot ${dot}`} /><span className="grow small">{label}</span>
-        {!connected && m.remembered && m.status === 'off' && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => machine.forget()}>انسَ الجهاز</button>}
-        {!connected && <button className="btn sm" disabled={m.status === 'connecting'} onClick={() => void machine.connect(false)}>{m.remembered ? 'أعد الاتصال' : 'اتصل'}</button>}
-        {connected && !busy && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => void machine.disconnect()}>قطع</button>}
-      </div>
-      {m.error && <div className="small" style={{ color: 'var(--danger)' }}>{m.error}</div>}
+      <ConnRow busy={busy} />
       {connected && (check.ok
         ? <>
           {check.notes.map(n => <div key={n} className="small muted">{n}</div>)}
+          {phase === 'idle' && <ScalePanel target={P.doseG} />}
           {phase === 'idle' && <button className="btn primary block" disabled={invalid} onClick={() => void send()}><I.Machine size={18} />أرسل الوصفة إلى الجهاز</button>}
           {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل إلى الجهاز{step ? ` (${step})` : ''}…</span></div>}
           {(phase === 'armed' || phase === 'live') && <button className="btn block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
           {phase === 'done' && <button className="btn block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
-          <span className="small muted">الإرسال يجهّز الجهاز فقط. أنت تضيف البن وتبدأ التحضير من الجهاز نفسه.</span>
+          {phase === 'idle' && <span className="small muted">الإرسال يجهّز الجهاز فقط. تبدأ بعده من هنا بتأكيد صريح، أو من الجهاز نفسه.</span>}
         </>
         : <div className="issue warning"><I.Info size={18} /><span>لا يمكن الإرسال المباشر لهذه الوصفة: {check.blockers.join('؛ ')}. استخدم تطبيق xBloom الرسمي.</span></div>)}
       {msg && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} session={getSession()} finished={phase === 'done'} summary={summary} onClose={() => setShow(false)} onRate={phase === 'done' ? () => { setShow(false); onRate(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} session={getSession()} finished={phase === 'done'} summary={summary} note={note} starting={starting} onStart={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? () => { setShow(false); onRate(); } : undefined} />}
   </>);
 }

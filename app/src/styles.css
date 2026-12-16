@@ -712,3 +712,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .dx-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dx-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sand); flex: none; }
 .dx-dot.on { background: #3F8C3A; } .dx-dot.wait { background: #C79A2A; } .dx-dot.bad { background: var(--danger); }
+
+/* machine tools / journey */
+.dx-scale { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--sand-2); border-radius: var(--radius-sm); }
+.dx-w { font-size: 30px; font-weight: 700; line-height: 1.2; } .dx-w em { font-size: 13px; font-style: normal; color: var(--text-2); }
+.dx-w.ok { color: var(--ok); } .dx-w.over { color: var(--danger); } .dx-w.stale { opacity: .5; }
+.lb-prep { background: var(--surface); border: var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.lb-prep ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.lb-ask { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }

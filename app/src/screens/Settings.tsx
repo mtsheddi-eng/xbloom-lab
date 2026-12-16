@@ -6,6 +6,7 @@ import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
+import { MachineTools } from './MachineTools';
 import { activeConnection } from '../lib/xbloom';
 import { AVATARS, AVATAR_AR, AvatarArt } from '../ui/avatars';
 import { SAFE } from '../domain/recipe';
@@ -193,6 +194,10 @@ export function SettingsScreen() {
       <div className="row between"><b>المختبر الذكي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'مفعّل' : 'غير مفعّل'}</span></div>
       <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة بزر «تحسين ذكي». اختياري — كل شيء ثاني يشتغل بدونه.' : 'اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه.'}</p>
       </div>
+    </details>
+    <details className="card set">
+      <summary><b>أدوات الجهاز</b><span className="set-sum">اتصال · ميزان · تشخيص</span><I.Chevron size={18} /></summary>
+      <div className="stack set-body"><MachineTools /></div>
     </details>
     <details className="card set">
       <summary><b>البيانات</b><span className="set-sum">تصدير · خروج</span><I.Chevron size={18} /></summary>

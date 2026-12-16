@@ -1,6 +1,7 @@
 // Transport-agnostic machine session: open, ask for info, load a recipe, collect REAL telemetry. No DOM, no Bluetooth API.
-// Ported from the tested ble-test page; LOAD-ONLY — nothing here can start, commit or cancel a brew.
-import { buildLoadFrames, buildSessionStart, buildStatusQuery, toHex, type MRecipe } from './protocol';
+// Ported from the tested ble-test page. Loading only arms the machine. startBrew()/cancelBrew() exist but are gated on an armed recipe THIS session loaded,
+// and the UI calls them only after an explicit confirmation.
+import { buildCancel, buildCommit, buildLoadFrames, buildSessionStart, buildStart, buildStatusQuery, toHex, type MRecipe } from './protocol';
 import { asciiRuns, parseNotification, TERMINAL, type Notif } from './telemetry';
 import type { Transport } from './transport';
 
@@ -11,15 +12,16 @@ export interface Run { startT: number; brewingT: number | null; readyT: number |
 export type SessionEvent =
   | { kind: 'disconnected' } | { kind: 'junk'; t: number; hex: string } | { kind: 'complete'; t: number; run: Run }
   | { kind: 'state' | 'water' | 'coffee' | 'ack' | 'other'; t: number; e: Notif };
+export interface StartResult { started: boolean; reason?: 'not_armed' | 'no_water' | 'no_beans' | 'unconfirmed'; sentStart: boolean }
 export interface LoadResult { armed: boolean; acks: number[]; reason?: 'timeout' | 'no_water' | 'no_beans' | 'busy'; state: number | null }
 
 export class Session {
   frames: { t: number; hex: string }[] = [];
   weights: { t: number; water?: number; coffee?: number }[] = [];   // REAL samples only
-  states: { t: number; state: number; name: string }[] = [];
+  states: { t: number; state: number; name: string; hex: string }[] = [];
   counts: Record<number, { n: number; lastHex: string; crcBad: number }> = {};
   state: number | null = null; lastState: number | null = null; lastStateAt = -1;
-  water: number | null = null; coffee: number | null = null; waterAt = -1;
+  water: number | null = null; coffee: number | null = null; waterAt = -1; coffeeAt = -1;
   info: { t: number; hex: string; text: string[] } | null = null;
   run: Run | null = null;
   t0: number;
@@ -31,7 +33,7 @@ export class Session {
     t.onDisconnect(() => this.emit({ kind: 'disconnected' }));
   }
   /** start a clean record (keeps the connection) */
-  clear() { this.frames = []; this.weights = []; this.states = []; this.counts = {}; this.run = null; this.water = null; this.coffee = null; this.waterAt = -1; this.t0 = this.now(); this.lastState = null; this.lastStateAt = -1; this.state = null; }
+  clear() { this.frames = []; this.weights = []; this.states = []; this.counts = {}; this.run = null; this.water = null; this.coffee = null; this.waterAt = -1; this.coffeeAt = -1; this.t0 = this.now(); this.lastState = null; this.lastStateAt = -1; this.state = null; }
   subscribe(fn: (e: SessionEvent) => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit(e: SessionEvent) { for (const l of this.listeners) l(e); }
   nowT() { return this.now() - this.t0; }
@@ -42,11 +44,11 @@ export class Session {
     if (!e) { this.emit({ kind: 'junk', t, hex }); return; }
     const c = (this.counts[e.type] ??= { n: 0, lastHex: '', crcBad: 0 }); c.n++; c.lastHex = hex; if (!e.crcOk) c.crcBad++;
     if (e.kind === 'water' && e.waterG != null) { this.water = e.waterG; this.waterAt = t; if (this.weights.length < MAX_WEIGHTS) this.weights.push({ t, water: e.waterG }); }
-    if (e.kind === 'coffee' && e.coffeeG != null) { this.coffee = e.coffeeG; if (this.weights.length < MAX_WEIGHTS) this.weights.push({ t, coffee: e.coffeeG }); }
+    if (e.kind === 'coffee' && e.coffeeG != null) { this.coffee = e.coffeeG; this.coffeeAt = t; if (this.weights.length < MAX_WEIGHTS) this.weights.push({ t, coffee: e.coffeeG }); }
     if (e.type === 0x49) this.info = { t, hex, text: asciiRuns(e.raw) };
     if (e.kind === 'state') {
       this.lastState = e.state!; this.lastStateAt = t;
-      if (e.state !== this.state) { this.states.push({ t, state: e.state!, name: e.stateName! }); this.track(e, t); this.state = e.state!; }
+      if (e.state !== this.state) { this.states.push({ t, state: e.state!, name: e.stateName!, hex }); this.track(e, t); this.state = e.state!; }
     }
     this.emit({ kind: e.kind, t, e });
   }
@@ -74,6 +76,37 @@ export class Session {
     if (this.lastState == null) { try { await this.requestInfo(); } catch { /* reported by the caller */ } }
     while (this.lastState == null && this.now() - t0 < ms) await sleep(100);
     return this.lastState;
+  }
+
+  /**
+   * Start the brew the machine has armed (commit 0x42, then 0x46 only if it stalls in awaiting-confirm — exactly the original library's logic;
+   * sending 0x46 into a running brew aborts it). ⚠️ Dispenses hot water: call ONLY after the person confirmed in the UI.
+   * Refuses unless the machine reported «armed» for a recipe this session loaded and no brewing has begun.
+   */
+  async startBrew({ settleMs = 8000, nudgeMs = 5000 }: { settleMs?: number; nudgeMs?: number } = {}): Promise<StartResult> {
+    const r = this.run;
+    if (this.lastState !== 0x1f || !r || r.done || r.brewingT != null) return { started: false, reason: 'not_armed', sentStart: false };
+    const from = this.states.length;
+    const acted = () => this.states.slice(from).find(s => ['starting', 'brewing', 'no_water', 'no_beans'].includes(s.name));
+    const outcome = (sentStart: boolean): StartResult | null => {
+      const a = acted(); if (!a) return null;
+      return a.name === 'no_water' || a.name === 'no_beans' ? { started: false, reason: a.name, sentStart } : { started: true, sentStart };
+    };
+    // the machine checks water/beans right after commit; if it refused, cancel back to idle (what the original library's CLI does)
+    const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') await this.t.write(buildCancel()); return o; };
+    await this.t.write(buildCommit());
+    let t0 = this.now();
+    while (this.now() - t0 < settleMs) { const o = outcome(false); if (o) return done(o); await sleep(150); }
+    await this.t.write(buildStart());     // it stalled in awaiting-confirm (the vendor app's own sequence)
+    t0 = this.now();
+    while (this.now() - t0 < nudgeMs) { const o = outcome(true); if (o) return done(o); await sleep(150); }
+    return { started: false, reason: 'unconfirmed', sentStart: true };   // sent; the live screen follows the machine's real states
+  }
+  /** Abort an armed/running brew (0x47). Only while a brew of ours is armed or running. */
+  async cancelBrew(): Promise<boolean> {
+    const r = this.run;
+    if (!r || r.done || ![0x1f, 0x1e, 0x22, 0x10, 0x23, 0x3b].includes(this.lastState ?? -1)) return false;
+    await this.t.write(buildCancel()); return true;
   }
 
   /** Load only (a4 → 0x56 → a6 → a8 → pours). Never starts a brew. Accepted ONLY by an «armed» frame the machine sent after the pours frame. */
