@@ -1,0 +1,27 @@
+import { chromium } from 'playwright-core';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const DIST = process.argv[2], BASE = '/xbloom-lab/';
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u.startsWith(BASE)) u = u.slice(BASE.length - 1); let f = path.join(DIST, u); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html'); r.writeHead(200, { 'content-type': mime[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(4801);
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+const REF = 'ltkbpczphmsshwdpavqw', A = '00000000-0000-0000-0000-0000000000a1', exp = Math.floor(Date.now() / 1000) + 3600;
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: A, exp, role: 'authenticated', aud: 'authenticated', email: 'a@test.local' })}.sig`;
+if (process.env.SESSION) await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [`sb-${REF}-auth-token`, JSON.stringify({ access_token: jwt, refresh_token: 'r', expires_at: exp, expires_in: 3600, token_type: 'bearer', user: { id: A, email: 'a@test.local', aud: 'authenticated', role: 'authenticated' } })]);
+const p = await ctx.newPage(); const failed = []; const reqs = [];
+p.on('requestfailed', r => failed.push(r.url().slice(0, 90)));
+p.on('request', r => { if (!r.url().startsWith('http://localhost:4801')) reqs.push(r.url().slice(0, 100)); });
+// no Supabase for this check: it is unreachable from the sandbox anyway, like "network off"
+await ctx.route(/supabase\.co/, r => r.abort());
+await p.goto(`http://localhost:4801${BASE}`); await p.waitForTimeout(2500);
+await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.state; });
+await p.waitForTimeout(1500);
+await ctx.setOffline(true);
+failed.length = 0; reqs.length = 0;
+await p.reload(); await p.waitForTimeout(Number(process.env.WAIT ?? 2500));
+const txt = (await p.locator('body').innerText()).slice(0, 160).replace(/\n/g, ' | ');
+console.log('offline body:', txt || '(EMPTY)');
+console.log('failed:', JSON.stringify(failed)); console.log('non-origin requests:', JSON.stringify(reqs));
+await p.screenshot({ path: `/tmp/qa-out/offline_${process.env.SESSION ? 's' : 'n'}.png` });
+await b.close(); srv.close();
