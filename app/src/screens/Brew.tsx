@@ -93,6 +93,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   // direct (Bluetooth) path: the brew is logged when the machine really starts pouring, and confirmed (stock, rating reminder) when it says «ready»
   const [rateBrew, setRateBrew] = useState<Brew | null>(null);
   const directLog = async () => { try { await logBrew(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
+  const directDiscard = async () => { try { await supabase.rpc('cancel_brew', { p_session_id: brewId.current }); await d.reload(['brews']); } catch { /* it stays pending; the person can delete it from «حضّرت؟» */ } };
   const directConfirm = async (): Promise<ConfirmResult> => {
     try {
       const { data, error } = await supabase.rpc('confirm_brew', { p_session_id: brewId.current, p_allow_shortfall: false });
@@ -122,7 +123,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
           </details>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div>
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} onRate={() => { const b = d.brews.find(x => x.id === brewId.current); if (b) setRateBrew(b); else toast('ستجد التقييم في «حضّرت؟».'); }} />}
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onRate={() => { const b = d.brews.find(x => x.id === brewId.current); if (b) setRateBrew(b); else toast('ستجد التقييم في «حضّرت؟».'); }} />}
         {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
         {!connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>

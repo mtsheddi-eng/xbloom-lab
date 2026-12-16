@@ -4,6 +4,7 @@ import { Session } from './session';
 import { classifyState, sendBlock } from './status';
 import { scaleView } from './scale';
 import { deviceReport } from './report';
+import { DEFAULT_RINSE, rinseRecipe, sanitizeRinse } from './rinse';
 import type { Transport } from './transport';
 
 // Byte-exact vs the ORIGINAL library (xbloom_ble.protocol.build_commit/start/cancel, from the vendor app's captures).
@@ -75,11 +76,11 @@ describe('startBrew (FAKE transport: proves the logic only)', () => {
 
 describe('device states', () => {
   it('only idle/armed accept a recipe; every other state is explained, unknown ones are never acted on', () => {
-    for (const n of [0x01, 0x1f]) expect(classifyState(n).canLoad).toBe(true);
-    for (const n of [0x1d, 0x1e, 0x22, 0x10, 0x23, 0x3b, 0x43, 0x25, 0x24, 0x41, 0x0c, 0x0f, 0x7a, null]) expect(classifyState(n as number | null).canLoad).toBe(false);
-    expect(classifyState(0x41).hint).toContain('افصل كهرباء');
+    for (const n of [0x01, 0x1f, 0x24, 0x41]) expect(classifyState(n).canLoad).toBe(true);   // «finished»: a load is attempted; it counts only if the machine answers armed
+    for (const n of [0x1d, 0x1e, 0x22, 0x10, 0x23, 0x3b, 0x43, 0x25, 0x0c, 0x0f, 0x7a, null]) expect(classifyState(n as number | null).canLoad).toBe(false);
+    expect(classifyState(0x41).hint).not.toContain('افصل');
     expect(classifyState(0x7a).ar).toContain('0x7a'); expect(classifyState(0x7a).group).toBe('unknown');
-    expect(sendBlock(0x01)).toBeNull(); expect(sendBlock(null)).toContain('لا نعرف'); expect(sendBlock(0x41)).toContain('اكتمل');
+    expect(sendBlock(0x01)).toBeNull(); expect(sendBlock(0x41)).toBeNull(); expect(sendBlock(null)).toContain('لا نعرف'); expect(sendBlock(0x3b)).toContain('يحضّر'); expect(sendBlock(0x7a)).toContain('غير معروفة');
   });
   it('a filter rinse / self-check is never logged as a brew: a run exists only after OUR load armed the machine', () => {
     const tr = rig(); const s = new Session(tr as unknown as Transport); const done: unknown[] = [];
@@ -106,4 +107,49 @@ describe('device report', () => {
     const r = deviceReport(s, { name: 'XBLOOM-1' });
     expect(r).toContain('0x7a'); expect(r).toContain('unknown_0x7a'); expect(r).toContain('0x4b: 1'); expect(r).toContain('لم تصل أي قراءة');
   });
+});
+
+// Golden frames produced by the ORIGINAL library's build_load_frames for the rinse recipe (dose 6, grind 0, one 54 ml / 90 °C pour).
+const RINSE_GOLDEN: Record<string, string[]> = {
+  spiral: ['580101a41f1400000001b900000001000000bdd1', '580101a61f18000000010000000000000000060000003304', '580101a81f14000000010000dc420000b44221a1', '580101441f170000000108365a02000000001efe5ab427'],
+  ring: ['580101a41f1400000001b900000001000000bdd1', '580101a61f18000000010000000000000000060000003304', '580101a81f14000000010000dc420000b44221a1', '580101441f170000000108365a01000000001efe5a64ad'],
+  center: ['580101a41f1400000001b900000001000000bdd1', '580101a61f18000000010000000000000000060000003304', '580101a81f14000000010000dc420000b44221a1', '580101441f170000000108365a00010000001efe5a0eb3'],
+};
+describe('filter rinse = a normal recipe with the grinder off', () => {
+  it('its load frames are byte-identical to the original library (grinder-off opcode 0x44, grind byte 0xFE, one pour)', () => {
+    for (const pat of ['spiral', 'ring', 'center'] as const) {
+      const f = buildLoadFrames(rinseRecipe({ ...DEFAULT_RINSE, pattern: pat }));
+      expect(f.map(toHex)).toEqual(RINSE_GOLDEN[pat]);
+      expect(f[3]![3]).toBe(0x44); expect(f.every(x => ![0x42, 0x46, 0x47].includes(x[3]!))).toBe(true);
+    }
+  });
+  it('settings are clamped to what the protocol carries (ratio byte ≤ 255) and default to the person\'s own recipe', () => {
+    expect(sanitizeRinse(null)).toEqual({ ml: 54, tempC: 90, pattern: 'spiral' });
+    expect(sanitizeRinse({ ml: 9999, tempC: 500, pattern: 'x' as never })).toEqual({ ml: 150, tempC: 95, pattern: 'spiral' });
+    expect(sanitizeRinse({ ml: NaN, tempC: 10 }).tempC).toBe(40);
+    const f = buildLoadFrames(rinseRecipe({ ml: 150, tempC: 95, pattern: 'ring' })); expect(f[3]![f[3]!.length - 3]).toBe(250);   // ratio byte = 150/6×10
+  });
+});
+
+describe('start is never repeated, and a run knows whether it is a rinse', () => {
+  it('a second startBrew after the first was sent does nothing (slow answer, double tap, reconnect)', async () => {
+    const tr = rig(); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
+    await s.startBrew({ settleMs: 100, nudgeMs: 100 }); const n = tr.written.length;
+    expect(await s.startBrew({ settleMs: 100, nudgeMs: 100 })).toMatchObject({ started: false, reason: 'already_sent' });
+    expect(tr.written).toHaveLength(n);
+  });
+  it('after a refusal (no water) the start may be retried', async () => {
+    const tr = rig(0x0c); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
+    expect(await s.startBrew({ settleMs: 1500 })).toMatchObject({ reason: 'no_water' });
+    expect(s.run!.startSent).toBe(false);
+  });
+  it('a rinse run is tagged as such, completes on the machine\'s own ready, and is never mistaken for a brew', async () => {
+    const tr = rig(); let t = 0; const s = new Session(tr as unknown as Transport, () => (t += 100)); const kinds: string[] = [];
+    s.subscribe(e => { if (e.kind === 'complete') kinds.push(e.run.kind); });
+    tr.write = async (b: Uint8Array) => { tr.written.push(b); if (b[3] === 0x44) setTimeout(() => tr.push(notif(0x57, [0x1f])), 20); };
+    const res = await s.loadRecipe(rinseRecipe(), { kind: 'rinse', timeoutMs: 6000 });
+    expect(res.armed).toBe(true); expect(s.run!.kind).toBe('rinse');
+    tr.push(notif(0x57, [0x3b])); tr.push(notif(0x57, [0x24]));
+    expect(kinds).toEqual(['rinse']);
+  }, 15000);
 });

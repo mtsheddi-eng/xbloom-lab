@@ -1,34 +1,61 @@
-// «أدوات الجهاز» (Settings): everything that needs only the Bluetooth link and no recipe — connection, the machine's state in words,
-// its scale, and a diagnostic report. Nothing here starts a brew or changes the machine.
+// «أدوات الجهاز» (Settings): everything that needs only the Bluetooth link and no coffee recipe — connection, state, scale, filter rinse
+// (with the person's own rinse settings), system version, and a diagnostic report. Nothing here is a coffee experiment.
 import { useState } from 'react';
 import * as I from '../ui/icons';
-import { Field, copyText, useToast } from '../ui/kit';
+import { Field, Seg, copyText, useToast } from '../ui/kit';
+import { useStore } from '../lib/store';
 import { getSession, useMachine } from '../machine/store';
 import { classifyState } from '../machine/status';
 import { deviceReport } from '../machine/report';
+import { RINSE_LIMITS, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useTick } from './LiveBrew';
-import { ConnRow, ScalePanel, useAutoConnect } from './MachineBits';
+import { ConnRow, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
+
+const firmware = (t?: string[]) => t?.find(x => /^V\d/.test(x)) ?? null;
+
+function RinseSettings() {
+  const d = useStore(); const toast = useToast();
+  const cfg = sanitizeRinse(d.prefs.rinse);
+  const [ml, setMl] = useState(String(cfg.ml)), [tc, setTc] = useState(String(cfg.tempC));
+  const save = async (p: Partial<RinseCfg>) => { const next = sanitizeRinse({ ...cfg, ...p }); setMl(String(next.ml)); setTc(String(next.tempC)); try { await d.savePrefs({ rinse: next }); } catch { toast('تعذّر حفظ إعدادات الترطيب', 'err'); } };
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <b className="small">إعدادات الترطيب (لك وحدك)</b>
+      <Field label={`الماء (مل) — ${RINSE_LIMITS.mlMin} إلى ${RINSE_LIMITS.mlMax}`}><input inputMode="numeric" value={ml} onChange={e => setMl(e.target.value)} onBlur={() => void save({ ml: Number(ml) })} /></Field>
+      <Field label={`الحرارة (°) — ${RINSE_LIMITS.tMin} إلى ${RINSE_LIMITS.tMax}`}><input inputMode="numeric" value={tc} onChange={e => setTc(e.target.value)} onBlur={() => void save({ tempC: Number(tc) })} /></Field>
+      <Seg label="نمط الصب" value={cfg.pattern} onChange={v => void save({ pattern: v })} options={[['spiral', 'حلزوني'], ['ring', 'دائري'], ['center', 'مركزي']]} />
+      <span className="muted small">الافتراضي مثل وصفتك «ترطيب»: 54 مل، 90°، بلا طحن، صبة واحدة. نمط الصب افتراضه حلزوني (غيّره إن كان مختلفًا في وصفتك).</span>
+    </div>
+  );
+}
 
 export function MachineTools() {
-  const m = useMachine(); const toast = useToast();
+  const m = useMachine(); const toast = useToast(); const d = useStore();
   useAutoConnect(); useTick(500, m.status === 'connected');
   const [target, setTarget] = useState('');
+  const [rinsing, setRinsing] = useState(false);
   if (!m.supported) return <p className="muted small" style={{ margin: 0 }}>الاتصال المباشر بالجهاز يعمل داخل متصفح يدعم البلوتوث (Bluefy أو Portal). افتح التطبيق هناك.</p>;
   const s = getSession(), connected = m.status === 'connected';
   const st = classifyState(s.lastState);
   const brewing = !!s.run && !s.run.done;
   const t = Number(target.replace(',', '.'));
+  const cfg = sanitizeRinse(d.prefs.rinse);
+  const fw = firmware(s.info?.text);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <ConnRow busy={brewing} />
       {connected && <>
-        <div className="dx-row"><span className="small muted">حالة الجهاز:</span><b className="small">{st.ar}</b></div>
         {st.hint && (st.group === 'unknown' || st.group === 'finished' || st.group === 'blocked') && <div className="issue warning"><I.Info size={18} /><span>{st.hint}</span></div>}
+        <div className="dx-row small"><span className="muted">إصدار النظام:</span><b className="num">{fw ?? (s.info ? s.info.text.join(' | ') : '—')}</b></div>
         <ScalePanel target={t > 0 ? t : undefined} />
         <Field label="الوزن المستهدف للبن (غ) — اختياري"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
+        {rinsing
+          ? <RinsePanel cfg={cfg} onFinished={() => setRinsing(false)} onCancel={() => setRinsing(false)} />
+          : <button className="btn block" disabled={brewing} onClick={() => setRinsing(true)}>رطّب الفلتر الآن <span className="muted small">({rinseLine(cfg)})</span></button>}
         <button className="btn block" onClick={async () => { await copyText(deviceReport(s, { name: m.name, ua: navigator.userAgent })); toast('نُسخ تقرير الجهاز'); }}><I.Copy size={16} />انسخ تقرير الجهاز</button>
       </>}
-      <p className="muted small" style={{ margin: 0 }}>ترطيب الفلتر وتسخين القمع غير متاحين من التطبيق بعد: أمرهما غير موثّق عندنا ولن نخمّنه. إن احتجتهما الآن فاستخدم تطبيق xBloom الرسمي (افصل اتصالنا أولًا لأن الجهاز يقبل اتصالًا واحدًا)، ثم أعد تشغيل الجهاز إن بقيت حالته «اكتمل».</p>
+      <RinseSettings />
+      <p className="muted small" style={{ margin: 0 }}>الميزان: التصفير هنا داخل التطبيق فقط، ولا يصفّر ميزان الجهاز. لا نعرف أمرًا موثّقًا لتفعيل «وضع الميزان» في الجهاز نفسه.</p>
     </div>
   );
 }

@@ -9,18 +9,26 @@ import { toMachine } from '../machine/map';
 import { getSession, machine, useMachine } from '../machine/store';
 import { sendBlock } from '../machine/status';
 import { LiveBrew, useTick } from './LiveBrew';
-import { ConnRow, ScalePanel, useAutoConnect } from './MachineBits';
+import { ConnRow, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
+import { useStore } from '../lib/store';
+import { classifyState } from '../machine/status';
+import { sanitizeRinse } from '../machine/rinse';
 
 type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
 
-export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
+export function DirectBrew({ P, title, invalid, log, confirm, discard, onRate }: {
   P: RecipeParams; title: string; invalid: boolean;
   log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per sheet)
   confirm: () => Promise<ConfirmResult>;       // confirm_brew (idempotent)
+  discard: () => Promise<void>;                // cancels the logged brew when the person stops it (a stopped brew is not an experiment)
   onRate: () => void;
 }) {
   const m = useMachine();
+  const d = useStore();
+  const rinseCfg = sanitizeRinse(d.prefs.rinse);
+  const [rinsing, setRinsing] = useState(false);
+  const [rinsed, setRinsed] = useState(false);
   const toast = useToast();
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -47,7 +55,8 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
       if (ev.kind === 'state' && ev.e.stateName === 'idle' && phase === 'armed' && !s.run?.brewingT) { setPhase('idle'); setShow(false); machine.setBusyBrew(false); setMsg({ ok: false, text: 'أُلغي التحضير على الجهاز قبل أن يبدأ. لم نسجّل شيئًا.' }); }
       if (ev.kind === 'state' && ev.e.stateName === 'idle' && stopped.current && !confirmed.current) {   // only after the person pressed «إيقاف»
         confirmed.current = true; setPhase('idle'); setShow(false); machine.setBusyBrew(false);
-        setMsg({ ok: false, text: 'أُوقف التحضير قبل اكتماله. إن كان قد بدأ فهو محفوظ غير مؤكد في «حضّرت؟»: أكّده أو احذفه من هناك.' });
+        if (logged.current) void discard();   // it had started: the logged brew is cancelled, so it is never auto-confirmed and no coffee is deducted
+        setMsg({ ok: false, text: 'أُوقف التحضير قبل اكتماله، فلم نحسبه تجربة ولم نخصم من المخزون.' });
       }
       if (ev.kind === 'complete' && !confirmed.current) {
         confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
@@ -77,7 +86,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
       if (res.armed) { setPhase('armed'); setShow(true); setMsg(null); setNote(null); }
       else {
         setPhase('idle'); machine.setBusyBrew(false);
-        setMsg({ ok: false, text: res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان وأعد المحاولة.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن.' : 'ما أكّد الجهاز استلام الوصفة. حضّرها من تطبيق xBloom الرسمي.' });
+        setMsg({ ok: false, text: res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان وأعد المحاولة.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن.' : `ما أكّد الجهاز استلام الوصفة. ${classifyState(res.state).hint ?? ''} إن استمر فحضّرها من تطبيق xBloom الرسمي.` });
       }
     } catch (e) { setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: 'انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 100) }); toast('تعذّر الإرسال للجهاز', 'err'); }
     finally { started.current = false; }
@@ -110,7 +119,11 @@ export function DirectBrew({ P, title, invalid, log, confirm, onRate }: {
         ? <>
           {check.notes.map(n => <div key={n} className="small muted">{n}</div>)}
           {phase === 'idle' && <ScalePanel target={P.doseG} />}
-          {phase === 'idle' && <button className="btn primary block" disabled={invalid} onClick={() => void send()}><I.Machine size={18} />أرسل الوصفة إلى الجهاز</button>}
+          {phase === 'idle' && (rinsing
+            ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
+            : <div className="dx-row"><span className="grow small">{rinsed ? 'تم ترطيب الفلتر. فرّغ الماء وأضف البن.' : <>ترطيب الفلتر (اختياري) <span className="muted">· {rinseLine(rinseCfg)}</span></>}</span>
+              <button className="btn sm" onClick={() => { setMsg(null); setRinsing(true); }}>{rinsed ? 'رطّب مرة أخرى' : 'رطّب'}</button></div>)}
+          {phase === 'idle' && !rinsing && <button className="btn primary block" disabled={invalid} onClick={() => void send()}><I.Machine size={18} />أرسل الوصفة إلى الجهاز</button>}
           {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل إلى الجهاز{step ? ` (${step})` : ''}…</span></div>}
           {(phase === 'armed' || phase === 'live') && <button className="btn block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
           {phase === 'done' && <button className="btn block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}

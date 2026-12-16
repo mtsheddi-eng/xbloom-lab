@@ -15,10 +15,10 @@ export function classifyState(state: number | null): DeviceStatus {
     case 0x43: case 0x25:
       return { group: 'busy', ar: 'يحفظ مقابض A/B/C', hint: 'هذه عملية من التطبيق الرسمي. انتظر حتى تنتهي.', canLoad: false, state };
     case 0x24:
-      return { group: 'finished', ar: 'اكتمل التحضير', hint: 'ارفع الكوب وانتظر لحظات ليعود الجهاز إلى «جاهز».', canLoad: false, state };
+      return { group: 'finished', ar: 'اكتمل التحضير', hint: 'ارفع الكوب وانتظر لحظات ليعود الجهاز إلى «جاهز». يمكنك إرسال الوصفة الآن وسنرى إن قبلها الجهاز.', canLoad: true, state };
     case 0x41:
-      return { group: 'finished', ar: 'اكتمل (0x41)', canLoad: false, state,
-        hint: 'بعد تحضير عادي: ارفع الكوب وانتظر. إن بقيت الحالة (كما حدث بعد ترطيب الفلتر من التطبيق الرسمي) فافصل كهرباء الجهاز ثم شغّله وأعد الاتصال. لا نرسل أمر «فك» لأنه غير موثّق.' };
+      return { group: 'finished', ar: 'اكتمل (0x41)', canLoad: true, state,
+        hint: 'ارفع الكوب وانتظر. يمكنك إرسال الوصفة الآن وسنرى إن قبلها الجهاز دون فصل الكهرباء. لا نرسل أمر «فك» للحالة لأنه غير موثّق.' };
     case 0x0c: return { group: 'blocked', ar: 'لا ماء', hint: 'عبّئ خزان الماء.', canLoad: false, state };
     case 0x0f: return { group: 'blocked', ar: 'ينتظر البن', hint: 'ضع البن كما يطلب الجهاز.', canLoad: false, state };
     default:
@@ -27,7 +27,7 @@ export function classifyState(state: number | null): DeviceStatus {
   }
 }
 
-/** why a recipe cannot be sent right now (null = it can) */
+/** why a recipe cannot be sent right now (null = it can be attempted). From «finished» a load is attempted: it only arms, and counts only if the machine answers «armed». */
 export function sendBlock(state: number | null): string | null {
   const c = classifyState(state);
   if (c.canLoad) return null;

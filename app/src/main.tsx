@@ -2,17 +2,24 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { machine } from './machine/store';
 import './styles.css';
 
 // Updates never reload the app under the user's fingers (an open form would be lost):
 // a new version is applied when the app goes to the background, or when the user taps «تحديث».
-let pending = false;
+// A reload would drop the Bluetooth session, so nothing is ever applied while a rinse/brew is armed or running (machine.busy()).
+// Installed/linked apps (Portal, Home Screen) are re-checked every time they come to the foreground, so a new version is found at launch.
+let pending = false, lastCheck = 0;
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() { pending = true; window.dispatchEvent(new Event('xbl-update')); },
-  onRegisteredSW(_url, reg) { if (reg) setInterval(() => { reg.update().catch(() => undefined); }, 60 * 60 * 1000); },
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    setInterval(() => { reg.update().catch(() => undefined); }, 60 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > 5 * 60 * 1000) { lastCheck = Date.now(); reg.update().catch(() => undefined); } });
+  },
 });
-document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'hidden') void updateSW(true); });
-(window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate = () => { void updateSW(true); };
+document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'hidden' && !machine.busy()) void updateSW(true); });
+(window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate = () => { if (!machine.busy()) void updateSW(true); };
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

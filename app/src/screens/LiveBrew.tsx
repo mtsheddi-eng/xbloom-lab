@@ -107,7 +107,7 @@ export function LiveBrew({ P, title, session, finished, summary, note, starting,
         {prog && !finished && <small className="lb-sub">{prog.phase === 'drawdown' ? 'انتهى الصب، ينزل الماء' : <>الصبة <b className="num">{prog.pourIndex + 1}</b> من <b className="num">{prog.pourCount}</b> · {prog.phase === 'pouring' ? 'يصب' : 'انتظار'} <Est t="من الوزن" /></>}</small>}
       </div>
       {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span></div>}
-      {!brewing && !finished && onStart && <Prep P={P} starting={!!starting} onStart={onStart} />}
+      {!brewing && !finished && !run?.startSent && onStart && <Prep P={P} starting={!!starting} onStart={onStart} />}
 
       <div className="lb-art" aria-hidden>
         <svg viewBox="0 0 120 150" width="120" height="150">
@@ -143,7 +143,7 @@ export function LiveBrew({ P, title, session, finished, summary, note, starting,
       </svg>
       <div className="lb-legend"><span><i style={{ background: 'var(--cold)' }} />ماء <Real /></span><span><i style={{ background: 'var(--bean)' }} />كوب <Real /></span><span><i className="dash" />المخطط <Est /></span></div>
 
-      {brewing && !finished && onStop && (askStop
+      {(brewing || run?.startSent) && !finished && onStop && (askStop
         ? <div className="lb-ask"><span>إيقاف التحضير الآن؟ لا يمكن استئنافه.</span><button className="btn block" onClick={() => { setAskStop(false); onStop(); }}>نعم، أوقف</button><button className="link-btn" onClick={() => setAskStop(false)}>متابعة</button></div>
         : <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setAskStop(true)}>إيقاف التحضير</button>)}
       {finished && <div className="lb-done"><I.Check size={20} /><span>{summary ?? 'اكتمل التحضير (إشارة «جاهز» من الجهاز).'}</span></div>}

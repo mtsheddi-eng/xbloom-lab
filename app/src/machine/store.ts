@@ -17,6 +17,14 @@ const subs = new Set<() => void>();
 const set = (p: Partial<Snap>) => { snap = { ...snap, ...p, v: snap.v + 1 }; subs.forEach(f => f()); };
 let busyBrew = false;       // while a brew is armed/running we never write anything on reconnect
 let retry = 0;
+// live state without reconnecting: while connected and nothing of ours is running, ask for the status (0x56, the same query the vendor app
+// sends) every few seconds, but only when the machine is not already «ready/armed». It never dispenses and never changes a state.
+setInterval(() => {
+  if (snap.status !== 'connected' || busyBrew || !session) return;
+  const st = session.lastState;
+  if (st === 0x01 || st === 0x1f) return;
+  void session.requestInfo().catch(() => undefined);
+}, 4000);
 
 export function getSession(): Session {
   if (!session) {
@@ -38,6 +46,7 @@ export const machine = {
   snapshot: () => snap,
   subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
   setBusyBrew: (b: boolean) => { busyBrew = b; },
+  busy: () => busyBrew,
   /** silent=true: only reuse a device the browser remembers (no picker). A tap is needed otherwise. */
   async connect(silent = false) {
     if (!snap.supported) { set({ error: 'هذا المتصفح لا يدعم البلوتوث. افتح التطبيق في Bluefy.' }); return false; }
