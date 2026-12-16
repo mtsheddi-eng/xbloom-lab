@@ -62,11 +62,11 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onRate }:
         confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
         try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
         const r = ev.run, dur = r.brewingT != null && r.readyT != null ? Math.round((r.readyT - r.brewingT) / 1000) : null;
-        const base = `اكتمل (إشارة «جاهز» من الجهاز): ${dur ?? '—'} ث · ماء ${r.maxWater} غ · كوب ${r.maxCoffee} غ.`;
+        const base = `${dur ?? '—'} ث · ماء ${r.maxWater} مل · كوب ${r.maxCoffee} غ.`;
         void (async () => {
           if (!logged.current) { logged.current = true; await log(); }   // brewing frame was missed (link dropped): the brew still really happened
           const c = await confirm();
-          setSummary(base + (c.status === 'confirmed' ? ` سجّلنا التجربة وخصمنا ${c.deducted ?? 0} غ.` : c.status === 'already_confirmed' ? ' التجربة مسجّلة مسبقًا.' : c.status === 'insufficient' ? ' المخزون أقل من الجرعة، أكّدها من بطاقة «حضّرت؟».' : ' تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».'));
+          setSummary(base + (c.status === 'confirmed' ? ` سُجّلت التجربة وخُصم ${c.deducted ?? 0} غ من المخزون.` : c.status === 'already_confirmed' ? ' التجربة مسجّلة مسبقًا.' : c.status === 'insufficient' ? ' المخزون أقل من الجرعة، أكّدها من بطاقة «حضّرت؟».' : ' تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».'));
         })();
       }
     });
