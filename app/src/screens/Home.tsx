@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { prefFor, useStore } from '../lib/store';
+import { prefFor, stockOn, useStore } from '../lib/store';
 import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { Avatar, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
@@ -30,6 +30,7 @@ function PushPrompt() {
     })();
     return () => { live = false; };
   }, []);
+  if ('bluetooth' in navigator) return null;   // Bluetooth browsers have no push: the in-app reminder below does the job
   if (!st || snoozed || st === 'on' || st === 'unsupported' || st === 'denied') return null;
   const snooze = () => { try { localStorage.setItem(PUSH_SNOOZE, String(Date.now())); } catch { /* */ } setSnoozed(true); };
   if (st === 'needs-install') return <div className="banner info" style={{ alignItems: 'center' }}><I.Info size={18} /><span className="grow">لتصلك تنبيهات التقييم: افتح التطبيق من أيقونته على الشاشة الرئيسية.</span><button className="row-x" aria-label="إخفاء" onClick={snooze}><I.Close size={16} /></button></div>;
@@ -50,13 +51,17 @@ export function HomeScreen() {
   const uid = d.uid!;
 
   const pending = d.brews.filter(b => b.status === 'pending' && Date.now() - new Date(b.created_at).getTime() < 3 * 86400000);
-  const toRate = d.brews.filter(b => b.status === 'brewed' && Date.now() - new Date(b.confirmed_at ?? b.created_at).getTime() < 3 * 86400000
+  // the rating reminder shows 18 minutes after the brew (time to taste it), never right at the end of the brew
+  const REMIND_MIN = 18;
+  const toRate = d.brews.filter(b => b.status === 'brewed' && b.created_by === uid && Date.now() - new Date(b.confirmed_at ?? b.created_at).getTime() < 3 * 86400000
+    && Date.now() - new Date(b.created_at).getTime() >= REMIND_MIN * 60000
     && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid) && !hiddenRatings().includes(b.id)).slice(0, 3);
+  useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
   const recent = d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.id !== last?.recipe.id).slice(0, 3);
-  const low = lowStock(d, prefFor(d.prefs, d.prefs.mode).doseG);
+  const low = stockOn(d.prefs) ? lowStock(d, prefFor(d.prefs, d.prefs.mode).doseG) : [];
   // every brew goes through «حضّر»: a suggested quick recipe opens there ready to look at; the last good brew opens straight to confirm
   const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid, d.prefs.mode); go(t ? `brew?recipe=${t.recipe.id}` : `brew?coffee=${cid}`); };
   // patterns from each person's tastings (moved from the old Lab page; shown only when there is one)
@@ -95,6 +100,11 @@ export function HomeScreen() {
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
+    {toRate.slice(0, 1).map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); return (
+      <div key={b.id} className="rate-card"><span className="rc-ic"><I.Star size={22} filled /></span>
+        <div className="grow"><b dir="auto">كيف طلعت «{r?.title}»؟</b><small>تذوّقتها؟ قيّمها الآن</small></div>
+        <button className="btn primary sm" onClick={() => setRate(b)}>قيّم</button>
+        <button className="btn ghost sm" onClick={() => { hideRating(b.id); bump(x => x + 1); }}>لاحقًا</button></div>); })}
     {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={setRate} />)}
     {low.map(({ coffee }) => <div key={coffee.id} className="banner offline"><I.Alert size={18} /><span>{coffee.name}: الكمية المسجلة أقل من جرعتك</span></div>)}
 
@@ -106,7 +116,7 @@ export function HomeScreen() {
             <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{[suggestion.coffee.roaster, suggestion.reason].filter(Boolean).join(' · ')}</div></div>
             <I.Chevron size={18} />
           </button>
-        : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
+        : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? (stockOn(d.prefs) ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'ما فيه محاصيل بعد.') : 'أضف أول محصول عشان نقترح عليك.'}</p>}
       {available.length
         ? suggestion
           ? <>
@@ -131,11 +141,7 @@ export function HomeScreen() {
       <div className="grow"><b style={{ display: 'block' }}>ادعُ الطرف الثاني</b><div className="small muted">أرسل رابط دعوة من الإعدادات عشان تشاركون المحاصيل والوصفات.</div></div>
       <I.Chevron size={18} className="go" /></button>}
 
-    {(toRate.length > 0 || last) && <div className="list-card">
-      {toRate.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); return (
-        <div key={b.id} className="row-item"><button className="row-main" onClick={() => setRate(b)}><span className="ri-ic warn"><I.Note size={18} /></span>
-          <span className="grow"><b className="ellipsis">قيّم «{r?.title}»</b><small>حُضّرت {relTime(b.confirmed_at ?? b.created_at)}</small></span><I.Chevron size={16} className="go" /></button>
-        <button className="row-x" aria-label="إخفاء هذا التذكير" title="إخفاء" onClick={() => { hideRating(b.id); bump(x => x + 1); }}><I.Close size={16} /></button></div>); })}
+    {last && <div className="list-card">
       {last && <div className="row-item">
         <span className="ri-ic ok"><I.Check size={18} /></span>
         <span className="grow"><b className="ellipsis">{last.recipe.title}</b><small>آخر وصفة نجحت معك · {VERDICT_AR[last.tasting.verdict]} · {relTime(last.tasting.created_at)}</small></span>

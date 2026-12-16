@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
-import { useStore } from '../lib/store';
+import { stockOn, useStore } from '../lib/store';
+import { useMachine } from '../machine/store';
 import { activeLot, DESCRIPTORS, fmtG, relTime, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
@@ -31,9 +32,11 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   const starting = useRef(false);
   const scaled = !same;
   const toast = useToast();
-  const lots = recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
+  const track = stockOn(d.prefs);   // my own switch: off = no bags, no quantities, no deduction (lot_id stays empty)
+  const m = useMachine();
+  const lots = track && recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
-  const def = recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
+  const def = track && recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
   const [lotId, setLotId] = useState(def?.id ?? '');
   const [busy, setBusy] = useState(false);
   const lot = lots.find(l => l.id === lotId);
@@ -84,14 +87,13 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
     starting.current = true; setBusy(true);
     try {
       await logBrew();
-      toast('سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.');
+      toast(track ? 'سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.' : 'سجّلنا التحضير. نذكّرك بتقييمه بعد 18 دقيقة.');
       onBrewed?.();   // memory of my choices is updated only by a brew that was really logged
       setTimeout(() => { onClose(); go('home'); }, opened ? 150 : 0);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); starting.current = false; }
   };
 
   // direct (Bluetooth) path: the brew is logged when the machine really starts pouring, and confirmed (stock, rating reminder) when it says «ready»
-  const [rateBrew, setRateBrew] = useState<Brew | null>(null);
   const directLog = async () => { try { await logBrew(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
   const directDiscard = async () => { try { await supabase.rpc('cancel_brew', { p_session_id: brewId.current }); await d.reload(['brews']); } catch { /* it stays pending; the person can delete it from «حضّرت؟» */ } };
   const directConfirm = async (): Promise<ConfirmResult> => {
@@ -108,24 +110,41 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   // connected: a brew is logged only once xBloom really holds the recipe — never while it is being prepared, after a refusal,
   // or after a lost connection (nothing would have been brewed, so no experiment, no coffee deducted, no memory, no rating)
   const notReady = connected && !(shown?.status === 'synced_verified' || (shown?.status === 'synced_unverified' && !mismatch));
-  return (<>
-    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
-      footer={connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
-        ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
-        : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
-      <div className="stack">
-        {coffee && <div className="row" style={{ gap: 8, minWidth: 0 }}><OriginLine c={coffee} size={16} /><span className="small muted ellipsis" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></div>}
-        <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>
-        <div className="stack" style={{ gap: 6 }}>
+  // Bluetooth path available: the device button is the main action; the xBloom-cloud path is a quieter second button and never blocks it
+  const bleMode = m.supported && m.status === 'connected' && !invalid;
+  const [footEl, setFootEl] = useState<HTMLElement | null>(null);
+  const foldEl = (
+<div className="stack" style={{ gap: 6 }}>
           <details className="fold">
             <summary><span>تفاصيل التحضير</span><span className="grow" /><span className="muted small">طحنة <b className="num">{P.grindSize}</b></span><I.Chevron size={16} /></summary>
             <ol className="brew-steps small" style={{ paddingBottom: 6 }}>{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
           </details>
           {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
         </div>
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onRate={() => { const b = d.brews.find(x => x.id === brewId.current); if (b) setRateBrew(b); else toast('ستجد التقييم في «حضّرت؟».'); }} />}
-        {recipe.coffee_id && <button className="link-btn" style={{ alignSelf: 'flex-start', minHeight: 0, padding: 0 }} onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Book size={16} />غيّر الوصفة</button>}
-        {!connected ? <>
+  );
+  const altLabel = 'حضّر الوصفة في تطبيق xBloom';
+  const alt = !bleMode || !connected ? null
+    : shown?.status === 'synced_verified' && shown.share_url
+      ? <a className="btn dash block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.LinkI size={18} />{altLabel}</a>
+      : mismatch ? <button className="btn dash block" onClick={send}>{altLabel} · أعد الإرسال</button>
+      : syncErr ? <><button className="btn dash block" onClick={send}>{altLabel} · حاول مرة ثانية</button><span className="small muted center">{syncErr}</span></>
+      : <button className="btn dash block" disabled>{notReady || syncBusy ? <><span className="spinner" />نجهّز الوصفة في xBloom…</> : altLabel}</button>;
+  return (<>
+    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
+      footer={bleMode ? <div ref={setFootEl} className="dx-foot" />
+        : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
+        ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
+        : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
+      <div className="stack">
+        <div className="row" style={{ gap: 8, minWidth: 0 }}>
+          {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
+          {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Pencil size={16} /></button>}
+        </div>
+        {!bleMode && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
+        {!bleMode && foldEl}
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} footEl={footEl} />}
+        {bleMode && foldEl}
+        {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
             <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>
@@ -147,10 +166,10 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
             <button type="button" role="radio" className="chip sm" aria-checked={!lotId} aria-pressed={!lotId} onClick={() => setLotId('')}>بدون خصم</button>
           </div></div>}
         {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ.</span></div>}
-        <p className="muted small" style={{ margin: 0 }}>الإرسال ما يشغّل الجهاز. البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>
+        {track && !bleMode && <p className="muted small" style={{ margin: 0 }}>البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>}
       </div>
     </Sheet>
-  {rateBrew && <TastingSheet brew={rateBrew} onClose={() => setRateBrew(null)} />}</>
+  </>
   );
 }
 

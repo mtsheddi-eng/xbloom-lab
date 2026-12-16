@@ -64,15 +64,16 @@ export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mod
 export const launchRot: number = (() => { try { const n = (Number(localStorage.getItem('xbl-launch')) || 0) + 1; localStorage.setItem('xbl-launch', String(n)); return n; } catch { return 0; } })();
 
 export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { coffee: Coffee; reason: string } | null {
+  const track = false;   // stock tracking is retired: every coffee is a candidate, bags and quantities play no part
   const scored = d.coffees.filter(c => !c.archived_at).map(c => {
-    const lot = activeLot(d, c.id);
-    if (!lot) return null;
-    if (lot.remaining_g != null && lot.remaining_g < (prefs.mode === "iced" ? prefs.iced?.doseG ?? prefs.doseG : prefs.doseG)) return null;
+    const lot = track ? activeLot(d, c.id) : undefined;
+    if (track && !lot) return null;
+    if (lot && lot.remaining_g != null && lot.remaining_g < (prefs.mode === "iced" ? prefs.iced?.doseG ?? prefs.doseG : prefs.doseG)) return null;
     const recipeIds = new Set(d.recipes.filter(r => r.coffee_id === c.id).map(r => r.id));
     const brewIds = new Set(d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').map(b => b.id));
     const mine = d.tastings.filter(t => t.user_id === uid && brewIds.has(t.brew_session_id));
     const avg = mine.length ? mine.reduce((s, t) => s + VERDICT_SCORE[t.verdict], 0) / mine.length : null;
-    const age = daysSince(lot.roast_date);
+    const age = lot ? daysSince(lot.roast_date) : null;
     const fresh = age == null ? 0 : age < 5 ? -1 : age <= 35 ? 1 : age <= 60 ? 0 : -1;
     const lastBrew = d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const restDays = daysSince(lastBrew?.created_at) ?? 99;
@@ -82,7 +83,7 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
     else if (avg == null) reasons.push('ما جرّبته بعد');
     if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} يوم`);
     if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
-    if (lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
+    if (lot && lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
     return { coffee: c, reason: reasons.join(' · ') || 'متوفرة في البيت', score };
   }).filter(Boolean) as { coffee: Coffee; reason: string; score: number }[];
   scored.sort((a, b) => b.score - a.score);

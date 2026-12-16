@@ -60,9 +60,9 @@ describe('our recipe → machine recipe', () => {
     const v = rp(); v.pours[1] = { ...v.pours[1]!, pattern: 'circular', vibrateBefore: true };
     expect(toMachine(v).ok).toBe(false);
   });
-  it('dose above 18 g is NOT blocked (the 18 g figure is the library\'s, not a proven machine limit) — it only carries a note', () => {
+  it('dose above 18 g is not blocked and carries no warning (the device accepted 20 g; if it ever refuses, the refusal is shown then)', () => {
     const c = toMachine(rp({ doseG: 20, brewWaterMl: 300, pours: [{ volumeMl: 60, temperatureC: 93, flowMlS: 3, pattern: 'spiral', pauseAfterS: 30 }, { volumeMl: 120, temperatureC: 92, flowMlS: 3.2, pattern: 'spiral', pauseAfterS: 5 }, { volumeMl: 120, temperatureC: 91, flowMlS: 3.2, pattern: 'spiral', pauseAfterS: 0 }] }));
-    expect(c.ok).toBe(true); expect(c.notes.join()).toContain('18');
+    expect(c.ok).toBe(true); expect(c.notes.join()).not.toContain('18');
   });
   it('recipes made by our own engine map without blockers (hot, grind within the grinder range)', () => {
     const S = shelf(); let n = 0, ok = 0;

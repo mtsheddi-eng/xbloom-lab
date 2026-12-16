@@ -6,13 +6,22 @@ import { getSession, machine, useMachine } from '../machine/store';
 import { scaleView } from '../machine/scale';import { classifyState, sendBlock } from '../machine/status';
 import { rinseRecipe, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useToast } from '../ui/kit';
-import { Real, useTick } from './LiveBrew';
+import { useTick } from './LiveBrew';
 
 /** remembered device → try to reconnect without the picker, once */
 export function useAutoConnect() {
   const m = useMachine();
   const tried = useRef(false);
   useEffect(() => { if (tried.current || !m.supported || !m.remembered || m.status !== 'off') return; tried.current = true; void machine.connect(true); }, [m.supported, m.remembered, m.status]);
+}
+
+/** what a person needs to know about the machine, in plain words (the raw state code and hints live in «تفاصيل الجهاز») */
+export function plainStatus(state: number | null): string {
+  const c = classifyState(state);
+  if (c.group === 'ready' || c.group === 'finished') return 'جاهز';
+  if (c.group === 'armed') return 'استلم الوصفة';
+  if (c.group === 'unknown') return state == null ? 'بانتظار الجهاز…' : 'مشغول';
+  return c.ar;
 }
 
 export function ConnRow({ busy }: { busy: boolean }) {
@@ -22,19 +31,37 @@ export function ConnRow({ busy }: { busy: boolean }) {
   const dot = connected ? 'on' : m.status === 'connecting' || m.status === 'lost' ? 'wait' : '';
   const label = connected ? `متصل: ${m.name || 'XBLOOM'}` : m.status === 'connecting' ? 'جارٍ الاتصال…' : m.status === 'lost' ? 'انقطع الاتصال، نعيد المحاولة…' : m.remembered ? `غير متصل (${m.remembered.name})` : 'غير متصل بالجهاز';
   return (<>
-    <div className="dx-row"><span className={`dx-dot ${dot}`} /><span className="grow small">{label}</span>
+    <div className="dx-row"><span className={`dx-dot ${dot}`} /><span className="grow small">{label}{connected && <> · <b>{plainStatus(getSession().lastState)}</b></>}</span>
       {!connected && m.remembered && m.status === 'off' && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => machine.forget()}>انسَ الجهاز</button>}
       {!connected && <button className="btn sm" disabled={m.status === 'connecting'} onClick={() => void machine.connect(false)}>{m.remembered ? 'أعد الاتصال' : 'اتصل'}</button>}
       {connected && !busy && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => void machine.disconnect()}>قطع</button>}
     </div>
-    {connected && <div className="dx-row small"><span className="muted">حالة الجهاز:</span><b>{classifyState(getSession().lastState).ar}</b></div>}
     {m.error && <div className="small" style={{ color: 'var(--danger)' }}>{m.error}</div>}
   </>);
 }
 
+/** the technical side, folded away: raw state, last reading age, what «صفّر» really does */
+export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
+  useTick(1000, true);
+  const s = getSession();
+  const st = classifyState(s.lastState);
+  const age = s.coffeeAt >= 0 ? Math.round((s.nowT() - s.coffeeAt) / 1000) : null;
+  return (
+    <details className="fold dx-details">
+      <summary><span>تفاصيل الجهاز</span><span className="grow" /><I.Chevron size={16} /></summary>
+      <div className="small muted stack" style={{ gap: 4, paddingBottom: 6 }}>
+        <span>الحالة: {st.ar}{st.hint ? ` — ${st.hint}` : ''}</span>
+        {age != null && <span>آخر قراءة وزن قبل {age} ث.</span>}
+        {notes.map(n => <span key={n}>{n}</span>)}
+        <span>«صفّر الميزان» يطرح الوزن الحالي داخل التطبيق فقط، ولا يرسل أمرًا للجهاز.</span>
+      </div>
+    </details>
+  );
+}
+
 /**
- * The machine's own scale. The number is the machine's reading (tag «فعلي»); «صفّر» only subtracts the current reading inside the app,
- * it does not command the machine (no tare command is documented). `target` (g) turns it into a bean-weighing aid.
+ * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفّر الميزان».
+ * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
 export function ScalePanel({ target }: { target?: number }) {
   useTick(400, true);
@@ -42,20 +69,21 @@ export function ScalePanel({ target }: { target?: number }) {
   const [zero, setZero] = useState(0);
   const v = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
   const stale = v.state === 'stale';
+  const hasT = target != null && target > 0;
+  const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
+  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? 'وصلت للوزن المطلوب' : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`;
   return (
-    <div className="dx-scale">
-      <div className="dx-row"><span className="grow small">ميزان الجهاز {v.state !== 'none' && !stale && <Real />}</span>
-        {v.state !== 'none' && <button className="btn sm" onClick={() => setZero(v.raw ?? 0)}>صفّر</button>}
-        {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
-      </div>
+    <div className="scale">
+      <div className="scale-top"><b>ميزان البن</b>{hasT && <span className="muted small">الهدف <b className="num">{target}</b> غ</span>}</div>
       {v.state === 'none'
-        ? <div className="small muted">لا تصل قراءة وزن من الجهاز الآن. ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</div>
-        : <>
-          <div className={`dx-w ${v.status ?? ''} ${stale ? 'stale' : ''}`}><b className="num">{v.net?.toFixed(1)}</b><em> غ</em></div>
-          {target != null && target > 0 && v.diff != null && <div className="small">الهدف <b className="num">{target}</b> غ · {v.status === 'ok' ? 'مطابق' : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`}</div>}
-          {stale && <div className="small muted">توقفت القراءات ({Math.round((s.nowT() - s.coffeeAt) / 1000)} ث). الرقم أعلاه آخر قراءة.</div>}
-          {zero !== 0 && <div className="small muted">التصفير داخل التطبيق فقط (الجهاز لم يُصفَّر).</div>}
-        </>}
+        ? <div className="scale-disp none"><span className="small muted">ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
+        : <div className={`scale-disp ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
+          <div className="scale-num num">{v.net?.toFixed(1)}<em> غ</em></div>
+          {line && <div className="scale-line">{v.status === 'ok' && <I.Check size={18} />}{line}</div>}
+          {hasT && <div className="scale-bar"><i style={{ width: `${frac * 100}%` }} /></div>}
+        </div>}
+      {v.state !== 'none' && <button className="btn scale-zero block" onClick={() => setZero(v.raw ?? 0)}>صفّر الميزان</button>}
+      {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
   );
 }
@@ -109,21 +137,21 @@ export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFin
 
   return (
     <div className="dx-scale">
-      <b className="small">ترطيب الفلتر</b>
+      <b>ترطيب الفلتر</b>
       {ph === 'ask' && <>
-        <div className="small">سيصب الجهاز {rinseLine(c)}. تأكد أن الفلتر في القمع والكوب فارغ.</div>
-        <div className="small muted">وصفة خدمية: لا تُسجَّل تجربة ولا تؤثر على المخزون أو التقييمات.</div>
-        <div className="small">سيصب ماءً ساخنًا فور التأكيد. هذا التأكيد بديل عن التأكيد على الجهاز.</div>
-        <button className="btn primary block" onClick={() => void go()}>أؤكد، رطّب الآن</button>
-        <button className="link-btn" onClick={onCancel}>تخطَّ الترطيب</button>
+        <div className="small">سيبدأ الترطيب الآن · {rinseLine(c)}. الفلتر في القمع والكوب فارغ.</div>
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn primary grow" onClick={() => void go()}>موافق</button>
+          <button className="btn grow" onClick={onCancel}>غير موافق</button>
+        </div>
       </>}
       {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل وصفة الترطيب ونبدأ…</span></div>}
       {ph === 'running' && <>
-        <div className="small">{classifyState(s.lastState).ar} {poured != null && <>· مصبوب <b className="num">{poured.toFixed(1)}</b> من {c.ml} مل <Real /></>}</div>
+        <div className="small">{classifyState(s.lastState).ar} {poured != null && <>· مصبوب <b className="num">{poured.toFixed(1)}</b> من {c.ml} مل</>}</div>
         <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void stop()}>إيقاف الترطيب</button>
       </>}
       {ph === 'done' && <>
-        <div className="issue okay"><I.Check size={18} /><span>اكتمل الترطيب. فرّغ ماء الترطيب من الكوب وأضف البن، ثم تابع.</span></div>
+        <div className="issue okay"><I.Check size={18} /><span>تم الترطيب — أفرغ الماء من الكوب</span></div>
         <button className="btn primary block" onClick={onFinished}>تم</button>
       </>}
       {ph === 'stopped' && <>

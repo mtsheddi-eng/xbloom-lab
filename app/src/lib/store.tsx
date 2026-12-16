@@ -6,9 +6,11 @@ import { clearPhotoCache, syncPhotoCache } from './photos';
 import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
 /** Per person. `doseG`/`brewWaterMl` = my hot defaults; `iced` = my own iced defaults (grams, whole cup hot water + ice, ice share). */
-export interface Prefs { rinse?: { ml: number; tempC: number; pattern: 'spiral' | 'ring' | 'center' }; doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
+export interface Prefs { trackStock?: boolean; rinse?: { ml: number; tempC: number; pattern: 'spiral' | 'ring' | 'center' }; doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
 /** My last brew of one coffee: the base recipe + my choices (never the result, so tuning is never applied twice). */
 export interface BrewMemo { base: { kind: 'ours'; id: string } | { kind: 'ref' } | { kind: 'pasted'; p: unknown }; mode: 'hot' | 'iced'; doseG: number | null; cupMl: number | null; iceShare: number | null; strength: -1 | 0 | 1; goal: string; resultId: string; at: string; overrides?: unknown; iceFill?: number }
+/** stock tracking is retired for the whole household (decision 2026-12-16): no bags, quantities or deduction are shown anywhere */
+export const stockOn = (_p: Prefs) => false;
 export const DEFAULT_ICED = { doseG: 18, cupMl: 288, iceShare: 0.4 };
 export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true, iced: DEFAULT_ICED };
 /** My default amount for a mode: grams, and the water (hot) or whole cup (iced). */
@@ -105,6 +107,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setData(prev => {
         const next: Data = { ...prev, ...(household !== undefined ? { household } : {}) };
         for (const [k, rows] of results) (next as unknown as Record<string, unknown>)[k] = rows;
+        // a deleted experiment (status «cancelled») takes its ratings with it everywhere
+        const gone = new Set(next.brews.filter(b => b.status === 'cancelled').map(b => b.id));
+        if (gone.size) next.tastings = next.tastings.filter(t => !gone.has(t.brew_session_id));
         if (uidRef.current === u) { try { localStorage.setItem(cacheKey(u), JSON.stringify(next)); } catch { /* quota */ } }
         return next;
       });

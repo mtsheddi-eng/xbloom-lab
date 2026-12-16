@@ -19,6 +19,7 @@ function PushToggle() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { pushState().then(setSt); }, []);
   if (!st) return null;
+  if ('bluetooth' in navigator && (st === 'needs-install' || st === 'unsupported')) return null;   // Bluetooth browsers can't receive push: the in-app reminder is used
   const toggle = async () => {
     setBusy(true);
     try { if (st === 'on') { await disablePush(); setSt('off'); } else { const r = await enablePush(); setSt(r); if (r === 'on') toast('تم. بيجيك تنبيه بعد التحضير بربع ساعة تقريبًا.'); } }

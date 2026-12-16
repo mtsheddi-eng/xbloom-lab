@@ -23,16 +23,29 @@ export { importIce, importMissing, importParams } from '../domain/xbloomImport';
 
 export class XbError extends Error { constructor(public code: string) { super(code); } }
 
+const RETRY_ACTIONS = new Set(['status', 'sync', 'import']); // safe to repeat: a request that never reached the server did nothing, and these are idempotent
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
 export async function xb<T>(body: Record<string, unknown>): Promise<T> {
-  if (!navigator.onLine) throw new XbError('offline');
-  const { data, error } = await supabase.functions.invoke('xbloom', { body });
-  if (error) {
-    let code = 'xbloom_unreachable';
+  const tries = RETRY_ACTIONS.has(String(body.action)) ? 3 : 1;
+  for (let i = 1; ; i++) {
+    if (!navigator.onLine) throw new XbError('offline');
+    const { data, error } = await supabase.functions.invoke('xbloom', { body });
+    if (!error) {
+      if (!data?.ok) throw new XbError(data?.code ?? 'server_error');
+      return data as T;
+    }
+    // the request never got an answer from the server (phone/network side): try again before giving up
+    if ((error as Error).name === 'FunctionsFetchError') {
+      if (i < tries) { await sleep(700 * i); continue; }
+      throw new XbError('network_failed');
+    }
+    let code = 'server_error';
     try { const ctx = (error as { context?: Response }).context; const j = ctx ? await ctx.json() : null; if (j?.code) code = j.code; } catch { /* keep default */ }
+    // the function answered but could not be reached or run (gateway-level), or xBloom itself is down
+    if ((error as Error).name === 'FunctionsRelayError') code = 'service_unavailable';
     throw new XbError(code);
   }
-  if (!data?.ok) throw new XbError(data?.code ?? 'server_error');
-  return data as T;
 }
 
 const MSG: Record<string, string> = {
@@ -43,7 +56,10 @@ const MSG: Record<string, string> = {
   bad_credentials_input: 'اكتب بريد وكلمة مرور xBloom بشكل صحيح.',
   xbloom_login_failed: 'xBloom رفض الدخول. تأكد من البريد وكلمة المرور (نفس اللي في تطبيق xBloom).',
   xbloom_verify_failed: 'دخلنا لكن ما قدرنا نقرأ وصفاتك. حاول مرة ثانية.',
-  xbloom_unreachable: 'تعذر الوصول لخوادم xBloom الآن. ما تم أي إرسال — حاول بعد قليل.',
+  xbloom_unreachable: 'خوادم xBloom ما ردّت الآن. ما تم أي إرسال — حاول بعد قليل.',
+  network_failed: 'انقطع الاتصال من جوالك قبل ما يوصل الطلب للخادم. ما تم أي إرسال. جرّب الواي فاي أو أعد المحاولة.',
+  service_unavailable: 'خدمة التطبيق ما ردّت الآن. ما تم أي إرسال — حاول بعد قليل.',
+  server_error: 'صار خطأ في الخادم — حاول مرة ثانية.',
   xbloom_session_expired: 'انتهت جلسة xBloom. أعد ربط الحساب من الإعدادات.',
   xbloom_rejected: 'xBloom رفض الوصفة. ما تم إنشاؤها.',
   xbloom_list_failed: 'تعذر قراءة وصفاتك من xBloom.',

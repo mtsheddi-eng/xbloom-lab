@@ -21,7 +21,6 @@ export function toMachine(P: RecipeParams): DirectCheck {
     }
     if (!(p.volumeMl >= 1)) blockers.push(`الصبة ${i + 1}: بلا ماء`);
   });
-  if (P.doseG > 18) notes.push('البن فوق 18 غ: حدّ مكتبة xBloom-ble، غير مثبت كحدّ للجهاز. إن لم يقبلها الجهاز سنخبرك.');
   const first = P.pours[0];
   if (first && P.grindRpm && first.pattern !== 'centered' && !(P.grindRpm >= 60 && P.grindRpm <= 120)) blockers.push('سرعة الدوران خارج 60–120');
   const recipe: MRecipe = {

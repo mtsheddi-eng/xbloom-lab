@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Coffee, type Lot } from '../lib/supabase';
-import { useStore } from '../lib/store';
+import { stockOn, useStore } from '../lib/store';
 import { activeLot, daysSince, fmtG, rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
@@ -285,7 +285,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
           {fieldEl('process', 'المعالجة', { placeholder: 'مغسولة، طبيعية، هني…' })}
           {!coffee && <div className="grid2">
             <Field label="تاريخ التحميص" src={srcs.roast_date ? SRC_AR[srcs.roast_date] : undefined}><input type="date" value={f.roast_date} onChange={e => set('roast_date', e.target.value)} /></Field>
-            <Field label="وزن العبوة (غ)" src={srcs.bag_weight_g ? SRC_AR[srcs.bag_weight_g] : undefined}><input inputMode="decimal" value={f.bag_weight_g} onChange={e => set('bag_weight_g', e.target.value.replace(/[^\d.]/g, ''))} placeholder="غير معروف" /></Field>
+            {stockOn(d.prefs) && <Field label="وزن العبوة (غ)" src={srcs.bag_weight_g ? SRC_AR[srcs.bag_weight_g] : undefined}><input inputMode="decimal" value={f.bag_weight_g} onChange={e => set('bag_weight_g', e.target.value.replace(/[^\d.]/g, ''))} placeholder="غير معروف" /></Field>}
           </div>}
           <details className="more" open={extraFilled}>
             <summary><I.Chevron size={18} />تفاصيل إضافية</summary>
@@ -342,6 +342,7 @@ export function CoffeeDetail({ id }: { id: string }) {
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
       : ranked.map(({ recipe, why }) => <RecipeCard key={recipe.id} r={recipe} hint={why} />)}
 
+    {stockOn(d.prefs) && <>
     <div className="section-t">العبوات <button className="link-btn" onClick={() => setLotSheet('add')}><I.Plus size={16} />عبوة جديدة</button></div>
     {lots.length === 0 && <div className="card flat muted small">لا توجد عبوة. أضف عبوة لتتبع المخزون (اختياري).</div>}
     {lots.map(l => (
@@ -359,13 +360,15 @@ export function CoffeeDetail({ id }: { id: string }) {
         </div>
       </div>))}
 
+    </>}
+
     <div className="center" style={{ marginTop: 14 }}>
       {!c.archived_at
         ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة المحصول؟ تبقى تجاربه ووصفاته محفوظة.') && run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة المحصول</button>
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
     </div>
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
-    {lotSheet && <LotSheet coffee={c} lot={lotSheet === 'add' ? undefined : lotSheet} onClose={() => setLotSheet(null)} />}
+    {stockOn(d.prefs) && lotSheet && <LotSheet coffee={c} lot={lotSheet === 'add' ? undefined : lotSheet} onClose={() => setLotSheet(null)} />}
   </>);
 }
 

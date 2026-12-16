@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
-import { prefFor, useStore } from '../lib/store';
+import { prefFor, stockOn, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
@@ -241,6 +241,7 @@ export function ExperimentDetail({ id }: { id: string }) {
   const { busy, run } = useAction();
   const [keepName, setKeepName] = useState<string | null>(null);
   const [rate, setRate] = useState<Brew | null>(null);
+  const [delAsk, setDelAsk] = useState(false);
   const b = d.brews.find(x => x.id === id);
   const f = b ? brewFinal(d, b.id) : null;
   if (!b || !f) return <Empty icon={<I.Search size={28} />} title="التجربة غير موجودة"><button className="btn" onClick={() => back('recipes')}>رجوع</button></Empty>;
@@ -248,6 +249,14 @@ export function ExperimentDetail({ id }: { id: string }) {
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
   const tastes = d.tastings.filter(t => t.brew_session_id === b.id);
   const inLib = d.recipes.find(x => !x.archived_at && x.in_library !== false && (() => { const xv = d.versions.find(y => y.id === x.current_version_id); return !!xv && sameParams(xv.params, P); })());
+  /** only the person who made the experiment can delete it; it is a soft cancel (the row stays, hidden everywhere), and its rating goes with it */
+  const canDelBrew = b.created_by === d.uid && b.status !== 'cancelled';
+  const backStock = stockOn(d.prefs) && b.status === 'brewed' && !!b.lot_id;
+  const delBrew = () => run(async () => {
+    const { error } = b.status === 'pending' ? await supabase.rpc('cancel_brew', { p_session_id: b.id }) : await supabase.rpc('reverse_brew', { p_session_id: b.id, p_note: 'حذف التجربة' });
+    if (error) throw error;
+    await d.reload(['brews', 'tastings', 'lots']); setDelAsk(false); back('recipes');
+  }, 'تم حذف التجربة');
   const keep = () => run(async () => {
     const title = keepName?.trim() || r.title;
     if (f.asRecipe && r.in_library === false) { const { error } = await supabase.from('recipes').update({ in_library: true, title }).eq('id', r.id); if (error) throw error; }
@@ -291,8 +300,13 @@ export function ExperimentDetail({ id }: { id: string }) {
       <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار</th></tr></thead>
         <tbody>{P.pours.map((x, i) => <tr key={i}><td>{i === 0 && P.pours.length > 1 ? 'ترطيب البن' : i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern] ?? x.pattern}</td><td className="num">{x.pauseAfterS} ث</td></tr>)}</tbody></table></div>
     </details>
+    {canDelBrew && <div className="center" style={{ marginTop: 6 }}><button className="link-btn" style={{ color: 'var(--danger)' }} onClick={() => setDelAsk(true)}><I.Trash size={16} />حذف التجربة</button></div>}
     <div className="sticky-cta"><button className="btn primary block big" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><I.Undo size={22} />أعدها</button></div>
     <div style={{ height: 88 }} aria-hidden />
+    <Sheet open={delAsk} onClose={() => setDelAsk(false)} title="حذف التجربة؟"
+      footer={<div className="row"><button className="btn ghost" onClick={() => setDelAsk(false)}>رجوع</button><button className="btn danger" disabled={busy} onClick={() => void delBrew()}>{busy ? <span className="spinner" /> : 'احذف'}</button></div>}>
+      <p style={{ margin: 0 }}>تُحذف التجربة{backStock ? <> ويرجع <span className="num">{b.dose_g}</span> غ للعبوة</> : ''}، ويختفي تقييمها معها.</p>
+    </Sheet>
     <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
       footer={<button className="btn primary block" disabled={busy} onClick={() => void keep()}>حفظ</button>}>
       <Field label="اسم الوصفة"><input className="input" dir="auto" autoFocus maxLength={120} placeholder="اكتب اسم الوصفة" value={keepName ?? ''} onChange={e => setKeepName(e.target.value)} /></Field>
@@ -351,7 +365,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     const others = [...new Set(ts.filter(t => t.user_id !== d.uid).map(t => d.profileOf(t.user_id)?.display_name).filter(Boolean))];
     const lines = [`حذف «${r.title}» نهائيًا؟ ما تقدر ترجعها.`];
     if (ids.size) lines.push(`بينحذف معها ${ids.size} تحضير و${ts.length} تقييم${others.length ? ` (منها تقييمات ${others.join('، ')})` : ''}.`);
-    if (ids.size) lines.push('البن اللي انخصم من المخزون يبقى مخصوم.');
+    if (ids.size && stockOn(d.prefs)) lines.push('البن اللي انخصم من المخزون يبقى مخصوم.');
     if (xmap) lines.push('نسختها في تطبيق xBloom تبقى — احذفها من هناك إذا تبي.');
     return lines.join('\n');
   };
