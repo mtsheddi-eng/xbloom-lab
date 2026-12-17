@@ -15,15 +15,6 @@ import { useStore } from '../lib/store';
 import { classifyState } from '../machine/status';
 import { sanitizeRinse } from '../machine/rinse';
 
-/** a faint «رحلة التجهيز» drawn behind the empty space: أوزن ← رطّب ← ابدأ (decoration only) */
-function Journey() {
-  return (<div className="journey" aria-hidden="true"><div className="jn">
-    <div className="jn-st"><i><I.Scale size={28} /></i><span>أوزن</span><small>البن</small></div>
-    <div className="jn-st w"><i><I.Drop size={28} /></i><span>رطّب</span><small>الفلتر</small></div>
-    <div className="jn-st g"><i><I.Play size={26} /></i><span>ابدأ</span><small>التحضير</small></div>
-  </div></div>);
-}
-
 type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
 
@@ -166,7 +157,6 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
               <span className="rb-ic">{rinsed ? <I.Check size={22} /> : <I.Drop size={22} />}</span>
               <span className="rb-tx"><b>{rinsed ? 'تم الترطيب' : 'رطّب الفلتر'}</b><small>{rinsed ? 'أفرغ الماء من الكوب' : 'ماء ساخن على الفلتر قبل التحضير'}</small></span>
             </button>)}
-          {phase === 'idle' && !rinsing && <Journey />}
           {phase === 'idle' && fold}
           {actions}
         </>
