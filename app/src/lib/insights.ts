@@ -119,3 +119,11 @@ export function sharedTaste(d: Pick<Data, 'brews' | 'tastings'>, recipeId: strin
   if (me?.verdict === 'needs_work' || pa?.verdict === 'needs_work') return 'fix';
   return 'mixed';
 }
+
+/** active coffees, ordered by the last time each was brewed (never-brewed ones follow, newest first) — used by the home strip and the brew page */
+export function coffeesByRecentUse(d: Pick<Data, 'coffees' | 'recipes' | 'brews'>): Coffee[] {
+  const coffeeOf = new Map(d.recipes.map(r => [r.id, r.coffee_id]));
+  const last = new Map<string, string>();
+  for (const b of d.brews) { if (b.status === 'cancelled') continue; const cid = coffeeOf.get(b.recipe_id); if (cid && (last.get(cid) ?? '') < b.created_at) last.set(cid, b.created_at); }
+  return d.coffees.filter(c => !c.archived_at).sort((a, b) => (last.get(b.id) ?? '').localeCompare(last.get(a.id) ?? '') || b.updated_at.localeCompare(a.updated_at));
+}

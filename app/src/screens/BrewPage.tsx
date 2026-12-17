@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
-import { launchRot, rankRecipesForCoffee, suggestCoffee } from '../lib/insights';
+import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, suggestCoffee } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
@@ -134,7 +134,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; params: RecipeParams } | null>(null);   // brewed exactly as shown
 
-  const coffees = d.coffees.filter(c => !c.archived_at);
+  const coffees = useMemo(() => coffeesByRecentUse(d), [d.brews, d.recipes, d.coffees]);   // eslint-disable-line react-hooks/exhaustive-deps
   const coffeeObj = coffees.find(x => x.id === coffee);
   useEffect(() => { stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: coffeeTouched.current ? 'smooth' : 'auto' }); }, [coffee]);
 
@@ -462,7 +462,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       : <div className="topbar bp-head"><I.Dripper size={30} className="bp-head-art" /><h1>حضّر</h1></div>}
 
     <div className="bp-sec bp-first">
-      <span className="bp-lbl">المحصول</span>
+      <span className="bp-lbl">آخر المحاصيل</span>
       <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="المحصول" ref={stripRef}>
         {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => { coffeeTouched.current = true; setCoffee(cf.id); }}>
           <Thumb c={cf} size="xs" /><span dir="auto">{baseName(cf.name)}</span>

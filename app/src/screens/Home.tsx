@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { brewTarget, DESCRIPTORS, lastSuccess, coffeesByRecentUse, launchRot, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { Avatar, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
@@ -60,13 +60,7 @@ export function HomeScreen() {
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
-  // «آخر المحاصيل»: ordered by the last time each coffee was brewed (never-brewed ones follow, newest first)
-  const recentCoffees = useMemo(() => {
-    const coffeeOf = new Map(d.recipes.map(r => [r.id, r.coffee_id]));
-    const last = new Map<string, string>();
-    for (const b of d.brews) { if (b.status === 'cancelled') continue; const cid = coffeeOf.get(b.recipe_id); if (cid && (last.get(cid) ?? '') < b.created_at) last.set(cid, b.created_at); }
-    return [...available].sort((a, b) => (last.get(b.id) ?? '').localeCompare(last.get(a.id) ?? '') || b.updated_at.localeCompare(a.updated_at));
-  }, [d.brews, d.recipes, available]);
+  const recentCoffees = useMemo(() => coffeesByRecentUse(d), [d.brews, d.recipes, d.coffees]);   // eslint-disable-line react-hooks/exhaustive-deps
   const recent = d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.id !== last?.recipe.id).slice(0, 3);
   // every brew goes through «حضّر»: a suggested quick recipe opens there ready to look at; the last good brew opens straight to confirm
   const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid, d.prefs.mode); go(t ? `brew?recipe=${t.recipe.id}` : `brew?coffee=${cid}`); };
