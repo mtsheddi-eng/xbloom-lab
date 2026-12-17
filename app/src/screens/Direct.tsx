@@ -18,9 +18,9 @@ import { sanitizeRinse } from '../machine/rinse';
 /** a faint «رحلة التجهيز» drawn behind the empty space: أوزن ← رطّب ← ابدأ (decoration only) */
 function Journey() {
   return (<div className="journey" aria-hidden="true"><div className="jn">
-    <div className="st"><i><I.Scale size={28} /></i><span>أوزن</span><small>البن</small></div>
-    <div className="st w"><i><I.Drop size={28} /></i><span>رطّب</span><small>الفلتر</small></div>
-    <div className="st g"><i><I.Play size={26} /></i><span>ابدأ</span><small>التحضير</small></div>
+    <div className="jn-st"><i><I.Scale size={28} /></i><span>أوزن</span><small>البن</small></div>
+    <div className="jn-st w"><i><I.Drop size={28} /></i><span>رطّب</span><small>الفلتر</small></div>
+    <div className="jn-st g"><i><I.Play size={26} /></i><span>ابدأ</span><small>التحضير</small></div>
   </div></div>);
 }
 
@@ -141,9 +141,9 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
             <button className="btn big grow" onClick={() => setAsk(false)}>غير موافق</button>
           </div>
         </div>
-        : <button className="go" disabled={invalid || rinsing} onClick={() => { setMsg(null); if (frozen == null && lastNet.current != null) setFrozen(lastNet.current); setAsk(true); }}>
-          <span className="go-play"><I.Play size={26} /></span>
-          <span className="go-tx"><b>ابدأ التحضير الآن</b><small>{fromWhere}</small></span>
+        : <button className="pre-go" disabled={invalid || rinsing} onClick={() => { setMsg(null); if (frozen == null && lastNet.current != null) setFrozen(lastNet.current); setAsk(true); }}>
+          <span className="pre-go-play"><I.Play size={26} /></span>
+          <span className="pre-go-tx"><b>ابدأ التحضير الآن</b><small>{fromWhere}</small></span>
         </button>)}
       {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
       {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
