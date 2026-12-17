@@ -167,7 +167,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
             ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
             : <button className={`rb ${rinsed ? 'done' : ''}`} disabled={rinsed} onClick={() => { setMsg(null); if (lastNet.current != null) setFrozen(lastNet.current); setRinsing(true); }}>
               <span className="rb-ic">{rinsed ? <I.Check size={22} /> : <I.Drop size={22} />}</span>
-              <span className="rb-tx"><b>{rinsed ? 'تم الترطيب' : 'ترطيب الفلتر'}</b><small>{rinsed ? 'أفرغ الماء من الكوب' : 'ماء ساخن على الفلتر قبل التحضير'}</small></span>
+              <span className="rb-tx"><b>{rinsed ? 'تم الترطيب' : 'رطّب الفلتر'}</b><small>{rinsed ? 'أفرغ الماء من الكوب' : 'ماء ساخن على الفلتر قبل التحضير'}</small></span>
             </button>)}
           {phase === 'idle' && !rinsing && <Journey />}
           {phase === 'idle' && fold}
