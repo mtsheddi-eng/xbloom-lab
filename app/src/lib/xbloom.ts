@@ -95,7 +95,7 @@ export const WARN_AR = (w: string) => {
   if (w === 'ice_unknown') return 'الوصفة ما تذكر كمية الثلج — حددها تحت.';
   if (w.startsWith('missing:')) return 'بعض القيم ما وصلت من xBloom — أكملها تحت قبل الحفظ.';
   if (w.startsWith('bypass:')) return `الوصفة الأصلية تضيف ماء جانبي (${w.slice(7)}) — أضفه بنفسك بعد التحضير.`;
-  if (w.startsWith('ratio_vs_pours:')) { const [, a, b] = w.split(':'); return `النسبة في xBloom تعطي ${a} مل لكن مجموع الصبات ${b} مل — اعتمدنا مجموع الصبات.`; }
+  if (w.startsWith('ratio_vs_pours:')) { const [, a, b] = w.split(':'); return `النسبة في xBloom تعطي \u200E${a} ml لكن مجموع الصبات \u200E${b} ml — اعتمدنا مجموع الصبات.`; }
   if (w.startsWith('cup_type:')) return 'الوصفة لنوع قمع مختلف عن Omni Dripper — راجعها قبل الاستخدام.';
   return w;
 };

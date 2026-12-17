@@ -71,7 +71,7 @@ export function contrast(c: RecipeParams, ref: RecipeParams): Contrast {
     else { hyp.push('نبضات أكثر وتحريك أكثر: نتوقع استخلاصًا أكثر انتظامًا قد يبرز الحلاوة، مع احتمال مرارة أعلى'); lean += dN >= 2 ? 2 : 1; }
   }
   if (Math.abs(dB) >= 8) {
-    pts.push(`ترطيب ${c.pours[0].volumeMl} مل (${N(Math.round(share(c) * 100))}٪ من الماء) بدل ${ref.pours[0].volumeMl} مل`);
+    pts.push(`ترطيب \u200E${c.pours[0].volumeMl} ml (${N(Math.round(share(c) * 100))}٪ من الماء) بدل \u200E${ref.pours[0].volumeMl} ml`);
     if (dB > 0) { hyp.push('ترطيب أوفى قبل الصب الرئيسي: قد يخفف الحموضة الحادة'); lean += 1; } else { hyp.push('ترطيب أقصر: قد تبقى الحموضة أوضح'); lean -= 1; }
   }
   if (Math.abs(dC) >= 25) {
@@ -83,7 +83,7 @@ export function contrast(c: RecipeParams, ref: RecipeParams): Contrast {
   if (dV !== 0 && dN === 0) { pts.push(dV > 0 ? 'اهتزاز إضافي مكان التحريك اليدوي' : 'بلا اهتزاز'); lean += dV > 0 ? 1 : -1; }
   const dCent = Math.round((centered(c) - centered(ref)) * 100);
   if (Math.abs(dCent) >= 30) { pts.push(dCent > 0 ? 'صب مركزي أكثر (تحريك أقل للطبقة)' : 'صب دائري أكثر (تحريك أكثر)'); }
-  if (c.mode === 'iced' && c.brewWaterMl / c.doseG < 8 && dN < 0) pts.push(`ماء حار قليل (${N(c.brewWaterMl)} مل لـ${N(c.doseG)} غ): صبات أقل تحفظ حرارة الطبقة`);
+  if (c.mode === 'iced' && c.brewWaterMl / c.doseG < 8 && dN < 0) pts.push(`ماء حار قليل (\u200E${N(c.brewWaterMl)} ml لـ\u200E${N(c.doseG)} g): صبات أقل تحفظ حرارة الطبقة`);
   const l = lean >= 1 ? 1 : lean <= -1 ? -1 : 0;
   return { points: pts, hypothesis: hyp.slice(0, 2).join('، ') + (hyp.length ? '. فرضية نختبرها بالتجربة.' : ''), lean: (Math.abs(lean) >= 3 ? (lean > 0 ? 1 : -1) : l) as -1 | 0 | 1, ...(Math.abs(lean) >= 3 ? { risk: true } : {}) };
 }
@@ -106,7 +106,7 @@ function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>
   // a recipe the engine built (not a published one) keeps at least 60 % of the hot water after the bloom
   if (derivedOnly && q.pours.length > 1 && q.pours[0].volumeMl > q.brewWaterMl * 0.4) q = { ...q, pours: rewater(q.pours, q.brewWaterMl) };
   const out = fit(q);
-  const modeNote = m.note ? (out.mode === 'iced' ? `بارد: ${out.brewWaterMl} مل ماء حار فوق ${out.iceG} غ ثلج، ترطيب البن كما هو، وطحن أنعم من الحار` : 'حار: الثلج صار ماء تحضير بنفس قوة الكوب، وطحن أخشن') : undefined;
+  const modeNote = m.note ? (out.mode === 'iced' ? `بارد: \u200E${out.brewWaterMl} ml ماء حار فوق \u200E${out.iceG} g ثلج، ترطيب البن كما هو، وطحن أنعم من الحار` : 'حار: الثلج صار ماء تحضير بنفس قوة الكوب، وطحن أخشن') : undefined;
   return { params: out, modeNote, notes: t.notes };
 }
 

@@ -50,8 +50,8 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
         <button type="button" className="m-cold" role="radio" aria-checked={iced} onClick={() => set({ mode: 'iced' })}>بارد</button>
       </div>
       <div className="bp-amounts">
-        <Stepper label="البن بالجرام" unit="غ" value={draft.doseG} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={n => set({ doseG: n, cupMl: undefined })} />
-        <Stepper label={iced ? 'الكوب بالملّي (ماء + ثلج)' : 'الماء بالملّي'} unit="مل" value={cupNow} step={5} lo={Math.max(10, Math.round(draft.doseG * 5))} hi={Math.round(draft.doseG * 25)} onChange={n => set({ cupMl: Math.round(n), strength: 0 })} />
+        <Stepper label="البن بالجرام" unit="g" value={draft.doseG} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={n => set({ doseG: n, cupMl: undefined })} />
+        <Stepper label={iced ? 'الكوب بالملّي (ماء + ثلج)' : 'الماء بالملّي'} unit="ml" value={cupNow} step={5} lo={Math.max(10, Math.round(draft.doseG * 5))} hi={Math.round(draft.doseG * 25)} onChange={n => set({ cupMl: Math.round(n), strength: 0 })} />
       </div>
       <small className="bp-lbl">توجيه اختياري للمختبر</small>
       <div className="bp-seg3" role="radiogroup" aria-label="القوة">
@@ -70,13 +70,13 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
             onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onUse(c); } }}>
             <div className="cr-c1"><b dir="auto">{titleOf(c)}</b>
               <span className="cr-tags">{lab && <i>الأنسب</i>}<i className="g">{c.existingRecipeId ? 'محفوظة' : 'مبتكرة'}</i></span></div>
-            <div className="cr-c2"><ModeWord m={p.mode} /> · {p.doseG} غ · {cupMl(p)} مل{p.mode === 'iced' ? ` · ثلج ${p.iceG} غ` : ''}</div>
+            <div className="cr-c2"><ModeWord m={p.mode} /> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi>{p.mode === 'iced' ? ` · ثلج \u200E${p.iceG} g` : ''}</div>
             <PourBars pours={p.pours.map(x => x.volumeMl)} />
             <button type="button" className={`cr-more${more === id ? ' open' : ''}`} aria-expanded={more === id} onClick={e => { e.stopPropagation(); setMore(m => m === id ? null : id); }}>معلومات زيادة عن الوصفة<I.Chevron size={14} /></button>
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
               <div className="cr-c3">{facts(c)}</div>
               {why.length > 0 && <ul className="cr-why">{why.map(r => <li key={r}>{r}</li>)}</ul>}
-              <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k} className="num">{x.volumeMl} مل · {x.temperatureC}° · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? ` · انتظار ${x.pauseAfterS}ث` : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
+              <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k} className="num">{x.volumeMl} ml · {x.temperatureC}° · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? ` · انتظار ${x.pauseAfterS}ث` : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
               {!lab && c.aim && <div>{c.aim}</div>}
               {c.fromSource.length > 0 && <div><b>كما نُشر:</b><ul className="cr-why">{c.fromSource.map(x => <li key={x}>{x}</li>)}</ul></div>}
               {c.derived.length > 0 && <div><b>حسبه المحرك:</b><ul className="cr-why">{c.derived.map(x => <li key={x}>{x}</li>)}</ul></div>}

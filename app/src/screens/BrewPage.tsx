@@ -298,8 +298,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // two kinds of checks: technical ones (machine limits, sums, what is sent) stop the brew — they are the validator's errors;
   // brew-quality ones (unusual ratios, little hot water, tiny pours) are only short notes, so an unusual recipe can still be tried
   const quality = !P || !Number.isFinite(P.doseG) || P.doseG <= 0 ? [] : P.mode === 'iced' ? icedWarnings(P) : [
-    ...(P.brewWaterMl / P.doseG < 8 ? [`الماء ${P.brewWaterMl} مل قليل على ${P.doseG} غ بن (أقل من 1:8)، الكوب بيطلع مركّز جدًا.`] : []),
-    ...(P.pours.some(x => Number.isFinite(x.volumeMl) && x.volumeMl < SAFE.minPourMl) ? [`فيه صبة أقل من ${SAFE.minPourMl} مل، وهذا غير معتاد.`] : []),
+    ...(P.brewWaterMl / P.doseG < 8 ? [`الماء \u200E${P.brewWaterMl} ml قليل على \u200E${P.doseG} g بن (أقل من 1:8)، الكوب بيطلع مركّز جدًا.`] : []),
+    ...(P.pours.some(x => Number.isFinite(x.volumeMl) && x.volumeMl < SAFE.minPourMl) ? [`فيه صبة أقل من \u200E${SAFE.minPourMl} ml، وهذا غير معتاد.`] : []),
   ];
   const stillMissing = (pasted?.missing ?? []).filter(m => {
     const mm = m.match(/^pours\.(\d+)\.(\w+)$/);
@@ -487,7 +487,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const baseMode = kind === 'ours' ? oursV?.params.mode : kind === 'pasted' ? pasted?.params.mode : undefined;
   const modeChanged = !!baseMode && !!P && baseMode !== P.mode;
   const modified = !saveOnly && (customized || modeChanged);
-  const goSummary = P && Number.isFinite(P.doseG) && Number.isFinite(P.brewWaterMl) ? (iced ? (iceNeeded ? '' : `${P.doseG} غ بن · ${P.brewWaterMl} مل ماء · ${P.iceG} غ ثلج`) : `${P.doseG} غ بن · ${P.brewWaterMl} مل ماء`) : '';
+  const goSummary = P && Number.isFinite(P.doseG) && Number.isFinite(P.brewWaterMl) ? (iced ? (iceNeeded ? '' : `\u200E${P.doseG} g بن · \u200E${P.brewWaterMl} ml ماء · \u200E${P.iceG} g ثلج`) : `\u200E${P.doseG} g بن · \u200E${P.brewWaterMl} ml ماء`) : '';
 
   // ───── pieces of the pages ─────
   const recentBrews = useMemo(() => {
@@ -537,7 +537,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <div className="wz-rc-1"><em className={ice ? 'c' : 'h'}>{modeWord(v.params.mode)}</em>{i === 0 && recFilter === 'all' && ours.length > 1 && <i className="best">الأنسب لك</i>}<span className="grow" />
           <button type="button" className="bp-rc-i" aria-label="تفاصيل الوصفة" onClick={e => { e.stopPropagation(); go(`recipe/${r.id}`); }}><I.Info size={18} /></button></div>
         <b className="wz-rc-n" dir="auto">{shortTitle(r.title)}</b>
-        <div className="wz-rc-m num">{v.params.doseG} غ · {cupMl(v.params)} مل{ice ? ` · ثلج ${v.params.iceG} غ` : ''}</div>
+        <div className="wz-rc-m num"><bdi dir="ltr">{v.params.doseG} g</bdi> · <bdi dir="ltr">{cupMl(v.params)} ml</bdi>{ice ? ` · ثلج \u200E${v.params.iceG} g` : ''}</div>
         <PourBars pours={v.params.pours.map(x => x.volumeMl)} />
         <small className="wz-rc-w">{why}</small>
         <i className={`pick-dot${sel ? ' on' : ''}`} aria-hidden>{sel && <I.Check size={16} strokeWidth={2.6} />}</i>
@@ -558,7 +558,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           </div>}
       {!saveOnly && !reading && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <div className="wz-got" key={pasted.title + pasted.params.doseG}>
         <div className="wz-got-h"><span className="ok"><I.Check size={18} strokeWidth={2.6} /></span><span className="grow"><b dir="auto">{pasted.title.trim() || (pasted.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>فهمنا الوصفة · {modeWord(pasted.params.mode)}</small></span></div>
-        <div className="pp-sum-s"><div><b className="num">{Number.isFinite(pasted.params.doseG) ? pasted.params.doseG : '—'}</b><small>غ بن</small></div><div><b className="num">{Number.isFinite(pasted.params.brewWaterMl) ? pasted.params.brewWaterMl : '—'}</b><small>مل ماء</small></div><div><b className="num">{pasted.params.pours.length}</b><small>صبات</small></div></div>
+        <div className="pp-sum-s"><div><b className="num">{Number.isFinite(pasted.params.doseG) ? pasted.params.doseG : '—'}</b><small>g بن</small></div><div><b className="num">{Number.isFinite(pasted.params.brewWaterMl) ? pasted.params.brewWaterMl : '—'}</b><small>ml ماء</small></div><div><b className="num">{pasted.params.pours.length}</b><small>صبات</small></div></div>
         {stillMissing.length > 0 && <small className="bp-note">ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. تكمله في الخطوة التالية، ما نخمّن.</small>}
         {pasted.warnings.map(w => <small key={w} className="bp-note">{WARN_AR(w)}</small>)}
       </div>}
@@ -580,14 +580,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <button type="button" className="m-cold" role="radio" aria-checked={brewMode === 'iced'} onClick={() => { touch('mode'); setBrewMode('iced'); }}>بارد</button>
       </div>
       <div className="bp-amounts">
-        <Stepper label="البن بالجرام" unit="غ" value={doseNow} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={setDose} />
-        <Stepper label={iced && !iceNeeded ? 'الكوب بالملّي (ماء + ثلج)' : iced ? 'الماء الحار بالملّي' : 'الماء بالملّي'} unit="مل" value={cupNow} step={5} lo={cupLo} hi={cupHi} onChange={setCup} />
+        <Stepper label="البن بالجرام" unit="g" value={doseNow} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={setDose} />
+        <Stepper label={iced && !iceNeeded ? 'الكوب بالملّي (ماء + ثلج)' : iced ? 'الماء الحار بالملّي' : 'الماء بالملّي'} unit="ml" value={cupNow} step={5} lo={cupLo} hi={cupHi} onChange={setCup} />
       </div>
       {iced && P && <>
         <div className="bp-split">
-          <div className="hotw"><b className="num">{P.brewWaterMl} مل</b><small>ماء حار</small></div>
+          <div className="hotw"><b className="num"><bdi dir="ltr">{P.brewWaterMl} ml</bdi></b><small>ماء حار</small></div>
           <div className={`ice${iceNeeded ? ' open' : ''}`}>
-            {iceNeeded ? <b className="num">— غ</b> : <Stepper compact label="الثلج بالجرام" unit="غ" value={P.iceG} step={1} lo={0} hi={600} onChange={setIce} />}
+            {iceNeeded ? <b className="num">— g</b> : <Stepper compact label="الثلج بالجرام" unit="g" value={P.iceG} step={1} lo={0} hi={600} onChange={setIce} />}
             <small>{iceNeeded ? iceLabel : 'ثلج'}</small></div>
         </div>
         <small className="bp-lbl">التوزيع (ماء حار / ثلج)</small>

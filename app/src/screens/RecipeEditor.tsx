@@ -33,14 +33,14 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
     <div className="stack">
       <Seg value={p.mode} onChange={m => set({ mode: m, ...(m === 'hot' ? { iceG: 0, postBrewWaterMl: 0 } : {}) })} options={[['hot', 'حار'], ['iced', 'بارد']]} label="نوع التحضير" />
       <div className="grid2">
-        <Field label="البن (غ)"><NumInput value={p.doseG} onChange={changeDose} /></Field>
-        <Field label="ماء التحضير (مل)"><NumInput value={p.brewWaterMl} onChange={n => set({ brewWaterMl: n })} /></Field>
+        <Field label="البن (g)"><NumInput value={p.doseG} onChange={changeDose} /></Field>
+        <Field label="ماء التحضير (ml)"><NumInput value={p.brewWaterMl} onChange={n => set({ brewWaterMl: n })} /></Field>
       </div>
       <label className="check"><input type="checkbox" checked={lockRatio} onChange={e => setLockRatio(e.target.checked)} />
         ثبّت النسبة: تغيير البن يعيد حساب الماء والصبات</label>
       {p.mode === 'iced' && <div className="grid2">
-        <Field label="ثلج تضيفه بنفسك (غ)"><NumInput value={p.iceG} onChange={n => set({ iceG: Number.isNaN(n) ? 0 : n })} /></Field>
-        <Field label="ماء بعد التقطير (مل)"><NumInput value={p.postBrewWaterMl} onChange={n => set({ postBrewWaterMl: Number.isNaN(n) ? 0 : n })} /></Field>
+        <Field label="ثلج تضيفه بنفسك (g)"><NumInput value={p.iceG} onChange={n => set({ iceG: Number.isNaN(n) ? 0 : n })} /></Field>
+        <Field label="ماء بعد التقطير (ml)"><NumInput value={p.postBrewWaterMl} onChange={n => set({ postBrewWaterMl: Number.isNaN(n) ? 0 : n })} /></Field>
       </div>}
       <div className="grid2">
         <Field label={`الطحنة (${API_RANGES.grindSize.min}–${API_RANGES.grindSize.max})`}><NumInput value={p.grindSize} onChange={n => set({ grindSize: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
@@ -60,7 +60,7 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
             onChange({ ...p, pours: [...p.pours, { volumeMl: NaN, temperatureC: lastP?.temperatureC ?? NaN, flowMlS: lastP?.flowMlS ?? 3, pattern: lastP?.pattern ?? 'spiral', pauseAfterS: 0 }] });
           }}><I.Plus size={16} />صبة</button></div>
         <div className="table-wrap">
-          <table className="pours edit"><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار ث</th><th></th></tr></thead>
+          <table className="pours edit"><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار ث</th><th></th></tr></thead>
             <tbody>{p.pours.map((x, i) => (
               <tr key={i}>
                 <td>{i + 1}</td>

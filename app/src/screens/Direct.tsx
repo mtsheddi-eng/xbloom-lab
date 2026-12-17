@@ -121,18 +121,25 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
     catch { stopped.current = false; setNote('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); }
   };
 
-  if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>الاتصال المباشر بالجهاز يعمل داخل متصفح يدعم البلوتوث فقط. الخيار الآخر أدناه يعمل دائمًا.</span></div></div>;
-
-  const connected = m.status === 'connected';
-  const busy = phase !== 'idle';
   const needIce = P.mode === 'iced' && P.iceG > 0;
   const order: W[] = needIce ? ['beans', 'ice', 'rinse'] : ['beans', 'rinse'];
   const isDone = (k: W) => k === 'rinse' ? rinsed || rinseSkip : wt[k] !== undefined;
   const active: W | null = order.find(k => !isDone(k)) ?? null;
-  const weighing = phase === 'idle' && (active === 'beans' || active === 'ice');
+  // the step that just closed keeps its scale mounted for the collapse animation (it can no longer confirm anything)
+  const [linger, setLinger] = useState<W | null>(null), prevActive = useRef<W | null>(active);
+  useEffect(() => {
+    const was = prevActive.current; prevActive.current = active;
+    if (was && was !== active && was !== 'rinse') { setLinger(was); const t = setTimeout(() => setLinger(x => (x === was ? null : x)), 650); return () => clearTimeout(t); }
+  }, [active]);
+
+  if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>الاتصال المباشر بالجهاز يعمل داخل متصفح يدعم البلوتوث فقط. الخيار الآخر أدناه يعمل دائمًا.</span></div></div>;
+
+  const connected = m.status === 'connected';
+  const busy = phase !== 'idle';
   const allDone = active === null;
   const redo = (k: W) => { if (k === 'rinse') { setRinsed(false); setRinseSkip(false); } else setWt(x => { const n = { ...x }; delete n[k]; return n; }); };
-  const NAMES: Record<W, [string, string]> = { beans: ['وزن البن', `الهدف ${P.doseG} غ`], ice: ['وزن الثلج', `الهدف ${P.iceG} غ`], rinse: ['ترطيب الفلتر', 'ماء ساخن على الفلتر قبل التحضير'] };
+  const NAMES: Record<W, string> = { beans: 'حط البن في الميزان', ice: 'حط الثلج في الميزان', rinse: 'ترطيب الفلتر' };
+  const ORD = ['الأولى', 'الثانية', 'الثالثة'];
   const actions = connected && check.ok ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
       {phase === 'idle' && (ask
@@ -143,9 +150,8 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
             <button className="btn big grow" onClick={() => setAsk(false)}>غير موافق</button>
           </div>
         </div>
-        : <button className={`pre-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing} onClick={() => { setMsg(null); setAsk(true); }}>
-          <span className="pre-go-play"><I.Play size={26} /></span>
-          <span className="pre-go-tx"><b>ابدأ التحضير الآن</b></span>
+        : <button className={`pg-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing} onClick={() => { setMsg(null); setAsk(true); }}>
+          <b>ابدأ التحضير</b><span className="pg-go-c" aria-hidden />
         </button>)}
       {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
       {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
@@ -159,32 +165,36 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
       {connected && (check.ok
         ? <>
           {(phase === 'idle' || phase === 'sending') && <>
-            <div className={`pp-x${weighing ? ' on' : ''}`} aria-hidden={!weighing}><div>
-              <ScalePanel target={active === 'ice' ? P.iceG : P.doseG} label={active === 'ice' ? 'ميزان الثلج' : 'ميزان البن'} tone={active === 'ice' ? 'ice' : undefined}
-                resetKey={active ?? 'x'} onConfirm={n => { if (active === 'beans' || active === 'ice') setWt(x => ({ ...x, [active]: n })); }} />
-            </div></div>
-            <ol className="pp-steps">
+            <ol className="st-list">
               {order.map((k, i) => { const done = isDone(k), act = active === k, sk = k === 'rinse' ? rinseSkip : wt[k] === 'skip'; const val = k === 'rinse' ? null : wt[k];
-                return <li key={k} className={`pp-row${done ? ' done' : act ? ' act' : ''}${sk ? ' skip' : ''}`}>
-                  <div className="pp-rh">
-                    <span className="pp-n">{done && !sk ? <I.Check size={16} strokeWidth={2.6} /> : i + 1}</span>
-                    <span className="pp-t"><b>{NAMES[k][0]}</b><small>{done ? (sk ? 'لم يُوزن · تقدر تكمل' : k === 'rinse' ? 'تم · أفرغ الماء من الكوب' : '') : NAMES[k][1]}</small></span>
-                    {done && !sk && typeof val === 'number' && <span className="pp-v num">{val.toFixed(1)} <em>غ</em></span>}
-                    {done && k === 'rinse' && !rinseSkip && <span className="pp-v ok"><I.Check size={18} /></span>}
-                    {done && <button type="button" className="link-btn pp-re" onClick={() => redo(k)}>{sk ? (k === 'rinse' ? 'رطّب' : 'زن') : 'إعادة'}</button>}
-                    {act && k !== 'rinse' && <button type="button" className="link-btn pp-re" onClick={() => setWt(x => ({ ...x, [k]: 'skip' }))}>تخطّي</button>}
+                const ice = k === 'ice', weigh = k !== 'rinse', open = weigh ? (act && phase === 'idle') : act, mountScale = weigh && (act || linger === k);
+                const sum = sk ? (k === 'rinse' ? 'تخطّيت الترطيب' : 'لم يُوزن') : k === 'rinse' ? 'تم الترطيب · أفرغ الماء من الكوب' : typeof val === 'number' ? <>{ice ? 'الثلج' : 'البن'} <bdi dir="ltr" className="num">{val.toFixed(1)} g</bdi></> : '';
+                return <li key={k} className={`st${done ? ' done' : act ? ' act' : ' todo'}${sk ? ' skip' : ''}${ice ? ' ice' : ''}`}>
+                  <span className="st-c" aria-hidden><b>{i + 1}</b><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+                  {i < order.length - 1 && <span className="st-ln" aria-hidden />}
+                  <div className="st-b">
+                    <small className="st-k">الخطوة {ORD[i]}</small>
+                    <div className="st-t">
+                      <b>{NAMES[k]}</b><span className="st-s">{sum}</span>
+                      {done && <button type="button" className="link-btn st-re" onClick={() => redo(k)}>{sk ? (k === 'rinse' ? 'رطّب' : 'زن') : 'إعادة'}</button>}
+                      {act && weigh && <button type="button" className="link-btn st-re" onClick={() => setWt(x => ({ ...x, [k]: 'skip' }))}>تخطّي</button>}
+                    </div>
+                    {weigh && <div className={`pp-x${open ? ' on' : ''}`} aria-hidden={!open}><div>
+                      {mountScale && <ScalePanel box live={act} target={ice ? P.iceG : P.doseG} tone={ice ? 'ice' : undefined} resetKey={k}
+                        onConfirm={n => { if (act) setWt(x => ({ ...x, [k]: n })); }} />}
+                    </div></div>}
+                    {k === 'rinse' && <div className={`pp-x${act ? ' on' : ''}`} aria-hidden={!act}><div>
+                      {rinsing
+                        ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
+                        : <div className="st-rn">
+                          <p>الفلتر في القمع والكوب فارغ</p>
+                          <div className="st-two">
+                            <button type="button" className="st-b1" onClick={() => setRinseSkip(true)}>تخطّي</button>
+                            <button type="button" className="st-b2" onClick={() => { setMsg(null); setRinsing(true); }}><I.Drop size={18} />رطّب الفلتر</button>
+                          </div>
+                        </div>}
+                    </div></div>}
                   </div>
-                  {k === 'rinse' && <div className={`pp-x${act ? ' on' : ''}`}><div>
-                    {rinsing
-                      ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
-                      : <div className="pp-rb">
-                        <button type="button" className="rb" onClick={() => { setMsg(null); setRinsing(true); }}>
-                          <span className="rb-ic"><I.Drop size={22} /></span>
-                          <span className="rb-tx"><b>رطّب الفلتر</b><small>الفلتر في القمع والكوب فارغ</small></span>
-                        </button>
-                        <button type="button" className="link-btn" onClick={() => setRinseSkip(true)}>تخطّي الترطيب</button>
-                      </div>}
-                  </div></div>}
                 </li>; })}
             </ol>
             {fold}

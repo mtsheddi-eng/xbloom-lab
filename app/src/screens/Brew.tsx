@@ -133,16 +133,18 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <div className="pp-sum">
-          <div className="pp-sum-h"><span className="pp-sum-t"><b dir="auto">{recipe.title}</b>{coffee && <small dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</small>}</span><em className={P.mode === 'iced' ? 'c' : 'h'}>{P.mode === 'iced' ? 'بارد' : 'حار'}</em></div>
-          <div className="pp-sum-s"><div><b className="num">{P.doseG}</b><small>غ بن</small></div><div><b className="num">{P.brewWaterMl}</b><small>مل ماء حار</small></div>{P.mode === 'iced' && <div><b className="num">{P.iceG}</b><small>غ ثلج</small></div>}</div>
+        {page && <div className="pp-hero">
+          {P.mode === 'iced'
+            ? <svg viewBox="0 0 64 64" aria-hidden><path d="M16 12h32l-4 44H20z" fill="#D5E4F1" /><path d="M18 26h28l-1.6 30H19.6z" fill="#BCD3E6" /><rect x="22" y="30" width="12" height="12" rx="3" fill="#EAF2F9" transform="rotate(-8 28 36)" /><rect x="33" y="38" width="11" height="11" rx="3" fill="#EAF2F9" transform="rotate(10 38 43)" /><path d="M40 4l-6 22" stroke="#C9B58E" strokeWidth="3" strokeLinecap="round" /></svg>
+            : <svg viewBox="0 0 64 64" aria-hidden><path className="steam" d="M24 10c-3 4 3 6 0 10M34 8c-3 4 3 6 0 10M44 10c-3 4 3 6 0 10" stroke="#D9CBB2" strokeWidth="2.4" fill="none" strokeLinecap="round" /><path d="M12 28h36v10a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill="#E6D8BC" /><path d="M48 31h4a6 6 0 0 1 0 12h-5" stroke="#E6D8BC" strokeWidth="3.4" fill="none" strokeLinecap="round" /><rect x="8" y="55" width="44" height="3.5" rx="1.7" fill="#EADFC9" /></svg>}
+          <h2>يلا نبدأ التحضير</h2>
         </div>}
         {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
           {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Swap size={18} /></button>}
         </div>}
-        {!bleMode && !page && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
+        {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
         {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} dock={page} onBusy={onBusy} />}
         {bleMode ? null : !connected ? <>
@@ -155,7 +157,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           {syncErr && <><div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div><button className="btn block" onClick={send}>حاول مرة ثانية</button></>}
           {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button></span></div>}
           {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال شغال الحين. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button></span></div>}
-          {shown?.status === 'synced_verified' && <div className="issue okay"><I.Check size={18} /><span>{shown.original ? 'الرابط الأصلي مطابق' : 'مطابقة في xBloom'}: <span className="num">{P.doseG}</span> غ · <span className="num">{P.brewWaterMl}</span> مل · طحن <span className="num">{P.grindSize}</span>{P.mode === 'iced' && <> · ثلج <span className="num">{P.iceG}</span> غ بالكوب</>}</span></div>}
+          {shown?.status === 'synced_verified' && <div className="issue okay"><I.Check size={18} /><span>{shown.original ? 'الرابط الأصلي مطابق' : 'مطابقة في xBloom'}: <bdi dir="ltr"><span className="num">{P.doseG}</span> g</bdi> · <bdi dir="ltr"><span className="num">{P.brewWaterMl}</span> ml</bdi> · طحن <span className="num">{P.grindSize}</span>{P.mode === 'iced' && <> · ثلج <bdi dir="ltr"><span className="num">{P.iceG}</span> g</bdi> بالكوب</>}</span></div>}
           {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>{mismatch ? 'الوصفة في xBloom تختلف عن المعروضة هنا، فأوقفنا التحضير. أعد الإرسال:' : 'تعذّر التحقق من الوصفة في xBloom، فما نقدر نقول إنها مطابقة. راجعها في التطبيق قبل التشغيل.'}</span></div>
             {mismatch && shown.diffs && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.filter(x => x.field !== 'readback').map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
             <button className="btn block" onClick={send}>أعد الإرسال والتحقق</button></>}
@@ -163,10 +165,10 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         {!connected && recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
         {lots.length > 0 && <div className="lot-pick"><span className="muted small">من أي عبوة؟</span>
           <div className="chips" role="radiogroup" aria-label="من أي عبوة؟" style={{ margin: 0 }}>
-            {lots.map(l => <button key={l.id} type="button" role="radio" className="chip sm" aria-checked={lotId === l.id} aria-pressed={lotId === l.id} onClick={() => setLotId(l.id)}>{l.remaining_g == null ? 'عبوة' : <><span className="num">{fmtG(l.remaining_g)}</span> غ</>}</button>)}
+            {lots.map(l => <button key={l.id} type="button" role="radio" className="chip sm" aria-checked={lotId === l.id} aria-pressed={lotId === l.id} onClick={() => setLotId(l.id)}>{l.remaining_g == null ? 'عبوة' : <><bdi dir="ltr"><span className="num">{fmtG(l.remaining_g)}</span> g</bdi></>}</button>)}
             <button type="button" role="radio" className="chip sm" aria-checked={!lotId} aria-pressed={!lotId} onClick={() => setLotId('')}>بدون خصم</button>
           </div></div>}
-        {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ.</span></div>}
+        {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <bdi dir="ltr"><span className="num">{fmtG(lot!.remaining_g)}</span> g</bdi> أقل من الجرعة <bdi dir="ltr"><span className="num">{P.doseG}</span> g</bdi>.</span></div>}
         {track && !bleMode && <p className="muted small" style={{ margin: 0 }}>البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>}
       </div>
   );
@@ -197,7 +199,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
       if (data?.status === 'insufficient') { setShortfall(Number(data.remaining)); return; }
       setShortfall(null);
       await d.reload(['brews', 'lots']);
-      toast(data?.deducted ? `تم — خصمنا ${fmtG(data.deducted)} غ من العبوة` : 'تم التأكيد');
+      toast(data?.deducted ? `تم — خصمنا \u200E${fmtG(data.deducted)} g من العبوة` : 'تم التأكيد');
       onConfirmed(brew); // parent owns the tasting sheet: this card unmounts once the brew is no longer pending
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
@@ -210,9 +212,9 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   return (<>
     {<div className="card accent-bar">
       <div className="row between"><span className="row"><I.Clock size={18} style={{ color: 'var(--accent)' }} /><b>حضّرت؟</b></span><span className="small muted">{relTime(brew.created_at)}</span></div>
-      <div className="small muted" style={{ margin: '4px 0 10px' }}>{r?.title ?? 'وصفة'} · <span className="num">{brew.dose_g}</span> غ{brew.created_by !== d.uid ? ` · بدأها ${d.profileOf(brew.created_by)?.display_name ?? ''}` : ''}</div>
+      <div className="small muted" style={{ margin: '4px 0 10px' }}>{r?.title ?? 'وصفة'} · <bdi dir="ltr"><span className="num">{brew.dose_g}</span> g</bdi>{brew.created_by !== d.uid ? ` · بدأها ${d.profileOf(brew.created_by)?.display_name ?? ''}` : ''}</div>
       {shortfall !== null ? <div className="stack">
-        <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <span className="num">{fmtG(shortfall)}</span> غ فقط. نكمل ونصفّر العبوة؟</span></div>
+        <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <bdi dir="ltr"><span className="num">{fmtG(shortfall)}</span> g</bdi> فقط. نكمل ونصفّر العبوة؟</span></div>
         <div className="row"><button className="btn primary grow" disabled={busy} onClick={() => confirmBrew(true)}>نعم، صفّرها</button><button className="btn grow" onClick={() => setShortfall(null)}>رجوع</button></div>
       </div> : <div className="stack" style={{ gap: 8 }}><span className="small muted">يتثبّت تلقائيًا بعد ربع ساعة من البدء.</span><div className="row">
         <button className="btn primary grow" disabled={busy} onClick={() => confirmBrew()}>تم التحضير</button>

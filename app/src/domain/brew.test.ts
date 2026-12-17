@@ -97,7 +97,7 @@ describe('what ends up in the cup', () => {
   it('iced: melted ice counts', () => { expect(yieldMl(toIced(mk(18, 288, 4)))).toBe(252); });
   it('iced steps start with the ice in the server', () => {
     const s = steps(toIced(mk(18, 288, 4)));
-    expect(s[0]).toContain('115 غ ثلج'); expect(s[2]).toContain('173 مل'); expect(s[2]).toContain('ترطيب البن 45');
+    expect(s[0]).toContain('115 g ثلج'); expect(s[2]).toContain('173 ml'); expect(s[2]).toContain('ترطيب البن \u200E45');
   });
 });
 

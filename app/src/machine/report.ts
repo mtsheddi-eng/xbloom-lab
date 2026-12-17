@@ -16,7 +16,7 @@ export function deviceReport(s: Session, extra: { name?: string; ua?: string } =
   L.push('', 'أنواع الإطارات المستلمة (النوع: العدد، أخطاء CRC، آخر إطار):');
   for (const [type, c] of Object.entries(s.counts).sort((a, b) => Number(a[0]) - Number(b[0]))) L.push(`${hx(Number(type))}: ${c.n}, crc=${c.crcBad}, ${c.lastHex}`);
   const w = s.weights.filter(x => x.coffee != null);
-  if (w.length) { const v = w.map(x => x.coffee!); L.push('', `وزن الكوب: ${w.length} قراءة، من ${Math.min(...v)} إلى ${Math.max(...v)} غ، آخر قراءة ${v[v.length - 1]} غ`); }
+  if (w.length) { const v = w.map(x => x.coffee!); L.push('', `وزن الكوب: ${w.length} قراءة، من ${Math.min(...v)} إلى \u200E${Math.max(...v)} g، آخر قراءة \u200E${v[v.length - 1]} g`); }
   else L.push('', 'وزن الكوب: لم تصل أي قراءة');
   return L.join('\n');
 }

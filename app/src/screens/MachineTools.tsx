@@ -21,10 +21,10 @@ function RinseSettings() {
   return (
     <div className="stack" style={{ gap: 8 }}>
       <b className="small">إعدادات الترطيب (لك وحدك)</b>
-      <Field label={`الماء (مل) — ${RINSE_LIMITS.mlMin} إلى ${RINSE_LIMITS.mlMax}`}><input inputMode="numeric" value={ml} onChange={e => setMl(e.target.value)} onBlur={() => void save({ ml: Number(ml) })} /></Field>
+      <Field label={`الماء (ml) — ${RINSE_LIMITS.mlMin} إلى ${RINSE_LIMITS.mlMax}`}><input inputMode="numeric" value={ml} onChange={e => setMl(e.target.value)} onBlur={() => void save({ ml: Number(ml) })} /></Field>
       <Field label={`الحرارة (°) — ${RINSE_LIMITS.tMin} إلى ${RINSE_LIMITS.tMax}`}><input inputMode="numeric" value={tc} onChange={e => setTc(e.target.value)} onBlur={() => void save({ tempC: Number(tc) })} /></Field>
       <Seg label="نمط الصب" value={cfg.pattern} onChange={v => void save({ pattern: v })} options={[['spiral', 'حلزوني'], ['ring', 'دائري'], ['center', 'مركزي']]} />
-      <span className="muted small">الافتراضي مثل وصفتك «ترطيب»: 54 مل، 90°، بلا طحن، صبة واحدة. نمط الصب افتراضه حلزوني (غيّره إن كان مختلفًا في وصفتك).</span>
+      <span className="muted small">الافتراضي مثل وصفتك «ترطيب»: &lrm;54 ml، 90°، بلا طحن، صبة واحدة. نمط الصب افتراضه حلزوني (غيّره إن كان مختلفًا في وصفتك).</span>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function MachineTools() {
         <div className="dx-row small"><span className="muted">إصدار النظام:</span><b className="num">{fw ?? (s.info ? s.info.text.join(' | ') : '—')}</b></div>
         <DeviceDetails />
         <ScalePanel target={t > 0 ? t : undefined} />
-        <Field label="الوزن المستهدف للبن (غ) — اختياري"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
+        <Field label="الوزن المستهدف للبن (g) — اختياري"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
         {rinsing
           ? <RinsePanel cfg={cfg} onFinished={() => setRinsing(false)} onCancel={() => setRinsing(false)} />
           : <button className="btn block" disabled={brewing} onClick={() => setRinsing(true)}>رطّب الفلتر الآن <span className="muted small">({rinseLine(cfg)})</span></button>}

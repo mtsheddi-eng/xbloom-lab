@@ -17,7 +17,7 @@ export function activeLot(d: Pick<Data, 'lots'>, coffeeId: string): Lot | undefi
 export function lotLabel(l: Lot | undefined): string {
   if (!l) return 'لا توجد عبوة';
   const age = daysSince(l.roast_date);
-  const parts = [l.remaining_g == null ? 'الكمية غير معروفة' : `${fmtG(l.remaining_g)} غ متبقية`];
+  const parts = [l.remaining_g == null ? 'الكمية غير معروفة' : `\u200E${fmtG(l.remaining_g)} g متبقية`];
   if (age != null) parts.push(age === 0 ? 'محمّص اليوم' : `محمّص قبل ${age} يوم`);
   return parts.join(' · ');
 }

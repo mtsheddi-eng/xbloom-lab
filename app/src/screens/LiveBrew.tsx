@@ -173,9 +173,9 @@ export function LiveBrew({ P, title, session, finished, extra, note, starting, o
           <b className="lb-done-t">انتهى التحضير</b>
           <span className="lb-done-s">بالعافية والهنا</span>
           <div className="lb-sum">
-            <div><small>الماء</small><b className="num">{Math.round(run?.maxWater ?? sw)}<em> مل</em></b></div>
+            <div><small>الماء</small><b className="num">{Math.round(run?.maxWater ?? sw)}<em> ml</em></b></div>
             <div><small>الوقت</small><b className="num">{dur != null ? mmss(dur) : '—'}</b></div>
-            <div><small>وزن الكوب</small><b className="num">{(run?.maxCoffee ?? sc).toFixed(1)}<em> غ</em></b></div>
+            <div><small>وزن الكوب</small><b className="num">{(run?.maxCoffee ?? sc).toFixed(1)}<em> g</em></b></div>
           </div>
           {extra && <small className="lb-note center">{extra}</small>}
           <small className="lb-note center">نذكّرك بتقييم القهوة بعد 18 دقيقة.</small>
@@ -192,8 +192,8 @@ export function LiveBrew({ P, title, session, finished, extra, note, starting, o
           <Art cupFrac={target > 0 ? sc / (target * 0.9) : 0} pouring={rising} />
         </div>
         <div className="lb-gauges">
-          <div className="g blue"><Mini frac={target > 0 ? sw / target : 0} color="var(--cold)" /><div><small>ماء مصبوب</small><b className="num">{Math.round(sw)}<em> / {target} مل</em></b></div></div>
-          <div className="g brown"><Mini frac={target > 0 ? sc / (target * 0.9) : 0} color="var(--bean)" /><div><small>وزن الكوب</small><b className="num">{coffee != null && brewing ? sc.toFixed(1) : '—'}<em> غ</em></b></div></div>
+          <div className="g blue"><Mini frac={target > 0 ? sw / target : 0} color="var(--cold)" /><div><small>ماء مصبوب</small><b className="num">{Math.round(sw)}<em> / <bdi dir="ltr">{target} ml</bdi></em></b></div></div>
+          <div className="g brown"><Mini frac={target > 0 ? sc / (target * 0.9) : 0} color="var(--bean)" /><div><small>وزن الكوب</small><b className="num">{coffee != null && brewing ? sc.toFixed(1) : '—'}<em> g</em></b></div></div>
         </div>
         <div className="lb-bar" role="img" aria-label="تقدم الصبات">
           {pl.segs.map((sg, k) => {
@@ -201,7 +201,7 @@ export function LiveBrew({ P, title, session, finished, extra, note, starting, o
             return <div key={sg.i} className={isDone ? 'done' : isCur ? (rising ? 'on pouring' : 'on') : ''} style={{ flex: sg.ml }}>
               <small className="num">{isDone ? <>{k + 1} <I.Check size={12} /></> : k + 1}</small>
               <span><i style={{ width: `${f * 100}%` }} /></span>
-              <small className="lb-ml num">{isCur ? <b>{Math.round(Math.max(0, sw - lo))} / {Math.round(sg.ml)}</b> : <>{Math.round(sg.ml)} <i>مل</i></>}</small>
+              <small className="lb-ml num">{isCur ? <b>{Math.round(Math.max(0, sw - lo))} / {Math.round(sg.ml)}</b> : <>{Math.round(sg.ml)} <i>ml</i></>}</small>
             </div>;
           })}
         </div>

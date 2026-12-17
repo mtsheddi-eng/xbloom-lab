@@ -116,7 +116,7 @@ export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boo
   return <button role="radio" aria-checked={on} className={`pick-row ${on ? 'on' : ''}`} onClick={onPick}>
     <span className="dot" /><span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{r.title}</b>
       {cf && <span className="small muted ellipsis" dir="auto">{cf.name}{cf.roaster ? ` · ${cf.roaster}` : ''}</span>}
-      {pv && <span className="small"><span className="num">{pv.doseG}</span> غ · <span className="num">{cupMl(pv)}</span> مل · <ModeWord m={pv.mode} /></span>}
+      {pv && <span className="small"><bdi dir="ltr"><span className="num">{pv.doseG}</span> g</bdi> · <bdi dir="ltr"><span className="num">{cupMl(pv)}</span> ml</bdi> · <ModeWord m={pv.mode} /></span>}
       {note && <span className="small muted">{note}</span>}</span>
   </button>;
 }
@@ -276,7 +276,7 @@ export function ExperimentDetail({ id }: { id: string }) {
     </div>
     <div className="card stack">
       <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? 'بارد' : 'حار'}</span>
-        <span><b className="num">{P.doseG}</b> غ بن · <b className="num">{P.brewWaterMl}</b> مل{P.mode === 'iced' ? <> + <b className="num">{P.iceG}</b> غ ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>
+        <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>
       {f.partial && <small className="bp-note">تجربة قديمة ما سجّلت كل إعداداتها: الكميات والطحنة مسجّلة، والصبات من الوصفة وقتها.</small>}
       {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />موجودة في وصفاتنا: «{inLib.title}»</button>
         : <button className="link-btn" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => setKeepName('')}><I.Plus size={16} />احفظها في وصفاتنا</button>}
@@ -297,7 +297,7 @@ export function ExperimentDetail({ id }: { id: string }) {
     <details className="card more">
       <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · ~<span className="num">{Math.round((compute(P).estTimeS) / 6) / 10}</span> د</span></summary>
       <dl className="kv"><dt>الطحنة</dt><dd className="num">{P.grindSize}</dd><dt>سرعة المطحنة</dt><dd><span className="num">{P.grindRpm}</span> دورة/د</dd></dl>
-      <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار</th></tr></thead>
+      <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار</th></tr></thead>
         <tbody>{P.pours.map((x, i) => <tr key={i}><td>{i === 0 && P.pours.length > 1 ? 'ترطيب البن' : i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern] ?? x.pattern}</td><td className="num">{x.pauseAfterS} ث</td></tr>)}</tbody></table></div>
     </details>
     {canDelBrew && <div className="center" style={{ marginTop: 6 }}><button className="link-btn" style={{ color: 'var(--danger)' }} onClick={() => setDelAsk(true)}><I.Trash size={16} />حذف التجربة</button></div>}
@@ -444,7 +444,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
 
     <div className="card stack">
       {v && P && <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? 'بارد' : 'حار'}</span>
-        <span><b className="num">{P.doseG}</b> غ بن · <b className="num">{P.brewWaterMl}</b> مل{P.mode === 'iced' ? <> + <b className="num">{P.iceG}</b> غ ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>}
+        <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>}
       {!v && <>
         {r.kind === 'link_only' && <div className="banner info small"><I.LinkI size={16} /><span>رابط فقط — الإعدادات ما انقرأت بعد.</span></div>}
         {r.source_url && isXbloomShare(r.source_url) && <button className="btn primary block" disabled={importBusy} onClick={importSettings}>{importBusy ? <span className="spinner" /> : <><I.Clipboard size={18} />استيراد الإعدادات من xBloom</>}</button>}
@@ -478,7 +478,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         <dt>المصدر</dt><dd>{r.source_label === 'مقترح من المراجع' || r.source_label === 'وصفة مقترحة' ? 'وصفة مقترحة' : SOURCE_AR[r.source_type] ?? r.source_type}{r.source_url ? <> · <a href={r.source_url} target="_blank" rel="noopener noreferrer">الرابط</a></> : null}</dd>
         <dt>الإصدار</dt><dd>{v.version_no}{xmap ? ` · ${xmap.verified ? 'في xBloom' : 'في xBloom (دون تحقق كامل)'}` : ''}</dd>
         {parent && <><dt>مطوّرة من</dt><dd><a href={`#/recipe/${parent.id}`}>{parent.title}</a></dd></>}</dl>
-      <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>مل</th><th>°م</th><th>مل/ث</th><th>النمط</th><th>انتظار</th></tr></thead>
+      <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار</th></tr></thead>
         <tbody>{P.pours.map((x, i) => <tr key={i}><td>{i === 0 && P.pours.length > 1 ? 'ترطيب البن' : i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern]}{x.vibrateBefore || x.vibrateAfter ? <span className="muted"> · رجّ{x.vibrateBefore && !x.vibrateAfter ? ' قبل' : !x.vibrateBefore ? ' بعد' : ''}</span> : null}</td><td><span className="num">{x.pauseAfterS}</span> ث</td></tr>)}</tbody></table></div>
       {v.explanation && <p className="small muted" style={{ whiteSpace: 'pre-line' }}>{v.explanation}</p>}
       {versions.length > 1 && <div style={{ marginTop: 8 }}><div className="small muted" style={{ marginBottom: 4 }}>الإصدارات</div>{versions.map(x => (

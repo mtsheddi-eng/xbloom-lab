@@ -71,7 +71,7 @@ export function SettingsScreen() {
   const savePrefs = () => run(async () => {
     for (const g of [dose, iDose]) if (!(g >= SAFE.doseG.min && g <= SAFE.doseG.max)) throw new Error(`الجرعة ${SAFE.doseG.min}–${SAFE.doseG.max}`);
     await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug, iced: { doseG: iDose, cupMl: iCup, iceShare: iShare } });
-  }, 'تم حفظ إعداداتك — إعدادات الطرف الآخر لم تتغير', e => (e as Error).message.startsWith('الجرعة') ? `الجرعة يجب أن تكون ${SAFE.doseG.min}–${SAFE.doseG.max} غ` : 'تعذر الحفظ');
+  }, 'تم حفظ إعداداتك — إعدادات الطرف الآخر لم تتغير', e => (e as Error).message.startsWith('الجرعة') ? `الجرعة يجب أن تكون ${SAFE.doseG.min}–\u200E${SAFE.doseG.max} g` : 'تعذر الحفظ');
   const makeInvite = () => run(async () => {
     const { data, error } = await supabase.rpc('create_invite', { p_hours: 72 }); if (error) throw error;
     const url = `${location.origin}${import.meta.env.BASE_URL}#/join/${data}`;
@@ -128,15 +128,15 @@ export function SettingsScreen() {
 
       <div className="pref-block hot"><b><I.Flame size={16} /> الحار</b>
         <div className="grid2">
-          <Field label="البن (غ)"><NumInput value={dose} onChange={setDose} /></Field>
-          <Field label="الماء (مل)"><NumInput value={water} onChange={setWater} /></Field>
+          <Field label="البن (g)"><NumInput value={dose} onChange={setDose} /></Field>
+          <Field label="الماء (ml)"><NumInput value={water} onChange={setWater} /></Field>
         </div>
         <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
       </div>
 
       <div className="pref-block iced"><b><I.Snow size={16} /> البارد</b>
         <div className="grid2">
-          <Field label="البن (غ)"><NumInput value={iDose} onChange={setIDose} /></Field>
+          <Field label="البن (g)"><NumInput value={iDose} onChange={setIDose} /></Field>
           <Field label="إجمالي الماء والثلج"><NumInput value={iCup} onChange={setICup} /></Field>
         </div>
         <div className="muted small">توزيع الماء الحار / الثلج</div>
@@ -149,12 +149,12 @@ export function SettingsScreen() {
             <button type="button" className="icon-btn soft sm" aria-label="ثلج أقل" disabled={iShare <= ICE.min + 1e-6} onClick={() => setIShare(Math.round((iShare - ICE.step) * 20) / 20)}><I.Minus size={18} /></button>
             <button type="button" className="icon-btn soft sm" aria-label="ثلج أكثر" disabled={iShare >= ICE.max - 1e-6} onClick={() => setIShare(Math.round((iShare + ICE.step) * 20) / 20)}><I.Plus size={18} /></button></div></div>}
         {iDose > 0 && iCup > 0 && <div className="split">
-          <div className="part hotw"><I.Flame size={16} /><span><b className="num">{iHot}</b> مل</span><small>ماء حار — يصبه الجهاز</small></div>
-          <div className="part ice"><I.Snow size={16} /><span><b className="num">{iIce}</b> غ</span><small>ثلج — في السيرفر</small></div>
+          <div className="part hotw"><I.Flame size={16} /><span><bdi dir="ltr"><b className="num">{iHot}</b> ml</bdi></span><small>ماء حار — يصبه الجهاز</small></div>
+          <div className="part ice"><I.Snow size={16} /><span><bdi dir="ltr"><b className="num">{iIce}</b> g</bdi></span><small>ثلج — في السيرفر</small></div>
         </div>}
         <div className="row between small"><span className="muted">نسبة التحضير</span><span className="num">1:{iDose > 0 ? Math.round(iCup / iDose * 10) / 10 : '—'}</span></div>
       </div>
-      <Field label="سعة المق (مل)"><NumInput value={mug} onChange={setMug} /></Field>
+      <Field label="سعة المق (ml)"><NumInput value={mug} onChange={setMug} /></Field>
       <p className="muted small">الكمية في الكوب أقل من ماء التحضير لأن البن والفلتر يحتفظان بجزء منه.</p>
       <button className="btn primary block" disabled={busy} onClick={savePrefs}>حفظ</button>
       </div>

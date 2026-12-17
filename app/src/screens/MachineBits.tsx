@@ -64,8 +64,11 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 1300 }: {
-  target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number }) {
+export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 1300, box, live = true }: {
+  target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number;
+  box?: boolean;   // the prep page's calm version: one number, the target under it, two small buttons (colour follows beans / ice)
+  live?: boolean;  // false while the step is closing: nothing may auto-confirm any more
+}) {
   useTick(400, true);
   const s = getSession();
   const [zero, setZero] = useState(0);
@@ -78,27 +81,44 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   const hasT = target != null && target > 0;
   // on target and still for a moment → confirmed by itself (the button is always there too)
   useEffect(() => {
-    if (!onConfirm || !hasT || fired.current) return;
+    if (!onConfirm || !hasT || fired.current || !live) return;
     if (v.state !== 'live' || v.status !== 'ok' || v.net == null) { stable.current = null; return; }
     if (!stable.current || Math.abs(stable.current.v - v.net) > 0.15) { stable.current = { v: v.net, t: Date.now() }; return; }
     if (Date.now() - stable.current.t >= autoMs) { fired.current = true; onConfirm(v.net); }
   });
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · يُعتمد تلقائيًا' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`;
+  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · يُعتمد تلقائيًا' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
   const LEDS = 24, lit = Math.round(frac * LEDS);
   const canOk = !!onConfirm && v.state === 'live' && v.net != null && v.net > 0;
+  if (box) {
+    const bline = !hasT ? null : v.status === 'ok' ? <><I.Check size={16} />وصلت للوزن المطلوب{onConfirm ? ' · يُعتمد تلقائيًا' : ''}</>
+      : v.status === 'over' || v.status === 'high' ? <>زاد <b className="num">{Math.abs(v.diff ?? 0).toFixed(1)} g</b></>
+      : <>الهدف <b className="num">{target} g</b></>;
+    return (
+      <div className={`sbox ${tone === 'ice' ? 'i' : 'b'} ${v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : ''}${stale ? ' stale' : ''}${live ? '' : ' gone'}`}>
+        {v.state === 'none'
+          ? <div className="sbox-none">ضع الكوب على منصة الجهاز وانتظر لحظات</div>
+          : <><div className="sbox-n num" dir="ltr">{v.net?.toFixed(1)}<small>g</small></div>{bline && <div className="sbox-l">{bline}</div>}</>}
+        <div className="sbox-r">
+          {v.state !== 'none' && <button type="button" className="sbox-z" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر الميزان</button>}
+          {onConfirm && <button type="button" className="sbox-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد {canOk ? <span className="num" dir="ltr">{v.net!.toFixed(1)} g</span> : ''}</button>}
+        </div>
+        {zero !== 0 && <button className="link-btn sbox-u" onClick={() => setZero(0)}>إلغاء التصفير</button>}
+      </div>
+    );
+  }
   return (
     <div className={`scale pro${tone === 'ice' ? ' ice' : ''}`}>
-      <div className="scale-top"><b key={label} className="scale-ttl">{label}</b>{hasT && <span className="muted small">الهدف <b className="num">{target}</b> غ</span>}</div>
+      <div className="scale-top"><b key={label} className="scale-ttl">{label}</b>{hasT && <span className="muted small">الهدف <bdi dir="ltr"><b className="num">{target}</b> g</bdi></span>}</div>
       {v.state === 'none'
         ? <div className="lcd none"><span>ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
         : <div className={`lcd ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
-          <div className="lcd-num num">{v.net?.toFixed(1)}<em>غ</em></div>
+          <div className="lcd-num num">{v.net?.toFixed(1)}<em>g</em></div>
           {line && <div className="lcd-line">{v.status === 'ok' && <I.Check size={16} />}{line}</div>}
           {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
       {v.state !== 'none' && <button className="tare" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><b>0</b><em>صفر الميزان</em></button>}
-      {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} غ</button>}
+      {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} g</button>}
       {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
   );
@@ -113,7 +133,7 @@ export function ConnChip() {
 
 
 const PATTERN_AR = { spiral: 'حلزوني', ring: 'دائري', center: 'مركزي' } as const;
-export const rinseLine = (c: RinseCfg) => `${c.ml} مل · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بلا طحن`;
+export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بلا طحن`;
 
 /**
  * «ترطيب الفلتر»: the service recipe (water only, grinder off) through the normal load path. One explicit confirmation covers load + start.
@@ -170,7 +190,7 @@ export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFin
       </>}
       {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل وصفة الترطيب ونبدأ…</span></div>}
       {ph === 'running' && <>
-        <div className="small">{classifyState(s.lastState).ar} {poured != null && <>· مصبوب <b className="num">{poured.toFixed(1)}</b> من {c.ml} مل</>}</div>
+        <div className="small">{classifyState(s.lastState).ar} {poured != null && <>· مصبوب <b className="num">{poured.toFixed(1)}</b> من <bdi dir="ltr">{c.ml} ml</bdi></>}</div>
         <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void stop()}>إيقاف الترطيب</button>
       </>}
       {ph === 'done' && <>

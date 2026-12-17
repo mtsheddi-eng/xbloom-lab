@@ -133,7 +133,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
     <Sheet open onClose={onClose} title="اختبار الربط"
       footer={<button className="btn primary block big" disabled={busy} onClick={start}>{busy ? <span className="spinner" /> : report ? 'إعادة الاختبار' : 'ابدأ الاختبار'}</button>}>
       <div className="stack">
-        <p className="muted small" style={{ margin: 0 }}>ننشئ وصفة اختبار باسم «xBloom Lab اختبار» (18 غ / 288 مل، 4 صبات) في حسابك، نقرأها من xBloom ونقارن كل قيمة، ونتأكد إن رابطها يفتح الوصفة. ما يشتغل الجهاز.</p>
+        <p className="muted small" style={{ margin: 0 }}>ننشئ وصفة اختبار باسم «xBloom Lab اختبار» (&lrm;18 g / 288 ml، 4 صبات) في حسابك، نقرأها من xBloom ونقارن كل قيمة، ونتأكد إن رابطها يفتح الوصفة. ما يشتغل الجهاز.</p>
         {report && <>
           <div className={`issue ${report.ok ? 'okay' : 'warning'}`}>{report.ok ? <I.Check size={18} /> : <I.Alert size={18} />}<span>{report.ok ? 'نجح الاختبار: الإرسال والقراءة والرابط كلها مطابقة.' : 'الاختبار ما اكتمل بالكامل — التفاصيل تحت.'} <span className="muted">({relTime(report.at)})</span></span></div>
           {step(s?.list?.ok, 'قراءة وصفاتك', s?.list ? `${s.list.count} وصفة` : undefined)}

@@ -106,9 +106,9 @@ export function validate(p: LooseParams): Issue[] {
   // dose
   if (!isNum(p.doseG)) err('doseG', 'كمية البن ناقصة.');
   else if (p.doseG < SAFE.doseG.min || p.doseG > SAFE.doseG.max)
-    err('doseG', `كمية البن ${p.doseG} غ خارج ما يقبله الجهاز (${SAFE.doseG.min}–${SAFE.doseG.max} غ).`);
+    err('doseG', `كمية البن \u200E${p.doseG} g خارج ما يقبله الجهاز (${SAFE.doseG.min}–\u200E${SAFE.doseG.max} g).`);
   else if (p.doseG > SAFE.dripperDoseG)
-    warn('doseG', `${p.doseG} غ أكثر من توصية xBloom للقمع (${SAFE.dripperDoseG} غ) — انتبه لامتلاء القمع.`);
+    warn('doseG', `\u200E${p.doseG} g أكثر من توصية xBloom للقمع (\u200E${SAFE.dripperDoseG} g) — انتبه لامتلاء القمع.`);
 
   // water
   if (!isNum(p.brewWaterMl) || p.brewWaterMl <= 0) err('brewWaterMl', 'كمية ماء التحضير ناقصة.');
@@ -133,9 +133,9 @@ export function validate(p: LooseParams): Issue[] {
     const n = i + 1;
     if (!isNum(x?.volumeMl) || x.volumeMl <= 0) err(f('volumeMl'), `الصبة ${n}: الكمية ناقصة.`);
     else {
-      if (x.volumeMl < SAFE.minPourMl) warn(f('volumeMl'), `الصبة ${n}: ${x.volumeMl} مل صغيرة جدًا.`);
+      if (x.volumeMl < SAFE.minPourMl) warn(f('volumeMl'), `الصبة ${n}: \u200E${x.volumeMl} ml صغيرة جدًا.`);
       if (isNum(p.doseG) && x.volumeMl > p.doseG * SAFE.pourWarnPerGram)
-        warn(f('volumeMl'), `الصبة ${n}: ${x.volumeMl} مل كبيرة لجرعة ${p.doseG} غ وقد ترفع الماء في القمع. زمن التصريف يعتمد على البن والفلتر ولا يمكن ضمانه.`,
+        warn(f('volumeMl'), `الصبة ${n}: \u200E${x.volumeMl} ml كبيرة لجرعة \u200E${p.doseG} g وقد ترفع الماء في القمع. زمن التصريف يعتمد على البن والفلتر ولا يمكن ضمانه.`,
           `قسّمها إلى صبتين.`);
     }
     if (!isNum(x?.temperatureC)) err(f('temperatureC'), `الصبة ${n}: الحرارة ناقصة.`);
@@ -151,8 +151,8 @@ export function validate(p: LooseParams): Issue[] {
   if (isNum(p.brewWaterMl) && pours.length && pours.every(x => isNum(x?.volumeMl))) {
     const { pourTotalMl } = compute(p as unknown as RecipeParams);
     if (Math.abs(pourTotalMl - p.brewWaterMl) > 0.5)
-      err('pours', `مجموع الصبات ${pourTotalMl} مل لا يساوي ماء التحضير ${p.brewWaterMl} مل.`,
-        `عدّل الصبة الأخيرة بـ ${round1(p.brewWaterMl - pourTotalMl)} مل أو غيّر ماء التحضير إلى ${pourTotalMl}.`);
+      err('pours', `مجموع الصبات \u200E${pourTotalMl} ml لا يساوي ماء التحضير \u200E${p.brewWaterMl} ml.`,
+        `عدّل الصبة الأخيرة بـ \u200E${round1(p.brewWaterMl - pourTotalMl)} ml أو غيّر ماء التحضير إلى ${pourTotalMl}.`);
   }
   if (isNum(p.doseG) && isNum(p.brewWaterMl) && p.doseG > 0) {
     // iced is judged on the whole cup (hot water + ice); the hot water alone is meant to be short
