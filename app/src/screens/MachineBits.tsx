@@ -64,7 +64,7 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 1300, box, live = true }: {
+export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 2000, box, live = true }: {
   target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number;
   box?: boolean;   // the prep page's calm version: one number, the target under it, two small buttons (colour follows beans / ice)
   live?: boolean;  // false while the step is closing: nothing may auto-confirm any more
