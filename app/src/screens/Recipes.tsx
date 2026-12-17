@@ -11,7 +11,7 @@ import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
 import { cupMl, derive, iceShareOf } from '../domain/brew';
-import { OriginLine } from '../ui/Origin';
+import { OriginBadge, OriginLine } from '../ui/Origin';
 import { Thumb } from './Coffees';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
@@ -138,11 +138,11 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
       <div className="body">
         <div className="title-row"><span className="title" dir="auto">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
-        <div className="meta">{coffee ? <><OriginLine c={coffee} size={13} /><span className="ellipsis" dir="auto">{[showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name}</span></> : <span className="ellipsis">بدون محصول</span>}
+        <div className="meta"><span className="ellipsis" dir="auto">{coffee ? ([showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name) : 'بدون محصول'}</span>
           {!p && r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
         {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
       </div>
-      {v && !onOpen && <button type="button" className="quick-brew" aria-label={`حضّر ${r.title}`} onClick={e => { e.stopPropagation(); go(`brew?recipe=${r.id}`); }}><I.Dripper size={20} /></button>}
+      {coffee && <OriginBadge c={coffee} />}
       <TasteDots by={by} />
     </div>
   );

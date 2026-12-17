@@ -1038,3 +1038,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 
 .rcard .body { gap: 5px; } .rcard .title-row { margin-bottom: 1px; }
 .wz-rec-l .rcard { margin-bottom: 0; animation: rise .5s var(--ease) backwards; }
+
+/* recipe card: the origin is a big flag + name in the end column (no quick-brew button) */
+.rcard { grid-template-columns: 46px 1fr 64px; }
+.rcard > .taste-row { grid-column: 1 / 3; }
+.origin-badge { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 64px; min-width: 0; }
+.origin-badge img, .origin-badge .ob-none { width: 58px; height: 38px; border-radius: 7px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0,0,0,.12); display: block; background: var(--sand); }
+.origin-badge small { max-width: 64px; font-size: 12px; font-weight: 600; color: var(--text-2); line-height: 1.2; text-align: center; }

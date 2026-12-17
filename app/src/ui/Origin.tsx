@@ -20,3 +20,15 @@ export function OriginLine({ c, size = 20 }: { c: C; size?: number }) {
   if (c.country?.trim()) return <span className="origin"><b className="ellipsis">{c.country.trim()}</b></span>;
   return <span className="origin unknown"><span className="ellipsis">المنشأ غير محدد</span></span>;
 }
+
+/** The origin as a big flag with its Arabic name under it: the end column of a recipe card (same height as the card's own two rows). */
+export function OriginBadge({ c }: { c: C }) {
+  const o = originOf(c);
+  const name = o?.ar ?? c.country?.trim();
+  const url = o ? flagUrl(o.code) : undefined;
+  if (!url && !name) return null;
+  return <div className="origin-badge" aria-label={name ? `المنشأ: ${name}` : undefined}>
+    {url ? <img src={url} alt="" loading="lazy" /> : <span className="ob-none" />}
+    {name && <small className="ellipsis">{name}</small>}
+  </div>;
+}
