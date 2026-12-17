@@ -815,5 +815,5 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-cof-m i { font-style: normal; }
 .bp-cof.is-hot { background: var(--hot-bg); } .bp-cof.is-hot:not([aria-checked="true"]) { border-color: #EBCFC0; }
 .bp-cof.is-iced { background: var(--cold-bg); } .bp-cof.is-iced:not([aria-checked="true"]) { border-color: #C9DCEB; }
-.bp-cof.is-hot .thumb, .bp-cof.is-iced .thumb { background: rgba(255,255,255,.55); }
+.bp-cof.is-hot .thumb:not(.has-photo), .bp-cof.is-iced .thumb:not(.has-photo) { background-color: rgba(255,255,255,.55); }
 .bp-cof.is-hot .bp-cof-m em, .bp-cof.is-iced .bp-cof-m em { background: rgba(255,255,255,.75); }
