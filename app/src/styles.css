@@ -1035,3 +1035,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 
 .mw { font-weight: 700; } .mw.h { color: var(--hot); } .mw.c { color: var(--cold); }
 .chip.hot:not([aria-pressed="true"]) { color: var(--hot); border-color: color-mix(in srgb, var(--hot) 40%, transparent); } .chip.iced:not([aria-pressed="true"]) { color: var(--cold); border-color: color-mix(in srgb, var(--cold) 40%, transparent); }
+
+.rcard .body { gap: 5px; } .rcard .title-row { margin-bottom: 1px; }
+.wz-rec-l .rcard { margin-bottom: 0; animation: rise .5s var(--ease) backwards; }

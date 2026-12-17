@@ -3,7 +3,6 @@ import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
 import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, suggestCoffee } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
-import type { Coffee } from '../lib/supabase';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
 import { looksLikeCoffee } from '../domain/coffeeParse';
@@ -21,7 +20,7 @@ import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
+import { OurRow, RecipeCard, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { CreatePanel, PourBars, type CreateDraft } from './Create';
 import { useAutoConnect } from './MachineBits';
 import { CoffeeFlow, Cta, Dock, WzHead, reducedMotion } from './wizard';
@@ -492,12 +491,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // ───── pieces of the pages ─────
   const recentBrews = useMemo(() => {
     if (!d.uid) return [];
-    const seen = new Set<string>(), out: { id: string; coffee: Coffee; title: string; mode: 'hot' | 'iced' }[] = [];
+    const seen = new Set<string>(), out: { id: string; recipe: Recipe }[] = [];
     for (const b of [...d.brews].filter(x => x.created_by === d.uid && x.status !== 'cancelled').sort((x, y) => y.created_at.localeCompare(x.created_at))) {
       const r = d.recipes.find(x => x.id === b.recipe_id); const cf = r?.coffee_id ? d.coffees.find(c => c.id === r.coffee_id && !c.archived_at) : undefined;
       if (!r || !cf) continue;
       const key = `${cf.id}|${r.mode}|${r.title}`; if (seen.has(key)) continue; seen.add(key);
-      out.push({ id: b.id, coffee: cf, title: r.title, mode: r.mode === 'iced' ? 'iced' : 'hot' });
+      out.push({ id: b.id, recipe: r });
       if (out.length >= 3) break;
     }
     return out;
@@ -714,9 +713,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
           <div className="wz-addrow"><button type="button" className="link-btn" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول جديد</button></div>
           {recentBrews.length > 0 && <div className="wz-rec">
-            <small>آخر ما حضّرته</small>
-            <div className="wz-rec-l">{recentBrews.map((x, i) => <button key={x.id} type="button" className={`wz-chip ${x.mode === 'iced' ? 'c' : 'h'}`} style={{ ['--i' as string]: i }} onClick={() => go(`brew?rebrew=${x.id}&go=1`)}>
-              <span className="grow"><b dir="auto">{baseName(x.coffee.name)}</b><small dir="auto">{shortTitle(x.title)}</small></span><em>{modeWord(x.mode)}</em></button>)}</div>
+            <small>آخر الوصفات</small>
+            <div className="wz-rec-l">{recentBrews.map(x => <RecipeCard key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
           </div>}
         </>)}
 

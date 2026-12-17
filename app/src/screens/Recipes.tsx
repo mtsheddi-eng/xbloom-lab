@@ -121,7 +121,7 @@ export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boo
   </button>;
 }
 
-export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
+export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOpen?: () => void }) {
   const d = useStore();
   const v = useVersion(r);
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
@@ -130,8 +130,9 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
   const p = v?.params;
   const iced = r.mode === 'iced';
   const showName = coffee && !r.title.startsWith(baseName(coffee.name)); // no coffee name twice
+  const open = onOpen ?? (() => go(`recipe/${r.id}`));
   return (
-    <div className={`rcard${iced ? ' is-iced' : r.kind === 'link_only' ? '' : ' is-hot'}`} role="link" tabIndex={0} onClick={() => go(`recipe/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') go(`recipe/${r.id}`); }}>
+    <div className={`rcard${iced ? ' is-iced' : r.kind === 'link_only' ? '' : ' is-hot'}`} role="link" tabIndex={0} onClick={() => open()} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
       <div className="rc-thumb" role="img" aria-label={r.kind === 'link_only' ? 'رابط' : iced ? 'بارد' : 'حار'}>
         <Thumb c={coffee} size="xs" />
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
@@ -141,7 +142,7 @@ export function RecipeCard({ r, hint }: { r: Recipe; hint?: string }) {
           {!p && r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
         {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
       </div>
-      {v && <button type="button" className="quick-brew" aria-label={`حضّر ${r.title}`} onClick={e => { e.stopPropagation(); go(`brew?recipe=${r.id}`); }}><I.Dripper size={20} /></button>}
+      {v && !onOpen && <button type="button" className="quick-brew" aria-label={`حضّر ${r.title}`} onClick={e => { e.stopPropagation(); go(`brew?recipe=${r.id}`); }}><I.Dripper size={20} /></button>}
       <TasteDots by={by} />
     </div>
   );
