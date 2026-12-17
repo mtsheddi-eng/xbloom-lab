@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
-import { Avatar, avatarKeyOf, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, ModeWord, avatarKeyOf, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
 import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
@@ -119,7 +119,7 @@ export function SettingsScreen() {
       </div>
     </details>
     <details className="card set">
-      <summary><b>تفضيلات التحضير</b><span className="set-sum">{d.prefs.mode === 'iced' ? 'أفضّل البارد' : 'أفضّل الحار'}</span><I.Chevron size={18} /></summary>
+      <summary><b>تفضيلات التحضير</b><span className="set-sum">{d.prefs.mode === 'iced' ? <>أفضّل <ModeWord m="iced" /></> : <>أفضّل <ModeWord m="hot" /></>}</span><I.Chevron size={18} /></summary>
       <div className="stack set-body">
 
       <div className="muted small">أفضّل عادةً</div>

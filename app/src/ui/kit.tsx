@@ -170,3 +170,6 @@ export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }
   }, [v]);
   return <>{shown}</>;
 }
+
+/** «حار» in red / «بارد» in blue — wherever a recipe's mode is written */
+export const ModeWord = ({ m, text }: { m: string; text?: string }) => <b className={`mw ${m === 'iced' ? 'c' : 'h'}`}>{text ?? (m === 'iced' ? 'بارد' : 'حار')}</b>;

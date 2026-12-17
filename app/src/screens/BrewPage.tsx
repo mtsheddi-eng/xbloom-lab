@@ -581,8 +581,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   /** «اصنع وصفتك بنفسك»: amounts, hot / iced (with the cold split), strength + taste, and the details of pours and grind */
   const ownUi = (<>
-    {modified && (visitEdit || !fromMemo) && <div className="bp-sub">معدّلة لهذا التحضير فقط<button type="button" className="link-btn" onClick={resetAll}>ارجع للأصل</button></div>}
-    {modified && !visitEdit && fromMemo && <div className="bp-sub">من آخر تحضير لك لهذا المحصول<button type="button" className="link-btn" onClick={resetAll}>ارجع للمقترحة</button></div>}
     <div className="bp-sec">
       <div className={`bp-mode wide ${brewMode === 'iced' ? 'is-iced' : 'is-hot'}`} role="radiogroup" aria-label="حار أو بارد">
         <button type="button" className="m-hot" role="radio" aria-checked={brewMode === 'hot'} onClick={() => { touch('mode'); setBrewMode('hot'); }}>حار</button>
@@ -624,6 +622,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       <button type="button" className="bp-facts" onClick={() => setDetailsOpen(true)}><span className="bp-facts-t"><b>الصبات والطحنة</b><small>{facts}</small></span><I.Chevron size={16} /></button>
       {pasted?.partial && kind === 'pasted' && <small className="bp-note">هذه التجربة قديمة وما سجّلت كل إعداداتها، فأعدناها من الكميات والطحنة المسجّلة. قد تختلف صباتها عن الأصل.</small>}
     </div>}
+
+    <div className={`bp-reset${modified ? ' on' : ''}`}><button type="button" tabIndex={modified ? 0 : -1} aria-hidden={!modified} onClick={resetAll}><I.Undo size={16} />{!visitEdit && fromMemo ? 'ارجع للمقترحة' : 'ارجع للأصل'}</button></div>
 
     {pasted && pasted.kind !== 'brew' && pasted.kind !== 'created' && <div className="bp-sec"><div className="bp-pasted"><I.Check size={18} /><span className="grow">{pasted.kind === 'link' ? 'وصفة من رابط xBloom' : 'وصفة من مساعدك'}</span>
       <button type="button" className="link-btn" onClick={() => { baseTouched.current = true; setPasted(null); setDoseUser(null); }}>إزالة</button></div></div>}

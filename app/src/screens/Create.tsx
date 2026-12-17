@@ -9,6 +9,7 @@ import { PATTERN_AR, SAFE } from '../domain/recipe';
 import type { Goal } from '../domain/refEngine';
 import type { Creation } from '../domain/create';
 import { Stepper, TASTE_TILES } from './BrewBits';
+import { ModeWord } from '../ui/kit';
 
 export type CreateDraft = { mode: 'hot' | 'iced'; doseG: number; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number };
 
@@ -69,7 +70,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
             onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onUse(c); } }}>
             <div className="cr-c1"><b dir="auto">{titleOf(c)}</b>
               <span className="cr-tags">{lab && <i>الأنسب</i>}<i className="g">{c.existingRecipeId ? 'محفوظة' : 'مبتكرة'}</i>{sel && <i className="ck"><I.Check size={13} /></i>}</span></div>
-            <div className="cr-c2">{p.mode === 'iced' ? 'بارد' : 'حار'} · {p.doseG} غ · {cupMl(p)} مل{p.mode === 'iced' ? ` · ثلج ${p.iceG} غ` : ''}</div>
+            <div className="cr-c2"><ModeWord m={p.mode} /> · {p.doseG} غ · {cupMl(p)} مل{p.mode === 'iced' ? ` · ثلج ${p.iceG} غ` : ''}</div>
             <PourBars pours={p.pours.map(x => x.volumeMl)} />
             <div className="cr-c3">{facts(c)}</div>
             {why.length > 0 && <ul className="cr-why">{why.map(r => <li key={r}>{r}</li>)}</ul>}

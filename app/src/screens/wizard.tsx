@@ -60,8 +60,10 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
   const paint = useCallback(() => {
     const el = box.current; if (!el) return;
     const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, still = reducedMotion();
-    el.querySelectorAll<HTMLElement>('.wz-cf').forEach(c => {
-      const b = c.getBoundingClientRect(), a = Math.max(-2, Math.min(2, (b.left + b.width / 2 - cx) / Math.max(1, b.width * .95))), k = Math.min(1, Math.abs(a));
+    const cards = Array.from(el.querySelectorAll<HTMLElement>('.wz-cf'));
+    const rects = cards.map(c => c.getBoundingClientRect());   // all reads first, then all writes: no layout thrash
+    cards.forEach((c, i) => {
+      const b = rects[i], a = Math.max(-2, Math.min(2, (b.left + b.width / 2 - cx) / Math.max(1, b.width * .95))), k = Math.min(1, Math.abs(a));
       const inner = c.firstElementChild as HTMLElement | null; if (!inner) return;
       inner.style.transform = still ? '' : `perspective(700px) rotateY(${(-a * 26).toFixed(1)}deg) scale(${(1 - k * .2).toFixed(3)})`;
       inner.style.opacity = String((1 - k * .5).toFixed(2));

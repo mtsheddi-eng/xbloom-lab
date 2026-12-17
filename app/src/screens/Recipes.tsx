@@ -6,7 +6,7 @@ import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, ModeWord, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
@@ -116,7 +116,7 @@ export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boo
   return <button role="radio" aria-checked={on} className={`pick-row ${on ? 'on' : ''}`} onClick={onPick}>
     <span className="dot" /><span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{r.title}</b>
       {cf && <span className="small muted ellipsis" dir="auto">{cf.name}{cf.roaster ? ` · ${cf.roaster}` : ''}</span>}
-      {pv && <span className="small"><span className="num">{pv.doseG}</span> غ · <span className="num">{cupMl(pv)}</span> مل · {pv.mode === 'iced' ? 'بارد' : 'حار'}</span>}
+      {pv && <span className="small"><span className="num">{pv.doseG}</span> غ · <span className="num">{cupMl(pv)}</span> مل · <ModeWord m={pv.mode} /></span>}
       {note && <span className="small muted">{note}</span>}</span>
   </button>;
 }
