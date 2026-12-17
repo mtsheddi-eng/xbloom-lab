@@ -63,3 +63,5 @@
 - الوحدات: غ→g و مل→ml في كل العرض. نص التصدير/الاستيراد (`domain/format.ts`, parse) يبقى بالعربي لأن المحلل يقرأه. الأرقام مع الوحدة داخل `<bdi dir="ltr">` أو `\u200E` حتى ما ينقلب الترتيب.
 - اختبار الحركة: شغّل `MOTION=1` مع qa (سياق reduce في الاختبار يوقف الترانزيشن).
 - شريط المحاصيل/الوصفات (`centerIn` في wizard.tsx): التوسيط يتم داخل الشريط نفسه (مو `scrollIntoView` اللي كان يحرك الصفحة كلها)، وفوري خلال أول 1.2 ث من فتح الصفحة؛ الحركة الناعمة فقط بعد ما يختار المستخدم.
+
+- Round «تصور ٦»: progress chips (`.wz-steps`) are 34px pills with names inside (done = pale green + check, current = green gradient); `.wz-cfs` lowered 44px (card size unchanged); «آخر الوصفات» = 3 small tiles `.rt` (flag, name, حار/بارد + dose, 4px edge stripe, opens `rebrew … go=1`); prep hero = «يلا نبدأ نجهز الوصفة» between two double rules (`.pp-hero`, blue when iced); scale box gap to screen edge = gap to the timeline line (`.pp-x:has(.sbox)`).

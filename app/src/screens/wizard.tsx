@@ -17,7 +17,7 @@ export const STEP_NAMES = ['المحصول', 'الطريقة', 'الوصفة', '
 /** 5 steps; the current one is filled, the ones before it are done */
 export function StepsBar({ n }: { n: number }) {
   return <div className="wz-steps" role="img" aria-label={`الخطوة ${n} من 5: ${STEP_NAMES[n - 1]}`}>
-    {STEP_NAMES.map((t, i) => <span key={t} className={i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}><i /><em>{t}</em></span>)}
+    {STEP_NAMES.map((t, i) => <span key={t} className={i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}>{i + 1 < n && <svg viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.4l2.3 2.3 4.7-5" /></svg>}<em>{t}</em></span>)}
   </div>;
 }
 

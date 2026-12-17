@@ -133,11 +133,11 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <div className="pp-hero">
+        {page && <div className={`pp-hero${P.mode === 'iced' ? ' ice' : ''}`}>
           {P.mode === 'iced'
             ? <svg viewBox="0 0 64 64" aria-hidden><path d="M16 12h32l-4 44H20z" fill="#D5E4F1" /><path d="M18 26h28l-1.6 30H19.6z" fill="#BCD3E6" /><rect x="22" y="30" width="12" height="12" rx="3" fill="#EAF2F9" transform="rotate(-8 28 36)" /><rect x="33" y="38" width="11" height="11" rx="3" fill="#EAF2F9" transform="rotate(10 38 43)" /><path d="M40 4l-6 22" stroke="#C9B58E" strokeWidth="3" strokeLinecap="round" /></svg>
             : <svg viewBox="0 0 64 64" aria-hidden><path className="steam" d="M24 10c-3 4 3 6 0 10M34 8c-3 4 3 6 0 10M44 10c-3 4 3 6 0 10" stroke="#D9CBB2" strokeWidth="2.4" fill="none" strokeLinecap="round" /><path d="M12 28h36v10a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill="#E6D8BC" /><path d="M48 31h4a6 6 0 0 1 0 12h-5" stroke="#E6D8BC" strokeWidth="3.4" fill="none" strokeLinecap="round" /><rect x="8" y="55" width="44" height="3.5" rx="1.7" fill="#EADFC9" /></svg>}
-          <h2>يلا نبدأ التحضير</h2>
+          <h2>يلا نبدأ نجهز الوصفة</h2>
         </div>}
         {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}

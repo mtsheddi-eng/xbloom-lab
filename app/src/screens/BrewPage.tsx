@@ -20,7 +20,7 @@ import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, RecipeCard, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
+import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { CreatePanel, PourBars, type CreateDraft } from './Create';
 import { useAutoConnect } from './MachineBits';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
@@ -56,6 +56,21 @@ const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 /** «حضّر»: coffee, amounts, hot/iced, strength + taste, then one small line for the recipe in use. Every brew is logged as an experiment
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
 /** `saveOnly` (from «وصفاتنا ← + وصفة»): the same page, but the button creates the recipe (with a name) in the library instead of brewing it. */
+/** a small tile for «آخر الوصفات»: flag, coffee name, mode word + dose; the edge stripe shows hot/cold */
+function RecentTile({ r, onOpen }: { r: Recipe; onOpen: () => void }) {
+  const d = useStore();
+  const v = useVersion(r);
+  const c = d.coffees.find(x => x.id === r.coffee_id);
+  const o = c ? originOf(c) : null;
+  const iced = r.mode === 'iced';
+  const dose = v?.params?.doseG;
+  return <button type="button" className={`rt ${iced ? 'cold' : 'hot'}`} onClick={onOpen}>
+    {o ? <Flag code={o.code} size={26} /> : <span className="rt-nf" />}
+    <b dir="auto">{c?.name ?? r.title}</b>
+    <span className="rt-m"><em>{iced ? 'بارد' : 'حار'}</em>{dose != null && <> · <bdi dir="ltr">{dose} g</bdi></>}</span>
+  </button>;
+}
+
 export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, autoConfirm }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; autoConfirm?: boolean }) {
   const d = useStore();
   const toast = useToast();
@@ -709,7 +724,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           <div className="wz-addrow"><button type="button" className="link-btn" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول جديد</button></div>
           {recentBrews.length > 0 && <div className="wz-rec">
             <small>آخر الوصفات</small>
-            <div className={`wz-rec-l${recentBrews.length > 1 ? ' sc' : ''}`}>{recentBrews.map(x => <RecipeCard key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
+            <div className="wz-rec-t">{recentBrews.map(x => <RecentTile key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
           </div>}
           <div className="wz-pad" aria-hidden />
         </>)}
