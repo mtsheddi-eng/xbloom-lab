@@ -136,7 +136,25 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   const coffees = useMemo(() => coffeesByRecentUse(d), [d.brews, d.recipes, d.coffees]);   // eslint-disable-line react-hooks/exhaustive-deps
   const coffeeObj = coffees.find(x => x.id === coffee);
-  useEffect(() => { stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: coffeeTouched.current ? 'smooth' : 'auto' }); }, [coffee]);
+  // the strip has two tabs: «آخر المحاصيل» and «آخر الوصفات» (same cards; a recipe card = its coffee's picture + the recipe's name). The last tab is remembered.
+  const [stripTab, setStripTab] = useState<'coffees' | 'recipes'>(() => { try { return localStorage.getItem('bp-strip-tab') === 'recipes' ? 'recipes' : 'coffees'; } catch { return 'coffees'; } });
+  const setTab = (t: 'coffees' | 'recipes') => { setStripTab(t); try { localStorage.setItem('bp-strip-tab', t); } catch { /* private mode */ } };
+  const recentRecipes = useMemo(() => {
+    const last = new Map<string, string>();
+    for (const b of d.brews) if (b.status !== 'cancelled' && (last.get(b.recipe_id) ?? '') < b.created_at) last.set(b.recipe_id, b.created_at);
+    const liveCoffee = new Set(coffees.map(c => c.id));
+    return d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.kind === 'structured' && r.current_version_id && r.coffee_id && liveCoffee.has(r.coffee_id))
+      .sort((a, b) => (last.get(b.id) ?? '').localeCompare(last.get(a.id) ?? '') || (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)).slice(0, 24);
+  }, [d.recipes, d.brews, coffees]);
+  const recipePicked = useRef(false);
+  /** a recipe card: switches to its coffee, mode and the recipe itself; everything below follows it at once */
+  const pickRecipe = (r: Recipe) => {
+    const v = d.versions.find(x => x.id === r.current_version_id); if (!v || !r.coffee_id) return;
+    recipePicked.current = true; touched.current = new Set(ALL); baseTouched.current = true; interacted.current = true; coffeeTouched.current = false;
+    setCoffee(r.coffee_id); setBrewMode(v.params.mode); setPickId(r.id); setPasted(null); setForceRef(false); setOv(null); setDraft(null); setIceFill(null); setNameEdit('');
+    setDoseUser(null); setCupUser(null); setIceShareUser(null); setStrength(0); setGoal('متوازنة');
+  };
+  useEffect(() => { stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: coffeeTouched.current ? 'smooth' : 'auto' }); }, [coffee, pickId, stripTab]);
 
   // saved recipes: this coffee's first (ranked for me), every other one reachable from «غيّرها»
   const ours = useMemo(() => !saveOnly && coffee && d.uid ? rankRecipesForCoffee(d, d.uid, coffee, brewMode).filter(x => x.recipe.current_version_id) : [],
@@ -462,14 +480,25 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       : <div className="topbar bp-head"><I.Dripper size={30} className="bp-head-art" /><h1>حضّر</h1></div>}
 
     <div className="bp-sec bp-first">
-      <span className="bp-lbl">آخر المحاصيل</span>
-      <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="المحصول" ref={stripRef}>
-        {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => { coffeeTouched.current = true; setCoffee(cf.id); }}>
+      <div className="bp-tabs" role="tablist"><button type="button" role="tab" aria-selected={stripTab === 'coffees'} onClick={() => setTab('coffees')}>آخر المحاصيل</button>
+        {!saveOnly && <button type="button" role="tab" aria-selected={stripTab === 'recipes'} onClick={() => setTab('recipes')}>آخر الوصفات</button>}</div>
+      {(stripTab === 'recipes' && !saveOnly)
+        ? <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="الوصفة" ref={stripRef}>
+          {recentRecipes.map(r => { const cf = coffees.find(c => c.id === r.coffee_id)!; const v = d.versions.find(x => x.id === r.current_version_id)!; const ice = v.params.mode === 'iced';
+            const parts = r.title.split(/\s[—–-]\s/); const one = parts.length < 2;
+            return <button key={r.id} type="button" role="radio" aria-checked={kind === 'ours' && oursRec?.id === r.id} className="bp-cof" onClick={() => pickRecipe(r)}>
+              <Thumb c={cf} size="xs" />
+              {one ? <span dir="auto">{r.title}</span> : <span className="bp-cof-n" dir="auto"><b>{parts[0]}</b><b>{parts.slice(1).join(' — ')}</b></span>}
+              <small className="bp-cof-m"><em className={ice ? 'c' : 'h'}>{ice ? 'بارد' : 'حار'}</em><i className="num">{v.params.doseG} غ</i></small></button>; })}
+          {recentRecipes.length === 0 && <span className="small muted" style={{ padding: '14px 4px' }}>ما فيه وصفات محفوظة بعد.</span>}
+        </div>
+        : <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="المحصول" ref={stripRef}>
+        {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => { if (recipePicked.current) { recipePicked.current = false; touched.current = new Set(); } coffeeTouched.current = true; setCoffee(cf.id); }}>
           <Thumb c={cf} size="xs" /><span dir="auto">{baseName(cf.name)}</span>
           <small className="bp-cof-o">{o ? <><Flag code={o.code} size={14} /><em>{o.ar}</em></> : cf.country?.trim() ? <em>{cf.country.trim()}</em> : null}</small></button>; })}
         {saveOnly && coffee && <button type="button" className="bp-cof add" onClick={() => { coffeeTouched.current = true; setCoffee(''); }}><I.Minus size={20} /><span>بدون محصول</span></button>}
         <button type="button" className="bp-cof add" onClick={() => setNewCoffee('')}><I.Plus size={20} /><span>{coffees.length ? 'جديد' : 'أضف محصولك'}</span></button>
-      </div>
+      </div>}
     </div>
 
     <div className="bp-sec">

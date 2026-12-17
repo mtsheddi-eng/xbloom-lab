@@ -803,3 +803,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .lcd.high .lcd-num, .lcd.high .lcd-line { color: #F08A7A; text-shadow: 0 0 14px rgba(235,90,70,.55); } .lcd.high .leds i.on { background: #E5604F; box-shadow: 0 0 6px rgba(235,90,70,.7); }
 :root { --rinse-bg: #EAF1F8; --rinse-bd: #C3D6E8; --rinse-ink: #2F5F8C; --rinse-ic: #406E97; --rinse-sub: #4c7aa6; }
 @media (max-height: 740px) { .journey { display: none; } }
+/* brew page strip tabs + recipe cards */
+.bp-tabs { display: flex; background: var(--sand-2); border-radius: 14px; padding: 4px; gap: 4px; }
+.bp-tabs button { flex: 1; border: 0; border-radius: 11px; padding: 8px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--text-2); background: none; cursor: pointer; }
+.bp-tabs button[aria-selected="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(64,49,40,.18); }
+.bp-cof .bp-cof-n { display: flex; flex-direction: column; gap: 1px; min-height: 2.7em; width: 100%; }
+.bp-cof .bp-cof-n b { display: block; font-weight: 500; font-size: 12.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.bp-cof[aria-checked="true"] .bp-cof-n b:last-child { font-weight: 700; }
+.bp-cof small.bp-cof-m { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 16px; font-size: 11px; color: var(--text-2); }
+.bp-cof-m em { font-style: normal; font-weight: 700; border-radius: 99px; padding: 0 8px; } .bp-cof-m em.h { background: var(--hot-bg); color: var(--hot); } .bp-cof-m em.c { background: var(--cold-bg); color: var(--cold); }
+.bp-cof-m i { font-style: normal; }
