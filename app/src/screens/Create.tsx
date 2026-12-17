@@ -65,17 +65,17 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
     {!items.length ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول أولًا.</span></div> : <>
       <small className="bp-lbl">{items.length} {items.length === 1 ? 'وصفة مناسبة' : 'وصفات مناسبة'}</small>
       <div className="cr-list" key={`${draft.mode}|${draft.doseG}|${draft.cupMl ?? ''}|${draft.strength}|${draft.goal}`}>
-        {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const why = whyOf(c); const sel = picked === id, dim = !!picked && !sel;
-          return <div key={id} role="button" tabIndex={0} className={`cr-card${lab ? ' best' : ''}${sel ? ' sel' : ''}${dim ? ' dim' : ''}`} style={{ ['--i' as string]: ci }} onClick={() => onUse(c)}
+        {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const why = whyOf(c); const sel = picked === id;
+          return <div key={id} role="button" tabIndex={0} className={`cr-card${lab ? ' best' : ''}${sel ? ' sel' : ''}`} style={{ ['--i' as string]: ci }} onClick={() => onUse(c)}
             onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onUse(c); } }}>
             <div className="cr-c1"><b dir="auto">{titleOf(c)}</b>
-              <span className="cr-tags">{lab && <i>الأنسب</i>}<i className="g">{c.existingRecipeId ? 'محفوظة' : 'مبتكرة'}</i>{sel && <i className="ck"><I.Check size={13} /></i>}</span></div>
+              <span className="cr-tags">{lab && <i>الأنسب</i>}<i className="g">{c.existingRecipeId ? 'محفوظة' : 'مبتكرة'}</i></span></div>
             <div className="cr-c2"><ModeWord m={p.mode} /> · {p.doseG} غ · {cupMl(p)} مل{p.mode === 'iced' ? ` · ثلج ${p.iceG} غ` : ''}</div>
             <PourBars pours={p.pours.map(x => x.volumeMl)} />
-            <div className="cr-c3">{facts(c)}</div>
-            {why.length > 0 && <ul className="cr-why">{why.map(r => <li key={r}>{r}</li>)}</ul>}
-            <button type="button" className="cr-more" aria-expanded={more === id} onClick={e => { e.stopPropagation(); setMore(m => m === id ? null : id); }}>التفاصيل والمصادر</button>
+            <button type="button" className={`cr-more${more === id ? ' open' : ''}`} aria-expanded={more === id} onClick={e => { e.stopPropagation(); setMore(m => m === id ? null : id); }}>معلومات زيادة عن الوصفة<I.Chevron size={14} /></button>
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
+              <div className="cr-c3">{facts(c)}</div>
+              {why.length > 0 && <ul className="cr-why">{why.map(r => <li key={r}>{r}</li>)}</ul>}
               <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k} className="num">{x.volumeMl} مل · {x.temperatureC}° · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? ` · انتظار ${x.pauseAfterS}ث` : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
               {!lab && c.aim && <div>{c.aim}</div>}
               {c.fromSource.length > 0 && <div><b>كما نُشر:</b><ul className="cr-why">{c.fromSource.map(x => <li key={x}>{x}</li>)}</ul></div>}
@@ -83,6 +83,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
               {c.sources.length > 0 && <div><b>المصادر:</b><ul className="cr-why">{c.sources.map(s => <li key={`${s.by}${s.title}`}>{s.by}{s.via ? ` ${s.via}` : ''}{s.title ? ` — «${s.title}»` : ''}{s.link ? <> · <a href={s.link} target="_blank" rel="noopener noreferrer">الرابط</a></> : null}</li>)}</ul></div>}
               {!c.existingRecipeId && <small className="muted">اقتراح تجريبي، لم يُجرَّب عندكم بعد.</small>}
             </div>}
+            <i className={`pick-dot${sel ? ' on' : ''}`} aria-hidden>{sel && <I.Check size={16} strokeWidth={2.6} />}</i>
           </div>; })}
       </div>
     </>}
