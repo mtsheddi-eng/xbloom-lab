@@ -1062,3 +1062,21 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .wz-mc.hero:disabled { cursor: default; } .wz-mc.hero:disabled:active { transform: none; }
 .wz-mc.dash { justify-content: center; text-align: center; border: 2px dashed #A9A08F; background: rgba(255,253,248,.5); min-height: 80px; }
 .wz-mc.dash > span:not(.wz-mi) { text-align: center; }
+
+/* last recipes: a swipeable strip when there is more than one (the next card peeks at the end side) */
+.wz-rec-l.sc { flex-direction: row; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -18px; padding: 2px 18px 6px; scroll-padding-inline: 18px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wz-rec-l.sc::-webkit-scrollbar { display: none; }
+.wz-rec-l.sc .rcard { flex: 0 0 84%; scroll-snap-align: start; width: auto; min-width: 0; }
+.wz-rec-l.sc .rcard .title, .wz-rec-l.sc .rcard .meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wz-rec-l.sc .rcard .body { min-width: 0; }
+
+/* the four method cards share one size */
+.wz-mc, .wz-mc.hero, .wz-mc.faint, .wz-mc.dash { height: 84px; min-height: 84px; box-sizing: border-box; }
+.wz-mc.hero b { font-size: 18px; }
+
+/* the wizard page keeps its own slide animation while the page's entrance (data-enter) is on, so nothing replays when that flag drops */
+.page[data-enter] > .wz-pg { animation: wz-fwd .38s var(--ease) both; animation-delay: 0s; }
+.page[data-enter] > .wz-pg[data-dir="b"] { animation-name: wz-bwd; }
+.wz-rec-l.sc .rcard { flex-basis: 88%; grid-template-columns: 46px 1fr 54px; }
+.wz-rec-l.sc .origin-badge { width: 54px; } .wz-rec-l.sc .origin-badge img, .wz-rec-l.sc .origin-badge .ob-none { width: 48px; height: 32px; } .wz-rec-l.sc .origin-badge small { max-width: 54px; font-size: 11.5px; }
+.wz-rec-l.sc .rcard .taste-row { flex-wrap: nowrap; }

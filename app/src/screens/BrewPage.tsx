@@ -708,8 +708,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           <div className="wz-addrow"><button type="button" className="link-btn" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول جديد</button></div>
           {recentBrews.length > 0 && <div className="wz-rec">
             <small>آخر الوصفات</small>
-            <div className="wz-rec-l">{recentBrews.map(x => <RecipeCard key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
+            <div className={`wz-rec-l${recentBrews.length > 1 ? ' sc' : ''}`}>{recentBrews.map(x => <RecipeCard key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
           </div>}
+          <div className="wz-pad" aria-hidden />
         </>)}
 
       {!inPre && step === 'method' && <>
