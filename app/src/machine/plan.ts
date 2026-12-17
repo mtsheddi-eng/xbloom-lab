@@ -38,3 +38,14 @@ export function progressOf(P: Pick<RecipeParams, 'pours'>, waterG: number, elaps
     remainingMl: Math.max(0, Math.round((pl.totalMl - waterG) * 10) / 10), remainingS: Math.max(0, Math.round(pl.totalS - elapsedS)),
   };
 }
+
+/** the planned second at which the plan had poured `waterG` (inverse of plannedWaterAt): the real water reading mapped onto the plan's clock */
+export function plannedTimeAtWater(pl: Plan, waterG: number): number {
+  let prev = 0;
+  for (const s of pl.segs) {
+    if (waterG < s.cumMl - 0.5) return s.startS + s.pourS * Math.max(0, (waterG - prev) / Math.max(0.001, s.ml));
+    prev = s.cumMl;
+  }
+  const l = pl.segs[pl.segs.length - 1];
+  return l ? l.startS + l.pourS : 0;
+}

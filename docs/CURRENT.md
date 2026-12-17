@@ -65,3 +65,5 @@
 - شريط المحاصيل/الوصفات (`centerIn` في wizard.tsx): التوسيط يتم داخل الشريط نفسه (مو `scrollIntoView` اللي كان يحرك الصفحة كلها)، وفوري خلال أول 1.2 ث من فتح الصفحة؛ الحركة الناعمة فقط بعد ما يختار المستخدم.
 
 - Round «تصور ٦»: progress chips (`.wz-steps`) are 34px pills with names inside (done = pale green + check, current = green gradient); `.wz-cfs` lowered 44px (card size unchanged); «آخر الوصفات» = 3 small tiles `.rt` (flag, name, حار/بارد + dose, 4px edge stripe, opens `rebrew … go=1`); prep hero = «يلا نبدأ نجهز الوصفة» between two double rules (`.pp-hero`, blue when iced); scale box gap to screen edge = gap to the timeline line (`.pp-x:has(.sbox)`).
+
+- Live brew page: no ✕ (only «إيقاف التحضير» → confirm sheet «متابعة التحضير / إيقاف نهائي»; «إغلاق» only before the machine started); status «القهوة قاعدة تطحن» when state 0x22 after start; fixed-height gauges (units in labels); pour curve always open; remaining time = real water mapped onto the plan clock (`plannedTimeAtWater`, pauses count down), «ينزل الماء» in the ring after the last pour, ring never 100% before finish. No pause/resume command is documented: only cancel (0x47).

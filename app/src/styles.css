@@ -1169,3 +1169,20 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .pp-x:has(.sbox) { margin-inline-start: -5px; }
 .pp-hero.ice h2 { color: #5C7FA0; } .pp-hero.ice::before, .pp-hero.ice::after { border-color: #BFD3E4; }
 .cr-pours { padding-inline-start: 24px; } .cr-pours li { direction: rtl; text-align: start; }
+
+/* live brew page, approved round: no ✕, steady cards, open curve, stop sheet, calmer spacing */
+.lb { gap: 24px; padding-top: calc(env(safe-area-inset-top) + 18px); }
+.lb-top { font-size: 15px; font-weight: 700; color: var(--text-2); margin-bottom: 2px; }
+.lb-stage { gap: 10px; font-size: 30px; line-height: 1.35; } .lb-stage-t { font-weight: 800; } .lb-sub { font-size: 16px; line-height: 1.5; }
+.lb-hero2 { margin: 4px 0; }
+.lb-tdd { font-size: 24px; line-height: 1.3; }
+.lb-gauges .g { flex-direction: column; align-items: stretch; justify-content: space-between; height: 84px; padding: 10px 14px; gap: 0; }
+.lb-gauges .g small { font-size: 13px; } .lb-gauges .g b { font-size: 30px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; text-align: start; font-weight: 800; }
+.lb-gauges .g b em { font-size: 15px; font-weight: 500; font-style: normal; color: var(--text-2); }
+.lb-curve { padding: 10px 12px 8px; } .lb-ct { font-size: 14px; display: block; margin-bottom: 4px; }
+.lb-curve .lb-legend { margin-top: 2px; align-items: center; } .lb-legend .grow { flex: 1; } .lb-legend em { font-style: normal; }
+.lb-ov { position: fixed; inset: 0; z-index: 310; background: rgba(40,30,22,.42); animation: wz-fade .25s var(--ease); }
+.lb-sh { position: fixed; z-index: 311; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; background: #FBF8F1; border-radius: 26px 26px 0 0; padding: 12px 20px calc(env(safe-area-inset-bottom) + 24px); text-align: center; display: flex; flex-direction: column; gap: 10px; animation: rise .3s var(--ease); }
+.lb-gr { display: block; width: 44px; height: 5px; border-radius: 3px; background: #D8CDB8; margin: 0 auto 6px; }
+.lb-sh h3 { margin: 0; font-size: 22px; font-weight: 800; } .lb-sh p { margin: 0 0 8px; font-size: 14.5px; color: var(--text-2); line-height: 1.7; }
+.btn.danger-o { background: #fff; color: #B42318; border: 1.5px solid #D9B3AB; }
