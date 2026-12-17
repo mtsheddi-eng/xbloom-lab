@@ -76,7 +76,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
               <div className="cr-c3">{facts(c)}</div>
               {why.length > 0 && <ul className="cr-why">{why.map(r => <li key={r}>{r}</li>)}</ul>}
-              <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k} className="num">{x.volumeMl} ml · {x.temperatureC}° · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? ` · انتظار ${x.pauseAfterS}ث` : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
+              <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k}><bdi dir="ltr" className="num">{x.volumeMl} ml · {x.temperatureC}°</bdi> · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? <> · انتظار <bdi dir="ltr">{x.pauseAfterS}</bdi>ث</> : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
               {!lab && c.aim && <div>{c.aim}</div>}
               {c.fromSource.length > 0 && <div><b>كما نُشر:</b><ul className="cr-why">{c.fromSource.map(x => <li key={x}>{x}</li>)}</ul></div>}
               {c.derived.length > 0 && <div><b>حسبه المحرك:</b><ul className="cr-why">{c.derived.map(x => <li key={x}>{x}</li>)}</ul></div>}

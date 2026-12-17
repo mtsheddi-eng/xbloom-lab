@@ -1168,3 +1168,4 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .pp-hero svg { width: 40px; height: 40px; } .pp-hero h2 { font-size: 23px; font-weight: 700; color: #8C7556; }
 .pp-x:has(.sbox) { margin-inline-start: -5px; }
 .pp-hero.ice h2 { color: #5C7FA0; } .pp-hero.ice::before, .pp-hero.ice::after { border-color: #BFD3E4; }
+.cr-pours { padding-inline-start: 24px; } .cr-pours li { direction: rtl; text-align: start; }

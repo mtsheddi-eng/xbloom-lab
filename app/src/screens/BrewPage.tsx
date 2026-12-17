@@ -525,9 +525,17 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     <button type="button" className="link-btn" onClick={() => { dir.current = 'b'; setStack(['cof']); }}>تغيير</button></div>;
 
   /** a card was chosen: a ✓ circle on it; the page moves on only when «التالي» is pressed */
-  const choose = (r: Recipe) => { setPicking(r.id); setPickKind('ours'); setChangeOpen(false); pickRecipe(r); };
-  const chooseCreated = (c: Creation) => { setPicking(c.key); setPickKind('created'); useCreated(c); };
-  const goNext = () => { if (!picking || !pickKind) return; wantGo.current = pickKind === 'ours' ? { kind: 'ours', id: picking } : { kind: 'created' }; setGoTick(t => t + 1); };
+  const choose = (r: Recipe) => { wantGo.current = null; setPicking(r.id); setPickKind('ours'); setChangeOpen(false); pickRecipe(r); };
+  const pickedCr = useRef<Creation | null>(null);
+  const chooseCreated = (c: Creation) => { wantGo.current = null; pickedCr.current = c; setPicking(c.key); setPickKind('created'); useCreated(c); };
+  const goNext = () => {
+    if (!picking || !pickKind) return;
+    // a candidate that is really one of our saved recipes continues as that recipe (it is not a pasted one)
+    const sid = pickKind === 'created' ? pickedCr.current?.existingRecipeId : undefined;
+    const saved = sid && d.recipes.some(r => r.id === sid && !r.archived_at) ? sid : null;
+    wantGo.current = saved ? { kind: 'ours', id: saved } : pickKind === 'ours' ? { kind: 'ours', id: picking } : { kind: 'created' };
+    setGoTick(t => t + 1);
+  };
   useEffect(() => {
     const w = wantGo.current; if (!w || busy) return;
     if (w.kind === 'ours') {
@@ -538,7 +546,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     } else {
       if (kind !== 'pasted' || pasted?.kind !== 'created' || !P) return;
       wantGo.current = null; setPicking(null);
-      if (canGo) onGo();
+      if (canGo) onGo(); else if (hasErrors(issues)) toast('هذه الوصفة فيها قيم خارج حدود الجهاز. جرّب وصفة ثانية.', 'err');
     }
   });
 
