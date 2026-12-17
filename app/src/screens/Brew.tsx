@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
 import { useMachine } from '../machine/store';
-import { activeLot, DESCRIPTORS, fmtG, relTime, VERDICT_AR } from '../lib/insights';
+import { activeLot, fmtG, relTime, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
-import { Avatar, Field, Sheet, copyText, go, useToast } from '../ui/kit';
+import { Avatar, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
@@ -225,7 +225,14 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   </>);
 }
 
-/** Personal tasting for a brew. One per person per brew; editing changes only my own. */
+/** What the suggested adjustment is, in two or three words (first thing the person said was off). */
+const tweakLabel = (desc: string[]) =>
+  desc.includes('حامضة بزيادة') ? 'طحنة أنعم' : desc.includes('مرّة') || desc.includes('جفاف') ? 'طحنة أخشن' : desc.includes('خفيفة') || desc.includes('نكهات ضعيفة') ? 'نسبة أقل وطحنة أنعم' : desc.includes('ثقيلة') ? 'نسبة أعلى قليلًا' : null;
+const STAR_V = ['needs_work', 'ok', 'great'] as const;
+const LOW_CHIPS = ['حامضة بزيادة', 'مرّة', 'خفيفة', 'ثقيلة'];
+const HIGH_CHIPS = ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'];
+
+/** Personal tasting for a brew: 3 stars = 3 verdicts. One per person per brew; editing changes only my own. */
 export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => void }) {
   const d = useStore();
   const toast = useToast();
@@ -233,13 +240,25 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
   const other = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id !== d.uid);
   const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? null);
   const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
-  const stars = mine?.stars ?? null; // stars kept for older tastings; verdict + descriptors are enough
+  const stars = mine?.stars ?? null; // legacy column, left as it was
   const [note, setNote] = useState(mine?.note ?? '');
+  const [showNote, setShowNote] = useState(!!mine?.note);
   const [busy, setBusy] = useState(false);
-  const [fix, setFix] = useState<string | null>(null); // after saving a not-great verdict: what we can adjust for them
   const r = d.recipes.find(x => x.id === brew.recipe_id);
+  const n = verdict ? STAR_V.indexOf(verdict) + 1 : 0;
+  const high = verdict === 'great';
+  const label = tweakLabel(desc);
+  const canTweak = !!verdict && !high && !!label && !!feedbackTweak(desc);
+  const addsToLib = high && !!r && r.in_library === false;
 
-  const save = async () => {
+  const pick = (i: number) => {
+    const v = STAR_V[i];
+    setVerdict(v);
+    const keep = v === 'great' ? HIGH_CHIPS : LOW_CHIPS;
+    setDesc(ds => ds.filter(x => keep.includes(x)));
+  };
+
+  const save = async (andTweak: boolean) => {
     if (!verdict) return;
     setBusy(true);
     try {
@@ -249,35 +268,36 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
         : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
       if (error) throw error;
       // an experiment rated «ممتازة» earns its place in «وصفاتنا» by itself
-      if (verdict === 'great' && r && r.in_library === false) { await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا'); }
+      if (addsToLib && r) { await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا'); }
       else { await d.reload(['tastings']); toast('تم حفظ تقييمك'); }
-      const fb = verdict !== 'great' ? feedbackTweak(desc) : null;
-      if (fb) setFix(fb.notes[0]); else onClose();
+      onClose();
+      if (andTweak) go(`recipe/${brew.recipe_id}?improve=1`);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
-  if (fix) return (
-    <Sheet open onClose={onClose} title="نعدّلها لك؟"
-      footer={<div className="row"><button className="btn ghost" onClick={onClose}>لاحقًا</button><button className="btn primary" onClick={() => { onClose(); go(`recipe/${brew.recipe_id}?improve=1`); }}><I.Tune size={18} />عدّلها لي</button></div>}>
-      <div className="stack"><div className="muted small">{r?.title}</div><p style={{ margin: 0 }}>{fix}</p>
-        <p className="muted small" style={{ margin: 0 }}>نفتح لك التعديل المقترح تشوفه قبل الحفظ. الوصفة الأصلية ما تتغير إلا إذا حفظته.</p></div>
-    </Sheet>);
-
   return (
-    <Sheet open onClose={onClose} title="كيف طلعت القهوة؟"
-      footer={<div className="row"><button className="btn ghost" onClick={onClose}>لاحقًا</button><button className="btn primary" disabled={!verdict || busy} onClick={save}>{busy ? <span className="spinner" /> : mine ? 'تحديث تقييمي' : 'حفظ'}</button></div>}>
+    <Sheet open onClose={onClose} title="كيف طلعت القهوة؟">
       <div className="stack">
         <div className="muted small">{r?.title}</div>
-        <div className="pill-verdict">{(['great', 'ok', 'needs_work'] as const).map(v =>
-          <button key={v} aria-pressed={verdict === v} onClick={() => { setVerdict(v); const keep = v === 'great' ? ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'] : DESCRIPTORS.filter(x => !['متوازنة', 'واضحة'].includes(x)); setDesc(ds => ds.filter(x => keep.includes(x))); }}>{v === 'great' ? <I.Star size={20} filled /> : v === 'ok' ? <I.Check size={20} /> : <I.Pencil size={20} />}{VERDICT_AR[v]}</button>)}
+        <div className="rt-stars" role="radiogroup" aria-label="التقييم">
+          {[0, 1, 2].map(i => <button key={i} role="radio" aria-checked={n === i + 1} aria-label={VERDICT_AR[STAR_V[i]]} className={i < n ? 'on' : ''} onClick={() => pick(i)}><I.Star size={52} filled={i < n} /></button>)}
         </div>
+        <div className="rt-word" aria-live="polite">{verdict ? VERDICT_AR[verdict] : 'اضغط على نجمة'}</div>
         {verdict && <div>
-          <div className="muted small" style={{ marginBottom: 6 }}>{verdict === 'great' ? 'وش عجبك؟ (اختياري)' : 'وش لاحظت؟ يساعدنا نعدّلها لك'}</div>
-          <div className="chips" style={{ margin: 0 }}>{(verdict === 'great' ? ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'] : DESCRIPTORS.filter(x => !['متوازنة', 'واضحة'].includes(x))).map(x =>
+          <div className="muted small" style={{ marginBottom: 6 }}>{high ? 'وش عجبك؟' : 'وش لاحظت؟'}</div>
+          <div className="chips" style={{ margin: 0 }}>{(high ? HIGH_CHIPS : LOW_CHIPS).map(x =>
             <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
           </div>
         </div>}
-        <Field label="ملاحظة (اختياري)"><textarea style={{ minHeight: 70 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} /></Field>
+        {verdict && (showNote
+          ? <textarea className="rt-note" aria-label="ملاحظة" autoFocus style={{ minHeight: 70 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} />
+          : <button className="rt-more" onClick={() => setShowNote(true)}>+ ملاحظة</button>)}
+        <button className="btn primary rt-go" disabled={!verdict || busy} onClick={() => save(canTweak)}>
+          {busy ? <span className="spinner" /> : canTweak ? `طبّق: ${label}` : addsToLib ? 'حفظ · تنضاف لوصفاتنا' : mine ? 'تحديث تقييمي' : 'حفظ'}</button>
+        <div className="rt-links">
+          {canTweak && <><button disabled={busy} onClick={() => save(false)}>حفظ بدون تعديل</button><span aria-hidden>·</span></>}
+          <button onClick={onClose}>تخطَّ</button>
+        </div>
         {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} /> قيّمها {d.profileOf(other.user_id)?.display_name}: {VERDICT_AR[other.verdict]} — تقييمك مستقل.</div>}
       </div>
     </Sheet>

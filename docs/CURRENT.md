@@ -69,3 +69,7 @@
 - Live brew page: no ✕ (only «إيقاف التحضير» → confirm sheet «متابعة التحضير / إيقاف نهائي»; «إغلاق» only before the machine started); status «القهوة قاعدة تطحن» when state 0x22 after start; fixed-height gauges (units in labels); pour curve always open; remaining time = real water mapped onto the plan clock (`plannedTimeAtWater`, pauses count down), «ينزل الماء» in the ring after the last pour, ring never 100% before finish. No pause/resume command is documented: only cancel (0x47).
 
 - Audit 2026-12-17: removed ~120 dead CSS selectors (old prep/bp/recents classes), tap target for «وسم» ≥36px, wizard flow no longer overflows at ≤380px, «~2.8 د» bidi fixed. Known unused exports (brewRatio, isDerived, FIELD_SUPPORT, SOURCE_CHOICES, lotLabel, STATE_AR, several icons, Busy/Tween/initials) kept for now.
+
+## تقييم القهوة بـ٣ نجوم
+- `TastingSheet` (screens/Brew.tsx): ٣ نجوم تتعبى من اليمين = ٣ أحكام (تحتاج تعديل / جيدة / ممتازة)، بدون تغيير في قاعدة البيانات (عمود `stars` القديم يبقى كما هو). `VERDICT_AR.ok` صار «جيدة».
+- الملاحظة مطوية خلف «+ ملاحظة»؛ زر واحد أساسي: «طبّق: …» (يحفظ ثم يفتح التعديل المقترح) أو «حفظ · تنضاف لوصفاتنا»؛ روابط صغيرة «حفظ بدون تعديل» و«تخطَّ».

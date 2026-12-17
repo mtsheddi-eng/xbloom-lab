@@ -2,7 +2,7 @@
 import type { Data, Prefs } from './store';
 import type { Brew, Coffee, Lot, Recipe, Tasting } from './supabase';
 
-export const VERDICT_AR = { great: 'ممتازة', ok: 'مقبولة', needs_work: 'تحتاج تعديل' } as const;
+export const VERDICT_AR = { great: 'ممتازة', ok: 'جيدة', needs_work: 'تحتاج تعديل' } as const;
 export const VERDICT_SCORE = { great: 3, ok: 2, needs_work: 1 } as const;
 export const DESCRIPTORS = ['حلوة', 'حامضة بزيادة', 'مرّة', 'جفاف', 'خفيفة', 'ثقيلة', 'نكهات ضعيفة', 'متوازنة', 'واضحة'];
 
