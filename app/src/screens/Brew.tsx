@@ -12,6 +12,7 @@ import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult }
 import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
 import { feedbackTweak } from '../domain/refEngine';
+import { ConnChip } from './MachineBits';
 import { DirectBrew, type ConfirmResult } from './Direct';
 
 /**
@@ -112,7 +113,6 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   const notReady = connected && !(shown?.status === 'synced_verified' || (shown?.status === 'synced_unverified' && !mismatch));
   // Bluetooth path available: the device button is the main action; the xBloom-cloud path is a quieter second button and never blocks it
   const bleMode = m.supported && m.status === 'connected' && !invalid;
-  const [footEl, setFootEl] = useState<HTMLElement | null>(null);
   const foldEl = (
 <div className="stack" style={{ gap: 6 }}>
           <details className="fold">
@@ -123,27 +123,24 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
         </div>
   );
   const altLabel = 'حضّر الوصفة في تطبيق xBloom';
-  const alt = !bleMode || !connected ? null
-    : shown?.status === 'synced_verified' && shown.share_url
-      ? <a className="btn dash block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.LinkI size={18} />{altLabel}</a>
-      : mismatch ? <button className="btn dash block" onClick={send}>{altLabel} · أعد الإرسال</button>
-      : syncErr ? <><button className="btn dash block" onClick={send}>{altLabel} · حاول مرة ثانية</button><span className="small muted center">{syncErr}</span></>
-      : <button className="btn dash block" disabled>{notReady || syncBusy ? <><span className="spinner" />نجهّز الوصفة في xBloom…</> : altLabel}</button>;
+  // quiet second button: only when the recipe is really ready on the xBloom side; no retry, no error text (those live in the device details)
+  const alt = bleMode && connected && shown?.status === 'synced_verified' && shown.share_url
+    ? <a className="btn dash block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.LinkI size={18} />{altLabel}</a> : null;
   return (<>
     <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
-      footer={bleMode ? <div ref={setFootEl} className="dx-foot" />
+      footer={bleMode ? undefined
         : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
         ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
         : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
       <div className="stack">
         <div className="row" style={{ gap: 8, minWidth: 0 }}>
+          {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
           {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Pencil size={16} /></button>}
         </div>
         {!bleMode && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} footEl={footEl} />}
-        {bleMode && foldEl}
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} />}
         {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>

@@ -9,7 +9,7 @@ import { classifyState } from '../machine/status';
 import { deviceReport } from '../machine/report';
 import { RINSE_LIMITS, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useTick } from './LiveBrew';
-import { ConnRow, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
+import { ConnRow, DeviceDetails, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
 
 const firmware = (t?: string[]) => t?.find(x => /^V\d/.test(x)) ?? null;
 
@@ -47,6 +47,7 @@ export function MachineTools() {
       {connected && <>
         {st.hint && (st.group === 'unknown' || st.group === 'finished' || st.group === 'blocked') && <div className="issue warning"><I.Info size={18} /><span>{st.hint}</span></div>}
         <div className="dx-row small"><span className="muted">إصدار النظام:</span><b className="num">{fw ?? (s.info ? s.info.text.join(' | ') : '—')}</b></div>
+        <DeviceDetails />
         <ScalePanel target={t > 0 ? t : undefined} />
         <Field label="الوزن المستهدف للبن (غ) — اختياري"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
         {rinsing

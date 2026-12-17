@@ -53,6 +53,7 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
         <span>الحالة: {st.ar}{st.hint ? ` — ${st.hint}` : ''}</span>
         {age != null && <span>آخر قراءة وزن قبل {age} ث.</span>}
         {notes.map(n => <span key={n}>{n}</span>)}
+        <span className="num" dir="ltr" style={{ textAlign: 'start' }}>آخر الحالات: {s.states.slice(-8).map(x => `0x${x.state.toString(16)} ${x.name}`).join(' → ') || '—'}</span>
         <span>«صفّر الميزان» يطرح الوزن الحالي داخل التطبيق فقط، ولا يرسل أمرًا للجهاز.</span>
       </div>
     </details>
@@ -63,29 +64,38 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفّر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target }: { target?: number }) {
+export function ScalePanel({ target, onNet }: { target?: number; onNet?: (net: number) => void }) {
   useTick(400, true);
   const s = getSession();
   const [zero, setZero] = useState(0);
   const v = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
   const stale = v.state === 'stale';
+  useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
   const hasT = target != null && target > 0;
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
   const line = !hasT || v.diff == null ? null : v.status === 'ok' ? 'وصلت للوزن المطلوب' : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`;
+  const LEDS = 24, lit = Math.round(frac * LEDS);
   return (
-    <div className="scale">
+    <div className="scale pro">
       <div className="scale-top"><b>ميزان البن</b>{hasT && <span className="muted small">الهدف <b className="num">{target}</b> غ</span>}</div>
       {v.state === 'none'
-        ? <div className="scale-disp none"><span className="small muted">ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
-        : <div className={`scale-disp ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
-          <div className="scale-num num">{v.net?.toFixed(1)}<em> غ</em></div>
-          {line && <div className="scale-line">{v.status === 'ok' && <I.Check size={18} />}{line}</div>}
-          {hasT && <div className="scale-bar"><i style={{ width: `${frac * 100}%` }} /></div>}
+        ? <div className="lcd none"><span>ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
+        : <div className={`lcd ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
+          <div className="lcd-num num">{v.net?.toFixed(1)}<em>غ</em></div>
+          {line && <div className="lcd-line">{v.status === 'ok' && <I.Check size={16} />}{line}</div>}
+          {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
-      {v.state !== 'none' && <button className="btn scale-zero block" onClick={() => setZero(v.raw ?? 0)}>صفّر الميزان</button>}
+      {v.state !== 'none' && <button className="tare" onClick={() => setZero(v.raw ?? 0)}><b>0</b><em>صفر الميزان</em></button>}
       {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
   );
+}
+
+/** the whole connection status in one calm pill (the device name and raw state live in Settings → أدوات الجهاز) */
+export function ConnChip() {
+  const m = useMachine();
+  if (m.status !== 'connected') return null;
+  return <span className="conn-chip"><i />الجهاز متصل</span>;
 }
 
 

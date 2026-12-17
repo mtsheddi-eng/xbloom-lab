@@ -9,12 +9,12 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const MAX_FRAMES = 4000, MAX_WEIGHTS = 12000;
 
 export type RunKind = 'brew' | 'rinse';
-export interface Run { kind: RunKind; startSent: boolean; startT: number; brewingT: number | null; readyT: number | null; maxWater: number; maxCoffee: number; done: boolean }
+export interface Run { kind: RunKind; startSent: boolean; startT: number; brewingT: number | null; readyT: number | null; maxWater: number; maxCoffee: number; done: boolean; forced?: boolean }
 export type SessionEvent =
   | { kind: 'disconnected' } | { kind: 'junk'; t: number; hex: string } | { kind: 'complete'; t: number; run: Run }
   | { kind: 'state' | 'water' | 'coffee' | 'ack' | 'other'; t: number; e: Notif };
 export interface StartResult { started: boolean; reason?: 'not_armed' | 'already_sent' | 'no_water' | 'no_beans' | 'unconfirmed'; sentStart: boolean }
-export interface LoadResult { armed: boolean; acks: number[]; reason?: 'timeout' | 'no_water' | 'no_beans' | 'busy'; state: number | null }
+export interface LoadResult { armed: boolean; acks: number[]; reason?: 'timeout' | 'no_water' | 'no_beans' | 'busy' | 'loaded_unconfirmed'; state: number | null }
 
 export class Session {
   frames: { t: number; hex: string }[] = [];
@@ -87,7 +87,7 @@ export class Session {
    */
   async startBrew({ settleMs = 8000, nudgeMs = 5000 }: { settleMs?: number; nudgeMs?: number } = {}): Promise<StartResult> {
     const r = this.run;
-    if (this.lastState !== 0x1f || !r || r.done || r.brewingT != null) return { started: false, reason: 'not_armed', sentStart: false };
+    if (!r || r.done || r.brewingT != null || (this.lastState !== 0x1f && !r.forced)) return { started: false, reason: 'not_armed', sentStart: false };
     if (r.startSent) return { started: false, reason: 'already_sent', sentStart: false };   // a slow answer or a dropped link never re-sends the start
     r.startSent = true;
     const from = this.states.length;
@@ -106,6 +106,8 @@ export class Session {
     while (this.now() - t0 < nudgeMs) { const o = outcome(true); if (o) return done(o); await sleep(150); }
     return { started: false, reason: 'unconfirmed', sentStart: true };   // sent; the live screen follows the machine's real states
   }
+  /** The recipe was sent while the machine still showed «finished»: treat it as loaded, so the start command (the same sequence as always) can follow. */
+  forceArm(kind: RunKind = 'brew') { this.runKind = kind; this.run = { kind, startSent: false, startT: this.nowT(), brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false, forced: true }; }
   /** Abort an armed/running brew (0x47). Only while a brew of ours is armed or running. */
   async cancelBrew(): Promise<boolean> {
     const r = this.run;
@@ -133,6 +135,8 @@ export class Session {
           else { this.run.kind = kind; this.run.startSent = false; }
           return { armed: true, state: this.lastState, acks: [...seen] };
         }
+        // after a finished brew / rinse the machine (0x41 / 0x24) takes the recipe but never reports «armed»: after a short wait the caller may start anyway
+        if ((this.lastState === 0x41 || this.lastState === 0x24) && this.now() - t0 > 2500) return { armed: false, state: this.lastState, acks: [...seen], reason: 'loaded_unconfirmed' };
         const bad = this.states.slice(from).find(s => s.name === 'no_water' || s.name === 'no_beans');
         if (bad) return { armed: false, state: this.lastState, acks: [...seen], reason: bad.name as 'no_water' | 'no_beans' };
         await sleep(150);
