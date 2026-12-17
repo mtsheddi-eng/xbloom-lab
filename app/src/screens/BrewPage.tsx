@@ -715,14 +715,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       {!inPre && step === 'method' && <>
         {whoRow}
         <div className="wz-mcs">
-          <button type="button" className={`wz-mc hero${ours.length ? '' : ' faint'}`} style={{ ['--i' as string]: 0 }} onClick={() => push('recipes')}>
+          <button type="button" className={`wz-mc hero${ours.length ? '' : ' faint'}`} style={{ ['--i' as string]: 0 }} disabled={!ours.length} onClick={() => { if (ours.length) push('recipes'); }}>
             <span className="wz-mi"><I.Book size={26} /></span><span className="grow"><b>وصفاتنا</b><small>{ours.length ? `${ours.length} ${ours.length === 1 ? 'وصفة' : 'وصفات'} جاهزة لـ${nameOf}` : 'ما عندكم وصفات لهذا المحصول بعد'}</small></span><I.Chevron size={20} /></button>
-          <button type="button" className="wz-mc" style={{ ['--i' as string]: 1 }} onClick={() => push('lab')}>
+          <button type="button" className="wz-mc t-lab" style={{ ['--i' as string]: 1 }} onClick={() => push('lab')}>
             <span className="wz-mi lab"><I.Flask size={24} /></span><span className="grow"><b>ابتكر لي وصفة</b><small>المختبر يبنيها لهذا المحصول</small></span><I.Chevron size={20} /></button>
-          <button type="button" className="wz-mc" style={{ ['--i' as string]: 2 }} onClick={() => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); }}>
+          <button type="button" className="wz-mc t-own" style={{ ['--i' as string]: 2 }} onClick={() => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); }}>
             <span className="wz-mi own"><I.Tune size={24} /></span><span className="grow"><b>اصنع وصفتك بنفسك</b><small>اضبط الجرامات والماء والصبات</small></span><I.Chevron size={20} /></button>
           <button type="button" className="wz-mc dash" style={{ ['--i' as string]: 3 }} onClick={() => push('imp')}>
-            <span className="wz-mi imp"><I.Clipboard size={24} /></span><span className="grow"><b>استيراد وصفة</b><small>رابط xBloom أو رد مساعدك</small></span><I.Chevron size={20} /></button>
+            <span className="wz-mi imp"><I.Clipboard size={24} /></span><span><b>استيراد وصفة</b><small>رابط xBloom أو رد مساعدك</small></span></button>
         </div>
       </>}
 

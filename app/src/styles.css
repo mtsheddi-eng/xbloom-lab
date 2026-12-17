@@ -1055,3 +1055,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .cr-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; }
 .cr-detail { margin-top: 6px; }
 .cr-pours { margin: 4px 0 0; padding-inline-start: 22px; list-style-position: outside; }
+
+/* method cards: each in its own light colour; «استيراد» centred with a clear dashed frame, no arrow; «وصفاتنا» is dead when there are none */
+.wz-mc.t-lab { background: linear-gradient(160deg, #FCF6E6, #F6ECD3); border-color: #E3CF9F; }
+.wz-mc.t-own { background: linear-gradient(160deg, #F1F6FB, #E3EDF6); border-color: #B7CFE3; }
+.wz-mc.hero:disabled { cursor: default; } .wz-mc.hero:disabled:active { transform: none; }
+.wz-mc.dash { justify-content: center; text-align: center; border: 2px dashed #A9A08F; background: rgba(255,253,248,.5); min-height: 80px; }
+.wz-mc.dash > span:not(.wz-mi) { text-align: center; }
