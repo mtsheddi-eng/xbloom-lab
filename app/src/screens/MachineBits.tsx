@@ -9,10 +9,10 @@ import { useToast } from '../ui/kit';
 import { useTick } from './LiveBrew';
 
 /** remembered device → try to reconnect without the picker, once */
-export function useAutoConnect() {
+export function useAutoConnect(enabled = true) {
   const m = useMachine();
   const tried = useRef(false);
-  useEffect(() => { if (tried.current || !m.supported || !m.remembered || m.status !== 'off') return; tried.current = true; void machine.connect(true); }, [m.supported, m.remembered, m.status]);
+  useEffect(() => { if (!enabled || tried.current || !m.supported || !m.remembered || m.status !== 'off') return; tried.current = true; void machine.connect(true); }, [enabled, m.supported, m.remembered, m.status]);
 }
 
 /** what a person needs to know about the machine, in plain words (the raw state code and hints live in «تفاصيل الجهاز») */
@@ -64,20 +64,32 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target, onNet }: { target?: number; onNet?: (net: number) => void }) {
+export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 1300 }: {
+  target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number }) {
   useTick(400, true);
   const s = getSession();
   const [zero, setZero] = useState(0);
   const v = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
   const stale = v.state === 'stale';
   useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
+  // a new thing to weigh (beans → ice): the cup was swapped, so the app-side zero starts over
+  const stable = useRef<{ v: number; t: number } | null>(null), fired = useRef(false);
+  useEffect(() => { setZero(0); stable.current = null; fired.current = false; }, [resetKey]);
   const hasT = target != null && target > 0;
+  // on target and still for a moment → confirmed by itself (the button is always there too)
+  useEffect(() => {
+    if (!onConfirm || !hasT || fired.current) return;
+    if (v.state !== 'live' || v.status !== 'ok' || v.net == null) { stable.current = null; return; }
+    if (!stable.current || Math.abs(stable.current.v - v.net) > 0.15) { stable.current = { v: v.net, t: Date.now() }; return; }
+    if (Date.now() - stable.current.t >= autoMs) { fired.current = true; onConfirm(v.net); }
+  });
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? 'وصلت للوزن المطلوب' : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`;
+  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · يُعتمد تلقائيًا' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص ${Math.abs(v.diff).toFixed(1)} غ` : `زاد ${v.diff.toFixed(1)} غ`;
   const LEDS = 24, lit = Math.round(frac * LEDS);
+  const canOk = !!onConfirm && v.state === 'live' && v.net != null && v.net > 0;
   return (
-    <div className="scale pro">
-      <div className="scale-top"><b>ميزان البن</b>{hasT && <span className="muted small">الهدف <b className="num">{target}</b> غ</span>}</div>
+    <div className={`scale pro${tone === 'ice' ? ' ice' : ''}`}>
+      <div className="scale-top"><b key={label} className="scale-ttl">{label}</b>{hasT && <span className="muted small">الهدف <b className="num">{target}</b> غ</span>}</div>
       {v.state === 'none'
         ? <div className="lcd none"><span>ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
         : <div className={`lcd ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
@@ -85,7 +97,8 @@ export function ScalePanel({ target, onNet }: { target?: number; onNet?: (net: n
           {line && <div className="lcd-line">{v.status === 'ok' && <I.Check size={16} />}{line}</div>}
           {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
-      {v.state !== 'none' && <button className="tare" onClick={() => setZero(v.raw ?? 0)}><b>0</b><em>صفر الميزان</em></button>}
+      {v.state !== 'none' && <button className="tare" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><b>0</b><em>صفر الميزان</em></button>}
+      {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} غ</button>}
       {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
   );

@@ -15,7 +15,7 @@ export function useTick(ms: number, on = true) {
   useEffect(() => { if (!on) return; const h = setInterval(() => set(x => x + 1), ms); return () => clearInterval(h); }, [ms, on]);
 }
 
-const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => false;   // motion stays on for everyone (owner's request)
 
 /** eases a displayed number toward the latest reading (display only: the reading itself is never altered) */
 export function useSmooth(target: number, tauMs = 260): number {
@@ -153,63 +153,80 @@ export function LiveBrew({ P, title, session, finished, extra, note, starting, o
   }
   const dur = run && run.brewingT != null && run.readyT != null ? Math.round((run.readyT - run.brewingT) / 1000) : null;
 
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => { if (leaving) return; setLeaving(true); window.setTimeout(() => onDone?.(), reducedMotion() ? 0 : 260); };
+  const warm = !finished && brewing;
+
   return createPortal(
-    <div className="lb" role="dialog" aria-label="التحضير المباشر">
-      <div className="lb-top"><b className="grow ellipsis" dir="auto">{title}</b><button className="icon-btn" aria-label="إخفاء الشاشة" onClick={onClose}><I.Close size={20} /></button></div>
+    <div className={`lb${finished ? ' fin' : ''}${warm ? ' warm' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-label="التحضير المباشر">
+      <div className="lb-top"><b className="grow ellipsis" dir="auto">{title}</b>{!finished && <button className="icon-btn" aria-label="إخفاء الشاشة" onClick={onClose}><I.Close size={20} /></button>}</div>
 
       {finished
-        ? <div className="lb-stage done"><I.Check size={24} />اكتمل التحضير</div>
-        : <div className="lb-stage"><div className="lb-stage-row">{(rising || starting) && <i className="lb-live" />}<b>{waiting ? 'انتظار الصبة التالية' : 'جاري التحضير'}</b></div>
-          {sub ? <span className="lb-sub">{sub}</span> : !brewing ? <span className="lb-sub">{starting ? 'نبدأ التحضير على الجهاز…' : 'بانتظار بدء الجهاز'}</span> : null}</div>}
-      {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span>{!starting && !brewing && onRetry && <button className="btn sm" onClick={onRetry}>حاول مرة ثانية</button>}</div>}
-
-      {finished
-        ? <div className="lb-sum">
-          <div><small>الماء</small><b className="num">{Math.round(run?.maxWater ?? sw)}<em> مل</em></b></div>
-          <div><small>الوقت</small><b className="num">{dur != null ? mmss(dur) : '—'}</b></div>
-          <div><small>وزن الكوب</small><b className="num">{(run?.maxCoffee ?? sc).toFixed(1)}<em> غ</em></b></div>
+        ? <div className="lb-done">
+          <div className="lb-done-ring">
+            <svg viewBox="0 0 220 220" aria-hidden>
+              <circle cx="110" cy="110" r="98" fill="none" stroke="var(--sand)" strokeWidth="10" />
+              <circle className="arc" cx="110" cy="110" r="98" fill="none" stroke="var(--primary)" strokeWidth="10" strokeLinecap="round" strokeDasharray="616" transform="rotate(-90 110 110)" />
+            </svg>
+            <div className="lb-done-cup"><Art cupFrac={1} pouring={false} /></div>
+          </div>
+          <b className="lb-done-t">انتهى التحضير</b>
+          <span className="lb-done-s">بالعافية والهنا</span>
+          <div className="lb-sum">
+            <div><small>الماء</small><b className="num">{Math.round(run?.maxWater ?? sw)}<em> مل</em></b></div>
+            <div><small>الوقت</small><b className="num">{dur != null ? mmss(dur) : '—'}</b></div>
+            <div><small>وزن الكوب</small><b className="num">{(run?.maxCoffee ?? sc).toFixed(1)}<em> غ</em></b></div>
+          </div>
+          {extra && <small className="lb-note center">{extra}</small>}
+          <small className="lb-note center">نذكّرك بتقييم القهوة بعد 18 دقيقة.</small>
+          {onDone && <div className="lb-fin-go"><button type="button" className="lb-okb" aria-label="تم" onClick={leave}><svg viewBox="0 0 32 32" aria-hidden><path d="M8 16.5l5.5 5.5L24 10.5" /></svg></button><small>اضغط للخروج</small></div>}
         </div>
-        : <>
-          <div className="lb-hero2">
-            <div className="lb-ringw"><Ring frac={frac} notches={notches} />
-              <div className="lb-ring-in"><span className="small muted">المتبقي <i className="lb-est">تقديري</i></span><b className="lb-tbig num">{mmss(remainS)}</b><span className="small muted num">المنقضي {mmss(elapsed)}</span></div></div>
-            <Art cupFrac={target > 0 ? sc / (target * 0.9) : 0} pouring={rising} />
-          </div>
-          <div className="lb-gauges">
-            <div className="g blue"><Mini frac={target > 0 ? sw / target : 0} color="var(--cold)" /><div><small>ماء مصبوب</small><b className="num">{Math.round(sw)}<em> / {target} مل</em></b></div></div>
-            <div className="g brown"><Mini frac={target > 0 ? sc / (target * 0.9) : 0} color="var(--bean)" /><div><small>وزن الكوب</small><b className="num">{coffee != null && brewing ? sc.toFixed(1) : '—'}<em> غ</em></b></div></div>
-          </div>
-        </>}
+        : <div className="lb-stage"><div className="lb-stage-row">{(rising || starting) && <i className="lb-live" />}<b key={waiting ? 'w' : 'p'} className="lb-stage-t">{waiting ? 'انتظار الصبة التالية' : 'جاري التحضير'}</b></div>
+          {sub ? <span className="lb-sub">{sub}</span> : !brewing ? <span className="lb-sub">{starting ? 'نبدأ التحضير على الجهاز…' : 'بانتظار بدء الجهاز'}</span> : null}</div>}
+      {note && !finished && <div className="issue warning"><I.Alert size={18} /><span>{note}</span>{!starting && !brewing && onRetry && <button className="btn sm" onClick={onRetry}>حاول مرة ثانية</button>}</div>}
 
-      <div className="lb-bar" role="img" aria-label="تقدم الصبات">
-        {pl.segs.map((sg, k) => {
-          const lo = sg.cumMl - sg.ml, f = finished ? 1 : Math.max(0, Math.min(1, (sw - lo) / sg.ml)), isDone = f >= 0.995, isCur = k === curPour && !isDone;
-          return <div key={sg.i} className={isDone ? 'done' : isCur ? (rising ? 'on pouring' : 'on') : ''} style={{ flex: sg.ml }}>
-            <small className="num">{isDone ? <>{k + 1} <I.Check size={12} /></> : k + 1}</small>
-            <span><i style={{ width: `${f * 100}%` }} /></span>
-            <small className="lb-ml num">{isCur ? <b>{Math.round(Math.max(0, sw - lo))} / {Math.round(sg.ml)}</b> : <>{Math.round(sg.ml)} <i>مل</i></>}</small>
-          </div>;
-        })}
-      </div>
+      {!finished && <>
+        <div className="lb-hero2">
+          <div className="lb-ringw"><Ring frac={frac} notches={notches} />
+            <div className="lb-ring-in"><span className="small muted">المتبقي <i className="lb-est">تقديري</i></span><b className="lb-tbig num">{mmss(remainS)}</b><span className="small muted num">المنقضي {mmss(elapsed)}</span></div></div>
+          <Art cupFrac={target > 0 ? sc / (target * 0.9) : 0} pouring={rising} />
+        </div>
+        <div className="lb-gauges">
+          <div className="g blue"><Mini frac={target > 0 ? sw / target : 0} color="var(--cold)" /><div><small>ماء مصبوب</small><b className="num">{Math.round(sw)}<em> / {target} مل</em></b></div></div>
+          <div className="g brown"><Mini frac={target > 0 ? sc / (target * 0.9) : 0} color="var(--bean)" /><div><small>وزن الكوب</small><b className="num">{coffee != null && brewing ? sc.toFixed(1) : '—'}<em> غ</em></b></div></div>
+        </div>
+        <div className="lb-bar" role="img" aria-label="تقدم الصبات">
+          {pl.segs.map((sg, k) => {
+            const lo = sg.cumMl - sg.ml, f = Math.max(0, Math.min(1, (sw - lo) / sg.ml)), isDone = f >= 0.995, isCur = k === curPour && !isDone;
+            return <div key={sg.i} className={isDone ? 'done' : isCur ? (rising ? 'on pouring' : 'on') : ''} style={{ flex: sg.ml }}>
+              <small className="num">{isDone ? <>{k + 1} <I.Check size={12} /></> : k + 1}</small>
+              <span><i style={{ width: `${f * 100}%` }} /></span>
+              <small className="lb-ml num">{isCur ? <b>{Math.round(Math.max(0, sw - lo))} / {Math.round(sg.ml)}</b> : <>{Math.round(sg.ml)} <i>مل</i></>}</small>
+            </div>;
+          })}
+        </div>
+        <details className="fold lb-curve">
+          <summary><span>منحنى الصب</span><span className="grow" /><I.Chevron size={16} /></summary>
+          <svg className="lb-chart" style={{ direction: 'ltr' }} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="منحنى الصب">
+            {[0, target].map(g => <g key={g}><line x1={L} x2={W - R} y1={Y(g)} y2={Y(g)} stroke="var(--sand)" /><text x={L - 4} y={Y(g) + 3} fontSize="9" textAnchor="end" fill="var(--text-2)">{g}</text></g>)}
+            <polyline points={planLine} fill="none" stroke="var(--text-2)" strokeWidth="1.2" strokeDasharray="4 3" opacity=".55" />
+            <polyline points={waterLine} fill="none" stroke="var(--cold)" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
+            {tip && rising && <circle className="lb-ping" cx={tip[0]} cy={tip[1]} r="3.2" fill="var(--cold)" />}
+            {tip && <circle cx={tip[0]} cy={tip[1]} r="3.2" fill="var(--cold)" />}
+            <text x={W - R} y={H - 3} fontSize="9" textAnchor="end" fill="var(--text-2)">{mmss(spanS)}</text>
+          </svg>
+          <div className="lb-legend"><span><i style={{ background: 'var(--cold)' }} />الصب الفعلي</span><span><i className="dash" />المخطط</span></div>
+        </details>
+      </>}
 
-      <svg className="lb-chart" style={{ direction: 'ltr' }} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="منحنى الصب">
-        {[0, target].map(g => <g key={g}><line x1={L} x2={W - R} y1={Y(g)} y2={Y(g)} stroke="var(--sand)" /><text x={L - 4} y={Y(g) + 3} fontSize="9" textAnchor="end" fill="var(--text-2)">{g}</text></g>)}
-        <polyline points={planLine} fill="none" stroke="var(--text-2)" strokeWidth="1.2" strokeDasharray="4 3" opacity=".55" />
-        <polyline points={waterLine} fill="none" stroke="var(--cold)" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
-        {tip && rising && <circle className="lb-ping" cx={tip[0]} cy={tip[1]} r="3.2" fill="var(--cold)" />}
-        {tip && <circle cx={tip[0]} cy={tip[1]} r="3.2" fill="var(--cold)" />}
-        <text x={W - R} y={H - 3} fontSize="9" textAnchor="end" fill="var(--text-2)">{mmss(spanS)}</text>
-      </svg>
-      <div className="lb-legend"><span><i style={{ background: 'var(--cold)' }} />الصب الفعلي</span><span><i className="dash" />المخطط</span></div>
-
-      {finished && <small className="lb-note center">سنذكّرك بتقييم القهوة بعد 18 دقيقة.{extra ? ` ${extra}` : ''}</small>}
       {lock === 'unsupported' && !finished && <small className="lb-note">قد تنطفئ الشاشة، المسها أثناء التحضير.</small>}
 
-      {(finished && onDone) || ((brewing || run?.startSent) && !finished && onStop) ? <div className="lb-foot">
-        {finished && onDone && <button className="btn primary big block" onClick={onDone}>تم</button>}
-        {(brewing || run?.startSent) && !finished && onStop && (askStop
-          ? <div className="lb-ask"><span>إيقاف التحضير الآن؟ لا يمكن استئنافه.</span><button className="btn danger block" onClick={() => { setAskStop(false); onStop(); }}>نعم، أوقف</button><button className="link-btn" onClick={() => setAskStop(false)}>متابعة</button></div>
-          : <button className="btn danger-outline block" onClick={() => setAskStop(true)}>إيقاف التحضير</button>)}
-      </div> : null}
+      {finished
+        ? null
+        : (brewing || run?.startSent) && onStop ? <div className="lb-foot">
+          {askStop
+            ? <div className="lb-ask"><span>إيقاف التحضير الآن؟ لا يمكن استئنافه.</span><button className="btn danger block" onClick={() => { setAskStop(false); onStop(); }}>نعم، أوقف</button><button className="link-btn" onClick={() => setAskStop(false)}>متابعة</button></div>
+            : <button type="button" className="lb-stop" onClick={() => setAskStop(true)}>إيقاف التحضير</button>}
+        </div> : null}
     </div>, document.body);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
 import { useMachine } from '../machine/store';
@@ -23,7 +24,7 @@ import { DirectBrew, type ConfirmResult } from './Direct';
  *  Opened without it (home, coffee page), the sheet offers the same switch and starts on the user's own preferred mode.
  *  Either way the saved recipe stays unchanged; xBloom gets exactly what is shown. */
 /** Confirm: takes the final settings from «حضّر» as they are (no re-working), prepares + checks them in xBloom, logs the brew. */
-export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; inPage?: () => void; onBrewed?: () => void }) {
+export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, page, onBusy }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; inPage?: () => void; onBrewed?: () => void; page?: boolean; onBusy?: (b: boolean) => void }) {
   const d = useStore();
   // a passed recipe that is the saved one in substance (key order, a fresh copy) is the saved one: same xBloom link, no resize name
   const P0 = params;
@@ -126,21 +127,24 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
   // quiet second button: only when the recipe is really ready on the xBloom side; no retry, no error text (those live in the device details)
   const alt = bleMode && connected && shown?.status === 'synced_verified' && shown.share_url
     ? <a className="btn dash block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.LinkI size={18} />{altLabel}</a> : null;
-  return (<>
-    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`}
-      footer={bleMode ? undefined
-        : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
-        ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
-        : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>}>
-      <div className="stack">
-        <div className="row" style={{ gap: 8, minWidth: 0 }}>
+  const footer = bleMode ? undefined
+    : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
+    ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
+    : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
+  const inner = (
+      <div className={`stack${page ? ' pp' : ''}`}>
+        {page && <div className="pp-sum">
+          <div className="pp-sum-h"><span className="pp-sum-t"><b dir="auto">{recipe.title}</b>{coffee && <small dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</small>}</span><em className={P.mode === 'iced' ? 'c' : 'h'}>{P.mode === 'iced' ? 'بارد' : 'حار'}</em></div>
+          <div className="pp-sum-s"><div><b className="num">{P.doseG}</b><small>غ بن</small></div><div><b className="num">{P.brewWaterMl}</b><small>مل ماء حار</small></div>{P.mode === 'iced' && <div><b className="num">{P.iceG}</b><small>غ ثلج</small></div>}</div>
+        </div>}
+        {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
           {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Swap size={18} /></button>}
-        </div>
-        {!bleMode && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
+        </div>}
+        {!bleMode && !page && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} />}
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} dock={page} onBusy={onBusy} />}
         {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
@@ -165,9 +169,13 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
         {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <span className="num">{fmtG(lot!.remaining_g)}</span> غ أقل من الجرعة <span className="num">{P.doseG}</span> غ.</span></div>}
         {track && !bleMode && <p className="muted small" style={{ margin: 0 }}>البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>}
       </div>
-    </Sheet>
-  </>
   );
+  if (page) return (<>{inner}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
+  return (<>
+    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`} footer={footer}>
+      {inner}
+    </Sheet>
+  </>);
 }
 
 /** "حضّرت؟" card: done / cancel / later. */
