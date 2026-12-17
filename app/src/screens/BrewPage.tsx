@@ -23,7 +23,7 @@ import { CoffeeForm, Thumb } from './Coffees';
 import { OurRow, RecipeCard, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { CreatePanel, PourBars, type CreateDraft } from './Create';
 import { useAutoConnect } from './MachineBits';
-import { CoffeeFlow, Cta, Dock, WzHead } from './wizard';
+import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
 import type { Creation } from '../domain/create';
 
@@ -146,8 +146,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     setCoffee(r.coffee_id); setBrewMode(v.params.mode); setPickId(r.id); setPasted(null); setForceRef(false); setOv(null); setDraft(null); setIceFill(null); setNameEdit('');
     setDoseUser(null); setCupUser(null); setIceShareUser(null); setIceLab(false); setStrength(0); setGoal('متوازنة');
   };
-  useEffect(() => { stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: coffeeTouched.current ? 'smooth' : 'auto' }); }, [coffee, ordKey]);
-  useEffect(() => { recRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [pickId, coffee]);
+  const openedAt = useRef(Date.now());
+  useEffect(() => { centerIn(stripRef.current, stripRef.current?.querySelector<HTMLElement>('[aria-checked="true"]'), coffeeTouched.current && Date.now() - openedAt.current > 1200); }, [coffee, ordKey]);
+  useEffect(() => { centerIn(recRef.current, recRef.current?.querySelector<HTMLElement>('[aria-checked="true"]'), Date.now() - openedAt.current > 1200); }, [pickId, coffee]);
 
   // saved recipes: this coffee's first (ranked for me), every other one reachable from «غيّرها»
   const ours = useMemo(() => !saveOnly && coffee && d.uid ? rankRecipesForCoffee(d, d.uid, coffee, brewMode).filter(x => x.recipe.current_version_id) : [],

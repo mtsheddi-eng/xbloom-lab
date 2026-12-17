@@ -54,9 +54,17 @@ export const Dock = ({ children }: { children: ReactNode }) => <div className="w
  * The coffees as big cards on a curved strip. Scrolling is the browser's own (momentum, snap); we only bend the cards by their distance
  * from the middle. The card that rests in the middle is the chosen coffee.
  */
+/** centres `el` inside its own scroll strip without touching any other scroller (scrollIntoView also scrolls the page, which made the whole page slide sideways while it was animating in) */
+export function centerIn(box: HTMLElement | null | undefined, el: HTMLElement | null | undefined, smooth: boolean) {
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect(), c = el.getBoundingClientRect(), d = (c.left + c.width / 2) - (b.left + b.width / 2);
+  if (Math.abs(d) < 1) return;
+  box.scrollTo({ left: box.scrollLeft + d, behavior: smooth ? 'smooth' : 'auto' });
+}
+
 export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; value: string; onChange: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0);
+  const openedAt = useRef(Date.now()), raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0);
   const paint = useCallback(() => {
     const el = box.current; if (!el) return;
     const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, still = reducedMotion();
@@ -72,10 +80,11 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
   const center = useCallback((id: string, smooth: boolean) => {
     const c = box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`); if (!c) return;
     programmatic.current = Date.now();
-    c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
+    // while the page is still opening (data arriving, the slide-in) the strip is set in place, never travelled to
+    centerIn(box.current, c, smooth && !reducedMotion() && Date.now() - openedAt.current > 1200);
   }, []);
   // first paint: the chosen one is already in the middle
-  useLayoutEffect(() => { center(value, false); paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [coffees.length]);
+  useLayoutEffect(() => { center(value, false); paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [coffees.map(c => c.id).join(',')]);
   // chosen from outside (a quick chip): bring it to the middle
   useEffect(() => { if (mine.current !== value) { mine.current = value; center(value, true); } }, [value, center]);
   const onScroll = () => {
