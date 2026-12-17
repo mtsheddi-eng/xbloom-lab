@@ -486,7 +486,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         ? <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="الوصفة" ref={stripRef}>
           {recentRecipes.map(r => { const cf = coffees.find(c => c.id === r.coffee_id)!; const v = d.versions.find(x => x.id === r.current_version_id)!; const ice = v.params.mode === 'iced';
             const parts = r.title.split(/\s[—–-]\s/); const one = parts.length < 2;
-            return <button key={r.id} type="button" role="radio" aria-checked={kind === 'ours' && oursRec?.id === r.id} className="bp-cof" onClick={() => pickRecipe(r)}>
+            return <button key={r.id} type="button" role="radio" aria-checked={kind === 'ours' && oursRec?.id === r.id} className={`bp-cof ${ice ? 'is-iced' : 'is-hot'}`} onClick={() => pickRecipe(r)}>
               <Thumb c={cf} size="xs" />
               {one ? <span dir="auto">{r.title}</span> : <span className="bp-cof-n" dir="auto"><b>{parts[0]}</b><b>{parts.slice(1).join(' — ')}</b></span>}
               <small className="bp-cof-m"><em className={ice ? 'c' : 'h'}>{ice ? 'بارد' : 'حار'}</em><i className="num">{v.params.doseG} غ</i></small></button>; })}

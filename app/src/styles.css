@@ -813,3 +813,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-cof small.bp-cof-m { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 16px; font-size: 11px; color: var(--text-2); }
 .bp-cof-m em { font-style: normal; font-weight: 700; border-radius: 99px; padding: 0 8px; } .bp-cof-m em.h { background: var(--hot-bg); color: var(--hot); } .bp-cof-m em.c { background: var(--cold-bg); color: var(--cold); }
 .bp-cof-m i { font-style: normal; }
+.bp-cof.is-hot { background: var(--hot-bg); } .bp-cof.is-hot:not([aria-checked="true"]) { border-color: #EBCFC0; }
+.bp-cof.is-iced { background: var(--cold-bg); } .bp-cof.is-iced:not([aria-checked="true"]) { border-color: #C9DCEB; }
+.bp-cof.is-hot .thumb, .bp-cof.is-iced .thumb { background: rgba(255,255,255,.55); }
+.bp-cof.is-hot .bp-cof-m em, .bp-cof.is-iced .bp-cof-m em { background: rgba(255,255,255,.75); }
