@@ -54,14 +54,14 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
         {age != null && <span>آخر قراءة وزن قبل {age} ث.</span>}
         {notes.map(n => <span key={n}>{n}</span>)}
         <span className="num" dir="ltr" style={{ textAlign: 'start' }}>آخر الحالات: {s.states.slice(-8).map(x => `0x${x.state.toString(16)} ${x.name}`).join(' → ') || '—'}</span>
-        <span>«صفّر الميزان» يطرح الوزن الحالي داخل التطبيق فقط، ولا يرسل أمرًا للجهاز.</span>
+        <span>«صفر الميزان» يطرح الوزن الحالي داخل التطبيق فقط، ولا يرسل أمرًا للجهاز.</span>
       </div>
     </details>
   );
 }
 
 /**
- * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفّر الميزان».
+ * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
 export function ScalePanel({ target, onNet }: { target?: number; onNet?: (net: number) => void }) {

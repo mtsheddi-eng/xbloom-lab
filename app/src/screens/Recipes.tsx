@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
-import { prefFor, stockOn, useStore } from '../lib/store';
+import { prefFor, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
@@ -251,7 +251,6 @@ export function ExperimentDetail({ id }: { id: string }) {
   const inLib = d.recipes.find(x => !x.archived_at && x.in_library !== false && (() => { const xv = d.versions.find(y => y.id === x.current_version_id); return !!xv && sameParams(xv.params, P); })());
   /** only the person who made the experiment can delete it; it is a soft cancel (the row stays, hidden everywhere), and its rating goes with it */
   const canDelBrew = b.created_by === d.uid && b.status !== 'cancelled';
-  const backStock = stockOn(d.prefs) && b.status === 'brewed' && !!b.lot_id;
   const delBrew = () => run(async () => {
     const { error } = b.status === 'pending' ? await supabase.rpc('cancel_brew', { p_session_id: b.id }) : await supabase.rpc('reverse_brew', { p_session_id: b.id, p_note: 'حذف التجربة' });
     if (error) throw error;
@@ -305,7 +304,7 @@ export function ExperimentDetail({ id }: { id: string }) {
     <div style={{ height: 88 }} aria-hidden />
     <Sheet open={delAsk} onClose={() => setDelAsk(false)} title="حذف التجربة؟"
       footer={<div className="row"><button className="btn ghost" onClick={() => setDelAsk(false)}>رجوع</button><button className="btn danger" disabled={busy} onClick={() => void delBrew()}>{busy ? <span className="spinner" /> : 'احذف'}</button></div>}>
-      <p style={{ margin: 0 }}>تُحذف التجربة{backStock ? <> ويرجع <span className="num">{b.dose_g}</span> غ للعبوة</> : ''}، ويختفي تقييمها معها.</p>
+      <p style={{ margin: 0 }}>تُحذف التجربة، ويختفي تقييمها معها.</p>
     </Sheet>
     <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
       footer={<button className="btn primary block" disabled={busy} onClick={() => void keep()}>حفظ</button>}>
@@ -365,7 +364,6 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     const others = [...new Set(ts.filter(t => t.user_id !== d.uid).map(t => d.profileOf(t.user_id)?.display_name).filter(Boolean))];
     const lines = [`حذف «${r.title}» نهائيًا؟ ما تقدر ترجعها.`];
     if (ids.size) lines.push(`بينحذف معها ${ids.size} تحضير و${ts.length} تقييم${others.length ? ` (منها تقييمات ${others.join('، ')})` : ''}.`);
-    if (ids.size && stockOn(d.prefs)) lines.push('البن اللي انخصم من المخزون يبقى مخصوم.');
     if (xmap) lines.push('نسختها في تطبيق xBloom تبقى — احذفها من هناك إذا تبي.');
     return lines.join('\n');
   };

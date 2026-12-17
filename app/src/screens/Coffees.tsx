@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { supabase, type Coffee, type Lot } from '../lib/supabase';
-import { stockOn, useStore } from '../lib/store';
-import { activeLot, daysSince, fmtG, rankRecipesForCoffee, relTime } from '../lib/insights';
+import { supabase, type Coffee } from '../lib/supabase';
+import { useStore } from '../lib/store';
+import { rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
-import { arError } from '../lib/errors';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
@@ -38,7 +37,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
   const list = useMemo(() => d.coffees
     .filter(c => showArchived ? !!c.archived_at : !c.archived_at)
     .filter(c => !q.trim() || matches(q, coffeeHaystack(c)))
-    .sort((a, b) => (activeLot(d, b.id) ? 1 : 0) - (activeLot(d, a.id) ? 1 : 0) || b.updated_at.localeCompare(a.updated_at)), [d, q, showArchived]);
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [d, q, showArchived]);
 
   return (<>
     <div className="topbar">
@@ -285,7 +284,6 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
           {fieldEl('process', 'المعالجة', { placeholder: 'مغسولة، طبيعية، هني…' })}
           {!coffee && <div className="grid2">
             <Field label="تاريخ التحميص" src={srcs.roast_date ? SRC_AR[srcs.roast_date] : undefined}><input type="date" value={f.roast_date} onChange={e => set('roast_date', e.target.value)} /></Field>
-            {stockOn(d.prefs) && <Field label="وزن العبوة (غ)" src={srcs.bag_weight_g ? SRC_AR[srcs.bag_weight_g] : undefined}><input inputMode="decimal" value={f.bag_weight_g} onChange={e => set('bag_weight_g', e.target.value.replace(/[^\d.]/g, ''))} placeholder="غير معروف" /></Field>}
           </div>}
           <details className="more" open={extraFilled}>
             <summary><I.Chevron size={18} />تفاصيل إضافية</summary>
@@ -306,11 +304,8 @@ export function CoffeeDetail({ id }: { id: string }) {
   const d = useStore();
   const c = d.coffees.find(x => x.id === id);
   const [edit, setEdit] = useState(false);
-  const [lotSheet, setLotSheet] = useState<'add' | Lot | null>(null);
   const { run } = useAction();
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
-  const lots = d.lots.filter(l => l.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const cur = activeLot(d, c.id);
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
   const bestR = ranked.find(x => x.recipe.current_version_id);
   const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
@@ -342,25 +337,6 @@ export function CoffeeDetail({ id }: { id: string }) {
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
       : ranked.map(({ recipe, why }) => <RecipeCard key={recipe.id} r={recipe} hint={why} />)}
 
-    {stockOn(d.prefs) && <>
-    <div className="section-t">العبوات <button className="link-btn" onClick={() => setLotSheet('add')}><I.Plus size={16} />عبوة جديدة</button></div>
-    {lots.length === 0 && <div className="card flat muted small">لا توجد عبوة. أضف عبوة لتتبع المخزون (اختياري).</div>}
-    {lots.map(l => (
-      <div key={l.id} className="card flat" style={{ opacity: l.archived_at ? .6 : 1 }}>
-        <div className="row between" style={{ alignItems: 'flex-start' }}>
-          <div className="grow">
-            <div className="row"><b>{l.id === cur?.id ? 'العبوة الحالية' : l.archived_at ? 'منتهية' : 'عبوة'}</b>{l.id === cur?.id && <span className="tag ok">قيد الاستخدام</span>}</div>
-            <div className="small muted">{l.roast_date ? <>تحميص <span className="num">{l.roast_date}</span> · {daysSince(l.roast_date)} يوم</> : 'تاريخ التحميص غير معروف'}</div>
-            <div className="small">{l.remaining_g == null ? 'الكمية غير معروفة' : <><span className="num">{fmtG(l.remaining_g)}</span> غ متبقية{l.bag_weight_g ? <> من <span className="num">{fmtG(l.bag_weight_g)}</span></> : ''}</>}</div>
-          </div>
-          {!l.archived_at && <div className="row">
-            <button className="btn sm" onClick={() => setLotSheet(l)}>تصحيح</button>
-            <button className="btn sm ghost" onClick={() => confirm('أرشفة هذه العبوة؟') && run(async () => { const { error } = await supabase.rpc('archive_lot', { p_lot_id: l.id }); if (error) throw error; await d.reload(['lots']); }, 'تمت الأرشفة')}>انتهت</button>
-          </div>}
-        </div>
-      </div>))}
-
-    </>}
 
     <div className="center" style={{ marginTop: 14 }}>
       {!c.archived_at
@@ -368,7 +344,6 @@ export function CoffeeDetail({ id }: { id: string }) {
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
     </div>
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
-    {stockOn(d.prefs) && lotSheet && <LotSheet coffee={c} lot={lotSheet === 'add' ? undefined : lotSheet} onClose={() => setLotSheet(null)} />}
   </>);
 }
 
@@ -378,45 +353,3 @@ function SavedPhoto({ path, onRemove }: { path: string; onRemove: () => void }) 
 }
 
 function KV({ k, v }: { k: string; v: ReactNode }) { return <><dt>{k}</dt><dd>{v}</dd></>; }
-
-function LotSheet({ coffee, lot, onClose }: { coffee: Coffee; lot?: Lot; onClose: () => void }) {
-  const d = useStore();
-  const toast = useToast();
-  const [roast, setRoast] = useState(lot?.roast_date ?? '');
-  const [bag, setBag] = useState(lot?.bag_weight_g?.toString() ?? '');
-  const [rem, setRem] = useState(lot?.remaining_g?.toString() ?? '');
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      if (!lot) {
-        const { error } = await supabase.rpc('add_lot', { p_coffee_id: coffee.id, p_roast_date: roast || null, p_bag_weight_g: bag ? Number(bag) : null, p_remaining_g: rem ? Number(rem) : null });
-        if (error) throw error;
-      } else {
-        if ((lot.roast_date ?? '') !== roast || String(lot.bag_weight_g ?? '') !== bag) {
-          const { error } = await supabase.from('coffee_lots').update({ roast_date: roast || null, bag_weight_g: bag ? Number(bag) : null }).eq('id', lot.id);
-          if (error) throw error;
-        }
-        if (String(lot.remaining_g ?? '') !== rem) {
-          const { error } = await supabase.rpc('adjust_stock', { p_lot_id: lot.id, p_remaining_g: rem === '' ? null : Number(rem), p_note: 'تصحيح يدوي' });
-          if (error) throw error;
-        }
-      }
-      await d.reload(['lots']); toast('تم الحفظ'); onClose();
-    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
-  };
-  return (
-    <Sheet open onClose={onClose} title={lot ? 'تصحيح العبوة' : 'عبوة جديدة'}
-      footer={<button className="btn primary block big" disabled={busy} onClick={save}>{busy ? <span className="spinner" /> : 'حفظ'}</button>}>
-      <div className="stack">
-        {!lot && <p className="muted small" style={{ margin: 0 }}>نفس المحصول بتاريخ تحميص جديد. التجارب السابقة تبقى مرتبطة بعبوتها.</p>}
-        <div className="grid2">
-          <Field label="تاريخ التحميص"><input type="date" value={roast} onChange={e => setRoast(e.target.value)} /></Field>
-          <Field label="وزن العبوة (غ)"><input inputMode="decimal" value={bag} onChange={e => setBag(e.target.value.replace(/[^\d.]/g, ''))} placeholder="غير معروف" /></Field>
-        </div>
-        <Field label="المتبقي الآن (غ)"><input inputMode="decimal" value={rem} onChange={e => setRem(e.target.value.replace(/[^\d.]/g, ''))} placeholder={lot ? 'غير معروف' : 'نفس وزن العبوة'} /></Field>
-        <p className="muted small" style={{ margin: 0 }}>اتركه فارغًا إذا ما تعرف الكمية؛ ما نعرض رقم متخيل.</p>
-      </div>
-    </Sheet>
-  );
-}

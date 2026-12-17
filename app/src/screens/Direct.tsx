@@ -11,7 +11,7 @@ import { sendBlock } from '../machine/status';
 import { planOf } from '../machine/plan';
 import { LiveBrew, useTick } from './LiveBrew';
 import { ConnRow, RinsePanel, ScalePanel, useAutoConnect } from './MachineBits';
-import { stockOn, useStore } from '../lib/store';
+import { useStore } from '../lib/store';
 import { classifyState } from '../machine/status';
 import { sanitizeRinse } from '../machine/rinse';
 
@@ -38,7 +38,6 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
 }) {
   const m = useMachine();
   const d = useStore();
-  const track = stockOn(d.prefs);
   const rinseCfg = sanitizeRinse(d.prefs.rinse);
   const [rinsing, setRinsing] = useState(false);
   const [rinsed, setRinsed] = useState(false);
@@ -72,7 +71,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
       if (ev.kind === 'state' && ev.e.stateName === 'idle' && stopped.current && !confirmed.current) {   // only after the person pressed «إيقاف»
         confirmed.current = true; setPhase('idle'); setShow(false); machine.setBusyBrew(false);
         if (logged.current) void discard();   // it had started: the logged brew is cancelled, so it is never auto-confirmed and no coffee is deducted
-        setMsg({ ok: false, text: track ? 'أُوقف التحضير قبل اكتماله، فلم نحسبه تجربة ولم نخصم من المخزون.' : 'أُوقف التحضير قبل اكتماله، فلم نحسبه تجربة.' });
+        setMsg({ ok: false, text: 'أُوقف التحضير قبل اكتماله، فلم نحسبه تجربة.' });
       }
       if (ev.kind === 'complete' && !confirmed.current) {
         confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
@@ -80,7 +79,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
         void (async () => {
           if (!logged.current) { logged.current = true; await log(); }   // brewing frame was missed (link dropped): the brew still really happened
           const c = await confirm();
-          setExtra(c.status === 'confirmed' ? (track && (c.deducted ?? 0) > 0 ? `خُصم ${c.deducted} غ من المخزون.` : null)
+          setExtra(c.status === 'confirmed' ? null
             : c.status === 'already_confirmed' ? null
             : c.status === 'insufficient' ? 'المخزون أقل من الجرعة، أكّدها من بطاقة «حضّرت؟».'
             : 'تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».');
@@ -157,12 +156,10 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
       {!connected && <ConnRow busy={busy} />}
       {connected && (check.ok
         ? <>
-          {phase === 'idle' && <div className="lbl">١ · وزن البن</div>}
           {phase === 'idle' && (frozen == null && !rinsing
             ? <ScalePanel target={P.doseG} onNet={n => { lastNet.current = n; }} />
             : frozen != null && <div className="rinse-row"><span className="rinse-ic"><I.Check size={20} /></span><span className="grow"><b>وزن البن <span className="num">{frozen.toFixed(1)}</span> غ</b></span>
               <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setFrozen(null)}>اقرأ من جديد</button></div>)}
-          {phase === 'idle' && <div className="lbl">٢ · ترطيب الفلتر</div>}
           {phase === 'idle' && (rinsing
             ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
             : <button className={`rb ${rinsed ? 'done' : ''}`} disabled={rinsed} onClick={() => { setMsg(null); if (lastNet.current != null) setFrozen(lastNet.current); setRinsing(true); }}>

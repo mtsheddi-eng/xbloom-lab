@@ -93,7 +93,10 @@ describe('device states', () => {
 describe('scale', () => {
   it('shows only real readings; zero is an app-side subtraction; target compares the net value', () => {
     expect(scaleView(null, -1, 0, 0, 15).state).toBe('none');
-    expect(scaleView(18.2, 1000, 1500, 0, 15)).toMatchObject({ state: 'live', net: 18.2, status: 'over', diff: 3.2 });
+    expect(scaleView(18.2, 1000, 1500, 0, 15)).toMatchObject({ state: 'live', net: 18.2, status: 'high', diff: 3.2 });
+    expect(scaleView(118.8, 1000, 1500, 100, 18).status).toBe('over');
+    expect(scaleView(119.0, 1000, 1500, 100, 18).status).toBe('over');
+    expect(scaleView(119.1, 1000, 1500, 100, 18).status).toBe('high');
     expect(scaleView(118.2, 1000, 1500, 100, 18)).toMatchObject({ net: 18.2, status: 'ok' });
     expect(scaleView(10, 1000, 1500, 0, 15).status).toBe('under');
     expect(scaleView(10, 1000, 9000, 0, null).state).toBe('stale');
@@ -151,5 +154,16 @@ describe('start is never repeated, and a run knows whether it is a rinse', () =>
     expect(res.armed).toBe(true); expect(s.run!.kind).toBe('rinse');
     tr.push(notif(0x57, [0x3b])); tr.push(notif(0x57, [0x24]));
     expect(kinds).toEqual(['rinse']);
+  }, 15000);
+  it('after a finished brew/rinse (state 0x41) the recipe is loaded but never reported armed: loadRecipe says so, and a forced start still sends the normal commit', async () => {
+    const tr = rig(); let t = 0; const s = new Session(tr as unknown as Transport, () => (t += 100));
+    tr.push(notif(0x57, [0x41]));
+    const res = await s.loadRecipe(rinseRecipe(), { kind: 'brew', timeoutMs: 8000 });
+    expect(res).toMatchObject({ armed: false, reason: 'loaded_unconfirmed' });
+    expect(ops(tr)).not.toContain(0x42);
+    s.forceArm('brew');
+    const r = await s.startBrew({ settleMs: 100, nudgeMs: 100 });
+    expect(ops(tr)).toContain(0x42);
+    expect(r.started === true || r.reason === 'unconfirmed').toBe(true);
   }, 15000);
 });

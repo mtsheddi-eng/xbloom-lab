@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { prefFor, stockOn, useStore } from '../lib/store';
-import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, lowStock, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { useStore } from '../lib/store';
+import { brewTarget, DESCRIPTORS, lastSuccess, launchRot, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
 import { Avatar, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
@@ -61,7 +61,6 @@ export function HomeScreen() {
   const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
   const recent = d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.id !== last?.recipe.id).slice(0, 3);
-  const low = stockOn(d.prefs) ? lowStock(d, prefFor(d.prefs, d.prefs.mode).doseG) : [];
   // every brew goes through «حضّر»: a suggested quick recipe opens there ready to look at; the last good brew opens straight to confirm
   const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid, d.prefs.mode); go(t ? `brew?recipe=${t.recipe.id}` : `brew?coffee=${cid}`); };
   // patterns from each person's tastings (moved from the old Lab page; shown only when there is one)
@@ -93,6 +92,7 @@ export function HomeScreen() {
       </div>
       <div className="row" style={{ gap: 2 }}>
         {(() => { const c = activeConnection(d, uid);
+          if (!c && 'bluetooth' in navigator) return null;   // direct Bluetooth is the main path there: «not linked» is noise
           return <button className={`tag ${c?.status === 'connected' ? 'ok' : c?.status === 'expired' ? 'warn' : ''}`} style={{ cursor: 'pointer' }} onClick={() => go('settings')} title="حالة الربط مع xBloom">
             <I.Machine size={13} />{c?.status === 'connected' ? 'xBloom متصل' : c?.status === 'expired' ? 'أعد ربط xBloom' : 'xBloom غير مربوط'}</button>; })()}
         <button className="icon-btn" aria-label="الإعدادات" onClick={() => go('settings')}><I.Gear /></button>
@@ -106,7 +106,6 @@ export function HomeScreen() {
         <button className="btn primary sm" onClick={() => setRate(b)}>قيّم</button>
         <button className="btn ghost sm" onClick={() => { hideRating(b.id); bump(x => x + 1); }}>لاحقًا</button></div>); })}
     {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={setRate} />)}
-    {low.map(({ coffee }) => <div key={coffee.id} className="banner offline"><I.Alert size={18} /><span>{coffee.name}: الكمية المسجلة أقل من جرعتك</span></div>)}
 
     <div className="hero">
       <h2>وش نشرب اليوم؟</h2>
@@ -116,7 +115,7 @@ export function HomeScreen() {
             <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{[suggestion.coffee.roaster, suggestion.reason].filter(Boolean).join(' · ')}</div></div>
             <I.Chevron size={18} />
           </button>
-        : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? (stockOn(d.prefs) ? 'ما فيه عبوة بكمية كافية. صحّح المخزون أو أضف عبوة.' : 'ما فيه محاصيل بعد.') : 'أضف أول محصول عشان نقترح عليك.'}</p>}
+        : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه محاصيل بعد.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
       {available.length
         ? suggestion
           ? <>

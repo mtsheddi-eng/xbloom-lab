@@ -93,13 +93,6 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
   return pool[rot % pool.length];
 }
 
-export function lowStock(d: Data, dose: number): { coffee: Coffee; lot: Lot }[] {
-  return d.coffees.filter(c => !c.archived_at).flatMap(c => {
-    const lot = activeLot(d, c.id);
-    return lot && lot.remaining_g != null && lot.remaining_g < dose ? [{ coffee: c, lot }] : [];
-  });
-}
-
 export function relTime(iso: string): string {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (m < 1) return 'الآن';

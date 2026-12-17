@@ -200,7 +200,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   };
 
   return (<>
-    {<div className="card" style={{ borderInlineStart: '4px solid var(--accent)' }}>
+    {<div className="card accent-bar">
       <div className="row between"><span className="row"><I.Clock size={18} style={{ color: 'var(--accent)' }} /><b>حضّرت؟</b></span><span className="small muted">{relTime(brew.created_at)}</span></div>
       <div className="small muted" style={{ margin: '4px 0 10px' }}>{r?.title ?? 'وصفة'} · <span className="num">{brew.dose_g}</span> غ{brew.created_by !== d.uid ? ` · بدأها ${d.profileOf(brew.created_by)?.display_name ?? ''}` : ''}</div>
       {shortfall !== null ? <div className="stack">
