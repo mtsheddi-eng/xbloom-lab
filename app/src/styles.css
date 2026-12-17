@@ -1014,3 +1014,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .lb-okb:active { transform: scale(.93); }
 .lb-okb svg { width: 36px; height: 36px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; animation: wz-ck .45s var(--ease) 1.3s forwards; }
 .lb-okb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--primary); opacity: 0; animation: wz-pulse 1.3s ease-out 1.75s 1; }
+
+.wz-cta { font-family: var(--font); }
+.wz-cta-l b { font-weight: 800; letter-spacing: 0; } .wz-cta-l small { font-weight: 500; opacity: .95; font-size: 13px; }
+.wz-cta { background: linear-gradient(135deg, #5F7050, #4A5A3D); }

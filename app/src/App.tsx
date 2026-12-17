@@ -50,7 +50,28 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   </>);
 }
 
+/** Swipe sideways (either direction) = back. Presses the closest «إغلاق» (open sheet) or «رجوع» button, so every page's own back logic applies; does nothing on the main tabs. */
+function useSwipeBack() {
+  useEffect(() => {
+    let st: { x: number; y: number; t: number } | null = null;
+    const scrollable = (el: Element | null) => { for (let e = el as HTMLElement | null; e && e !== document.body; e = e.parentElement) { if (e.dataset?.noswipe != null || /^(INPUT|TEXTAREA|SELECT|CANVAS)$/.test(e.tagName)) return true; if (e.scrollWidth > e.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowX)) return true; } return false; };
+    const vis = (b: HTMLElement) => b.offsetParent !== null || getComputedStyle(b).position === 'fixed';
+    const start = (e: TouchEvent) => { st = e.touches.length === 1 && !scrollable(e.target as Element) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; };
+    const end = (e: TouchEvent) => {
+      const s = st; st = null; if (!s) return;
+      const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+      if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * .55 || Date.now() - s.t > 800) return;
+      const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(sel)).filter(b => vis(b)).pop();
+      const b = pick('button[aria-label="إغلاق"]') || pick('button[aria-label="رجوع"]');
+      if (b && !b.disabled) b.click();
+    };
+    document.addEventListener('touchstart', start, { passive: true }); document.addEventListener('touchend', end, { passive: true });
+    return () => { document.removeEventListener('touchstart', start); document.removeEventListener('touchend', end); };
+  }, []);
+}
+
 function Shell() {
+  useSwipeBack();
   const d = useStore();
   const [route] = useRoute();
   const [update, setUpdate] = useState(false);
