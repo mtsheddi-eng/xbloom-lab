@@ -157,3 +157,4 @@ export const Chat = mk(<>
 export const Tune = mk(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>);
 
 export const Play = ({ size, ...rest }: P) => <svg {...base(size, { ...rest, fill: 'currentColor', stroke: 'none' })}><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.3-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" /></svg>;
+export const Swap = mk(<><path d="M7 4 3.5 7.5 7 11" /><path d="M3.5 7.5H18a2.5 2.5 0 0 1 2.5 2.5" /><path d="M17 13l3.5 3.5L17 20" /><path d="M20.5 16.5H6A2.5 2.5 0 0 1 3.5 14" /></>);

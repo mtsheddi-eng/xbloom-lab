@@ -136,7 +136,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed }
         <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
-          {recipe.coffee_id && <button className="btn sm" style={{ flex: "none" }} onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}>غيّر الوصفة</button>}
+          {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Swap size={18} /></button>}
         </div>
         {!bleMode && <div className="brew-sum"><span><b className="num">{P.doseG}</b> غ بن</span><span><b className="num">{P.brewWaterMl}</b> مل ماء حار</span>{P.mode === 'iced' && <span><b className="num">{P.iceG}</b> غ ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
