@@ -1513,3 +1513,53 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .ht-btn { height: 40px; border: 0; border-radius: 20px; padding: 0 14px; background: #EFE8DB; color: #6b5d50; font: inherit; font-size: 14px; font-weight: 800; flex: none; cursor: pointer; }
 .ht-btn.ok { background: var(--primary); color: #fff; padding: 0 16px; }
 .wz-dock, .sticky-cta { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px); }
+/* home, sized for a 375×812 screen (display zoom): today's card + one journal card fit above the floating bar */
+.hh { margin-top: 2px; } .hh-g h1 { font-size: 27px; }
+.tc { margin-top: 20px; }
+.tc-top { height: 172px; }
+.tc-bag { top: 16px; width: 104px; height: 138px; inset-inline-end: 18px; }
+.tc-info { top: 50px; inset-inline-end: 136px; }
+.tc-info b { font-size: 23px; margin-top: 6px; -webkit-line-clamp: 1; }
+.tc-why { margin-top: 10px; }
+.tc-go { padding: 10px 12px 12px; }
+.tc-to { margin-bottom: 8px; }
+.tc-seg, .tc-brew { height: 50px; } .tc-seg { border-radius: 25px; } .tc-seg button { border-radius: 21px; } .tc-brew { border-radius: 25px; }
+.h-lbl { margin: 20px 2px 8px; }
+.jc { width: 280px; padding: 12px 14px; }
+.jc-top .avatar.lg { transform: scale(.86); margin: -3px; }
+.jc-cof { margin-top: 8px; } .jc-cof b { font-size: 16px; }
+.jc p { -webkit-line-clamp: 1; margin-top: 4px; font-size: 13px; }
+.jc-foot { padding-top: 10px; gap: 8px; }
+.jc-meta { margin-top: 0; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.jc-again { height: 36px; padding: 0 12px; flex: none; }
+.jr-dots { margin-top: 6px; }
+/* calmer page entry: switching tabs is one short fade, no staggered rise (it read as lag) */
+.page { animation: fade .18s ease-out; }
+.page[data-enter] > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)) { animation: none; }
+.page[data-enter] > .wz-pg { animation: fade .18s ease-out both; }
+.page[data-enter] > .wz-pg > * { animation: none; }
+.tc, .ht { animation: none; }
+/* the blurred backdrop is drawn small and scaled up: the same look, a fraction of the blur work */
+.tc-bg { inset: auto; top: 0; inset-inline-start: 0; width: 25%; height: 25%; transform-origin: top right; transform: scale(4.2); filter: blur(4px) saturate(1.1); }
+.tc-bag img { animation: fade .25s ease-out; }
+/* sized for a 375×812 screen: the whole «اختر المحصول» and «كيف تحضّر؟» fit above the button and the tab bar */
+.wz-ttl.e { display: flex; align-items: flex-end; gap: 10px; }
+.wz-add { flex: none; height: 38px; border-radius: 19px; border: 1px solid var(--sand); background: var(--surface); color: var(--primary); font: inherit; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px 0 14px; cursor: pointer; margin-bottom: 2px; }
+.wz-cfs { margin-top: 2px; padding-top: 10px; padding-bottom: 12px; padding-inline: calc(50% - 76px); }
+.wz-cf { width: 152px; }
+.wz-cf .thumb.md { height: 118px; }
+.wz-rec { margin-top: 10px; gap: 8px; }
+.rr { min-height: 58px; }
+.mw-q { margin: 14px 2px 8px; }
+.mw-t { height: 90px; gap: 5px; } .mw-t .dk-ic { width: 40px; height: 40px; border-radius: 13px; }
+.mw .dk-top { padding-top: 14px; padding-bottom: 10px; }
+.mw-go { height: 50px; margin-top: 12px; }
+.mw-b .bp-paste textarea { min-height: 64px; }
+.mh { margin-top: 10px; }
+.wz-ttl.e { margin: 10px 2px 0; }
+.wz-cf { width: 146px; } .wz-cfs { padding-inline: calc(50% - 73px); } .wz-cf .thumb.md { height: 108px; }
+.rr { min-height: 56px; }
+.mh + .dk-card.mw { margin-top: 18px; }
+.mw-t { height: 82px; }
+.mw .dk-ic { width: 44px; height: 44px; border-radius: 14px; }
+.mw-b .bp-paste textarea { min-height: 52px; }

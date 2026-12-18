@@ -69,6 +69,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const d = useStore();
   const uid = d.uid!;
   const url = useSignedUrl(c.photo_paths?.[0]);
+  const has = !!c.photo_paths?.length;   // a coffee with a photo keeps the photo layout while it loads (no flip from the light card to the photo)
   const o = originOf(c);
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
   useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,10 +78,10 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
   return <div className="tc">
-    <div className={`tc-top${url ? '' : ' plain'}`}>
+    <div className={`tc-top${has ? '' : ' plain'}`}>
       {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
       <span className="tc-tag">قهوة اليوم</span>
-      <button type="button" className="tc-bag" aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" /> : <I.BagArt seed={c.id} size={64} />}</button>
+      <button type="button" className="tc-bag" aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
       <div className="tc-info">
         <small>{o && <span className="tc-fl"><Flag code={o.code} size={26} /></span>}{c.process?.trim() || o?.ar || c.country?.trim() || ''}</small>
         <b dir="auto">{baseName(c.name)}</b>
@@ -122,9 +123,8 @@ function Journal() {
         return <div key={b.id} className="jc">
           <div className="jc-top"><Avatar p={p} lg /><div><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{dayTime(b.created_at)}</small></div></div>
           <div className="jc-cof">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<b dir="auto">{c ? `${baseName(c.name)} · ${afterDash(r.title)}` : r.title}</b></div>
-          <div className="jc-meta"><span className={`ph-mode ${mode === 'iced' ? 'cold' : 'hot'}`}>{mode === 'iced' ? 'بارد' : 'حار'}</span><bdi dir="ltr">{b.dose_g} g</bdi></div>
           {t?.note?.trim() && <p dir="auto">«{t.note.trim()}»</p>}
-          <div className="jc-foot">{t ? <Stars n={STARS[t.verdict]} /> : <span className="jc-wait">ما قيّمها بعد</span>}
+          <div className="jc-foot"><span className="jc-meta"><span className={`ph-mode ${mode === 'iced' ? 'cold' : 'hot'}`}>{mode === 'iced' ? 'بارد' : 'حار'}</span><bdi dir="ltr">{b.dose_g} g</bdi>{t ? <Stars n={STARS[t.verdict]} size={13} /> : <span className="jc-wait">ما قيّمها</span>}</span>
             <button type="button" className="jc-again" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg>حضّرها</button></div>
         </div>; })}
     </div>

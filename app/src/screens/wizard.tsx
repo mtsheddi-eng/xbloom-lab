@@ -32,14 +32,14 @@ export function ConnPill() {
   return <button type="button" className={`wz-conn ${wait ? 'wait' : ''}`} disabled={wait} aria-live="polite" onClick={() => { void machine.connect(false); }}><i />{label}</button>;
 }
 
-export function WzHead({ title, n, onBack, backOff }: { title: string; n: number; onBack: () => void; backOff?: boolean }) {
+export function WzHead({ title, n, onBack, backOff, action }: { title: string; n: number; onBack: () => void; backOff?: boolean; action?: ReactNode }) {
   return <>
     <div className="wz-hd">
       <button type="button" className="icon-btn soft wz-back" aria-label="رجوع" disabled={backOff} onClick={onBack}><I.Back /></button>
       <StepsBar n={n} />
       <ConnPill />
     </div>
-    {n === 1 ? <div className="wz-ttl e" key={title}><small>وش نحضّر اليوم؟</small><h1>{title}</h1></div>
+    {n === 1 ? <div className="wz-ttl e" key={title}><div className="grow"><small>وش نحضّر اليوم؟</small><h1>{title}</h1></div>{action}</div>
       : n !== 4 && n !== 2 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }

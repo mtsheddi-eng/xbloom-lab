@@ -131,6 +131,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
   const dir = useRef<'f' | 'b'>('f');
   const step = stack[stack.length - 1];
+  const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
   const pop = () => { dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
   const openPre = (v: { id: string; params: RecipeParams }) => { dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
@@ -531,7 +532,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const shownCoffees = coffeeQ.trim() ? coffees.filter(c => matches(coffeeQ, coffeeHaystack(c))) : coffees;
   const nameOf = baseName(coffeeObj?.name);
   const whoRow = coffeeObj && <div className="wz-who"><Thumb c={coffeeObj} size="xs" /><span className="grow" dir="auto"><b>{nameOf}</b>{coffeeObj.roaster ? <small> · {coffeeObj.roaster}</small> : null}</span>
-    <button type="button" className="link-btn" onClick={() => { dir.current = 'b'; setStack(['cof']); }}>تغيير</button></div>;
+    <button type="button" className="link-btn" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button></div>;
 
   /** a card was chosen: a ✓ circle on it; the page moves on only when «التالي» is pressed */
   const choose = (r: Recipe) => { wantGo.current = null; setPicking(r.id); setPickKind('ours'); setChangeOpen(false); pickRecipe(r); };
@@ -723,13 +724,21 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const inPre = !!sheet && !!sheetRec && !!sheetVer && !!sheetP;
   const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'ابتكر لي وصفة' : step === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة';
   const n = inPre ? 4 : step === 'cof' ? 1 : step === 'method' ? 2 : 3;
-  const onBack = () => { if (inPre) { closePre(); return; } if (stack.length > 1) { setPicking(null); wantGo.current = null; pop(); return; } go('home'); };
+  // a shortcut that opened the wizard part-way (a recipe / «حضّرها» from home or a coffee, «ابتكر لي» from home) goes back to where it came from,
+  // never through wizard steps the person did not walk through
+  const enteredPre = !!(recipeId || rebrewId), enteredAt = first;
+  const onBack = () => {
+    if (inPre) { if (enteredPre && !walked.current) { back('home'); return; } closePre(); return; }
+    if (enteredAt !== 'cof' && !walked.current && stack.length <= 2 && step === enteredAt) { back('home'); return; }
+    if (stack.length > 1) { setPicking(null); wantGo.current = null; pop(); return; }
+    go('home');
+  };
   const pageKey = inPre ? 'pre' : step;
 
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} onBack={onBack} backOff={prepBusy} />
+    <WzHead title={title} n={n} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
@@ -738,7 +747,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         : <>
           {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => { const q = e.target.value; setCoffeeQ(q); const hit = q.trim() ? coffees.filter(c => matches(q, coffeeHaystack(c))) : coffees; if (hit.length && !hit.some(c => c.id === coffee)) chooseCoffee(hit[0].id); }} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
           {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
-          <div className="wz-addrow"><button type="button" className="link-btn" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول جديد</button></div>
           {recentBrews.length > 0 && <div className="wz-rec">
             <small>حضّرها مرة ثانية</small>
             <div className="rr-list">{recentBrews.map(x => <RecentRow key={x.id} r={x.recipe} brewId={x.id} at={x.at} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
@@ -765,10 +773,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
               {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
               <div className="ph-n grow"><small>كيف تحضّر</small><h2 dir="auto">{nameOf}</h2>
                 {(coffeeObj.roaster || o) && <em className="mh-s" dir="auto">{[coffeeObj.roaster?.trim(), o?.ar].filter(Boolean).join(' · ')}</em>}</div>
-              <button type="button" className="mh-ch" onClick={() => { dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
+              <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
             </div>
           </div>}
-          <div className="mw-q">{way ? 'اخترت' : 'الأسهل'}</div>
           <div key={big} className={`dk-card mw mw-${big}`}>
             <div className="dk-top">
               <span className="dk-ic" aria-hidden>{big === 'ours' ? <I.Book size={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
