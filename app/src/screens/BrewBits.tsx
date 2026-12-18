@@ -3,7 +3,7 @@ import * as I from '../ui/icons';
 import type { Goal } from '../domain/refEngine';
 
 /** Short labels for the taste tiles (the engine keeps its own goal names). «متوازنة» is the default: no tile selected. */
-export const TASTE_TILES: [Goal, string][] = [['حلاوة أكثر', 'حلاوة'], ['فاكهية', 'فاكهية'], ['قوام أعلى', 'قوام'], ['حموضة أقل', 'أقل حموضة'], ['وضوح', 'وضوح']];
+export const TASTE_TILES: [Goal, string][] = [['حلاوة أكثر', 'حلاوة'], ['فاكهية', 'فاكهية'], ['قوام أعلى', 'قوام'], ['حموضة أقل', 'حموضة أقل'], ['وضوح', 'وضوح']];
 export const STRENGTH_WORD = { '-1': 'خفيفة', '1': 'قوية' } as const;
 
 const showN = (n: number) => (Number.isFinite(n) ? String(n) : '');

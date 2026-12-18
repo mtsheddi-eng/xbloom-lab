@@ -1633,3 +1633,43 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .lv-done h1 { animation-delay: .35s; } .lv-done > p { animation-delay: .42s; } .lv-done .lv-stats { animation-delay: .5s; } .lv-remind { animation-delay: .58s; } .lv-done .lv-foot { animation-delay: .66s; }
 .lv-done-b { width: 100%; height: 60px; border: 0; border-radius: 30px; background: var(--primary); color: #fff; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; transition: transform .12s var(--ease); }
 .lv-done-b:active { transform: scale(.98); }
+
+/* ───── recipe cards («وصفاتنا» + «ابتكر لي»): name ✓ mode · corner word · why · numbers ⓘ ───── */
+.rk-hd { margin-bottom: 10px; }
+.rk-list { display: flex; flex-direction: column; gap: 10px; }
+.rk { position: relative; background: var(--surface); border: 1.5px solid var(--sand); border-radius: 18px; padding: 13px 16px 10px; cursor: pointer; transition: border-color .22s var(--ease), box-shadow .22s var(--ease); -webkit-tap-highlight-color: transparent; }
+.rk.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: #FDFEF9; }
+.rk-1 { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.rk-1 b { font-size: 18px; font-weight: 900; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-ck { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; animation: pop .35s var(--ease-spring); }
+.rk-m { flex: none; font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 9px; }
+.rk-m.h { background: var(--hot-bg); color: var(--hot); } .rk-m.c { background: var(--cold-bg); color: var(--cold); }
+.rk-tag { flex: none; font-style: normal; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.rk-tag.t-best { background: #F6EDD5; color: #7A5714; border-color: #E3C98E; } .rk-tag.t-best svg { color: #C9952F; stroke: none; }
+.rk-tag.t-sweet { background: #F3E3EA; color: #8E4A68; }
+.rk-tag.t-bitter { background: #E7EDDF; color: #55683E; }
+.rk-tag.t-body { background: #EFE2D6; color: #6E4A33; }
+.rk-tag.t-light { background: #EFEBE4; color: #7A6E64; }
+.rk-tag.t-clear { background: #DDEDE8; color: #2F6E64; }
+.rk-tag.t-acid { background: #EAE5F2; color: #64508F; }
+.rk-why { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.45; }
+.rk-why.rate { color: #8A6420; } .rk-why.rate svg { flex: none; color: #D9A23A; stroke: none; }
+.rk-why.muted { color: var(--text-2); font-weight: 500; }
+.rk-n { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.rk-n > span { flex: 1; min-width: 0; }
+.rk-i { flex: none; width: 34px; height: 34px; margin: -4px -8px -4px -6px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: #B4A898; cursor: pointer; }
+.rk-i.on { color: var(--primary); }
+.rk .cr-detail { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--sand-2); }
+/* «ابتكر لي»: what I want in the cup */
+.rk-box { background: var(--surface); border: 1.5px solid var(--sand); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.rk-lb { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.rk-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+.rk-chips::-webkit-scrollbar { display: none; }
+.rk-chips button { flex: none; height: 34px; padding: 0 13px; border-radius: 17px; border: 1.5px solid var(--sand); background: transparent; font: inherit; font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; cursor: pointer; transition: background-color .22s, color .22s, border-color .22s; }
+.rk-chips button[aria-checked="true"] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+.rk-qty { display: flex; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--sand-2); background: none; padding: 12px 0 0; font: inherit; font-size: 13.5px; color: var(--text-2); cursor: pointer; text-align: start; }
+.rk-qty b { flex: 1; color: var(--text); font-weight: 700; text-align: center; }
+.rk-qty em { font-style: normal; color: var(--primary); font-weight: 700; display: inline-flex; align-items: center; gap: 2px; }
+.rk-qty.open em svg { transform: rotate(-90deg); }
+.rk-edit { display: flex; flex-direction: column; gap: 10px; animation: rise .3s var(--ease) both; }
+.rk-sec { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-2); margin: 8px 4px -2px; }

@@ -21,7 +21,7 @@ import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
 import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
-import { CreatePanel, PourBars, type CreateDraft } from './Create';
+import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { useAutoConnect } from './MachineBits';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
@@ -534,6 +534,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const whoRow = coffeeObj && <div className="wz-who"><Thumb c={coffeeObj} size="xs" /><span className="grow" dir="auto"><b>{nameOf}</b>{coffeeObj.roaster ? <small> · {coffeeObj.roaster}</small> : null}</span>
     <button type="button" className="link-btn" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button></div>;
 
+  /** the coffee as the page's title (flag, a small gold word saying what this page does, the name, «تغيير») — as on «كيف تحضّر» */
+  const coffeeHead = (eyebrow: string) => { const o = coffeeObj ? originOf(coffeeObj) : null; return coffeeObj && <div className="ph mh rk-hd">
+    <div className="ph-t">
+      {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
+      <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}</h2></div>
+      <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
+    </div></div>; };
+
   /** a card was chosen: a ✓ circle on it; the page moves on only when «التالي» is pressed */
   const choose = (r: Recipe) => { wantGo.current = null; setPicking(r.id); setPickKind('ours'); setChangeOpen(false); pickRecipe(r); };
   const pickedCr = useRef<Creation | null>(null);
@@ -564,18 +572,13 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const recipeCards = (() => {
     const list = ours.filter(x => recFilter === 'all' || x.recipe.mode === (recFilter === 'iced' ? 'iced' : 'hot'));
     if (!list.length) return <div className="wz-empty">{ours.length ? 'ما فيه وصفات بهذا النوع. جرّب «الكل».' : 'ما عندكم وصفات لهذا المحصول بعد. ابتكر وصفة أو استورد وصفة.'}</div>;
-    return <div className="wz-rcs" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
-      const ice = v.params.mode === 'iced', sel = picking === r.id;
-      return <div key={r.id} role="radio" aria-checked={sel} tabIndex={0} className={`wz-rc ${ice ? 'c' : 'h'}${sel ? ' sel' : ''}`} style={{ ['--i' as string]: i }} onClick={() => choose(r)}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(r); } }}>
-        <div className="wz-rc-1"><em className={ice ? 'c' : 'h'}>{modeWord(v.params.mode)}</em>{i === 0 && recFilter === 'all' && ours.length > 1 && <i className="best">الأنسب لك</i>}<span className="grow" />
-          <button type="button" className="bp-rc-i" aria-label="تفاصيل الوصفة" onClick={e => { e.stopPropagation(); go(`recipe/${r.id}`); }}><I.Info size={18} /></button></div>
-        <b className="wz-rc-n" dir="auto">{shortTitle(r.title)}</b>
-        <div className="wz-rc-m num"><bdi dir="ltr">{v.params.doseG} g</bdi> · <bdi dir="ltr">{cupMl(v.params)} ml</bdi>{ice ? ` · ثلج \u200E${v.params.iceG} g` : ''}</div>
-        <PourBars pours={v.params.pours.map(x => x.volumeMl)} />
-        <small className="wz-rc-w">{why}</small>
-        <i className={`pick-dot${sel ? ' on' : ''}`} aria-hidden>{sel && <I.Check size={16} strokeWidth={2.6} />}</i>
-      </div>; })}</div>;
+    const base = d.versions.find(x => x.id === list[0]?.recipe.current_version_id)?.params;
+    const partner = d.partner?.display_name ?? 'الطرف الآخر';
+    return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
+      const rated = /^قيّمتها|^جرّبها/.test(why);
+      const w = why.startsWith('جرّبها الطرف الآخر: ') ? `${partner} قيّمتها ${why.split(': ')[1]}` : why === 'لم تُجرّب بعد' ? 'ما جربتوها بعد' : why;
+      return <RCard key={r.id} i={i} name={shortTitle(r.title)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)}
+        why={w} whyKind={rated ? 'rate' : 'muted'} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
   })();
 
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */
@@ -738,7 +741,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
+    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab')} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
@@ -821,8 +824,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       })()}
 
       {!inPre && step === 'recipes' && <>
-        {whoRow}
-        {ours.length > 0 && <div className="wz-seg" role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
+        {coffeeHead('اختر من وصفاتنا')}
+        {ours.length > 3 && ours.some(x => x.recipe.mode === 'iced') && ours.some(x => x.recipe.mode !== 'iced') && <div className="wz-seg" role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
           <i aria-hidden />{([['all', 'الكل'], ['hot', 'حار'], ['iced', 'بارد']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} onClick={() => setRecFilter(k)}>{l}</button>)}</div>}
         {recipeCards}
         {others.length > 0 && <button type="button" className="wz-more" onClick={() => setChangeOpen(true)}>وصفات محاصيل أخرى<b className="num">{others.length}</b><I.Chevron size={16} /></button>}
@@ -830,7 +833,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
 
       {!inPre && step === 'lab' && coffeeObj && <>
-        {whoRow}
+        {coffeeHead('ابتكر لي')}
         <CreatePanel init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; setPicking(null); setPickKind(null); }} make={o => createFor(d, coffeeObj.id, o)} onUse={chooseCreated} picked={picking} />
         <div className="wz-pad" aria-hidden />
       </>}
@@ -849,7 +852,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     </div>
 
     {!inPre && step === 'cof' && coffees.length > 0 && <Dock><Cta label="التالي" disabled={!coffeeObj} onClick={() => push('method')} sub={coffeeObj ? nameOf : undefined} /></Dock>}
-    {!inPre && (step === 'recipes' || step === 'lab') && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? undefined : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
+    {!inPre && (step === 'recipes' || step === 'lab') && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? (pickedCr.current ? (pickedCr.current.key === 'lab' ? (() => { const r = d.recipes.find(x => x.id === pickedCr.current?.existingRecipeId); return r ? shortTitle(r.title) : 'مقترحة من المختبر'; })() : pickedCr.current.name) : undefined) : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
     {!inPre && step === 'own' && <Dock><Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} /></Dock>}
     {!inPre && step === 'imp' && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <Dock>{canGo
       ? <Cta label="التالي" busy={busy} onClick={onGo} />
