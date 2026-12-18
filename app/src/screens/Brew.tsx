@@ -148,7 +148,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         </div>}
         {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
+        {!invalid && <DirectBrew P={P} title={recipe.title} label={coffee && /\s[—–-]\s/.test(recipe.title) ? `${coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} · ${recipe.title.split(/\s+[—–-]\s+/).slice(-1)[0]}` : recipe.title} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
         {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>

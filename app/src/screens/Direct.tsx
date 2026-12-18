@@ -19,8 +19,8 @@ type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
 
 export type PrepDone = { beans?: number | 'skip'; ice?: number | 'skip' };
-export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights }: {
-  P: RecipeParams; title: string; invalid: boolean;
+export function DirectBrew({ P, title, label, flag, invalid, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights }: {
+  P: RecipeParams; title: string; label?: string; flag?: string; invalid: boolean;
   log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per sheet)
   confirm: () => Promise<ConfirmResult>;       // confirm_brew (idempotent)
   discard: () => Promise<void>;                // cancels the logged brew when the person stops it (a stopped brew is not an experiment)
@@ -212,7 +212,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
       {connected && !check.ok && alt}
       {msg && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }
 
