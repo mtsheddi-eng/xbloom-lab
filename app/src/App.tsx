@@ -89,16 +89,21 @@ function Shell() {
   useLayoutEffect(placeNav, [route.join("/"), d.ready, d.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const r = requestAnimationFrame(() => setNavAnim(true)); window.addEventListener('resize', placeNav); return () => { cancelAnimationFrame(r); window.removeEventListener('resize', placeNav); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
-  // smart opening: a launch on the home screen with nothing waiting (no rating, no unconfirmed brew) goes straight to «حضّر»
-  const opened = useRef(false);
+  // smart opening: a launch on the home screen with nothing waiting (no rating, no unconfirmed brew) opens straight on «حضّر».
+  // The choice is made BEFORE anything shows (a calm loader meanwhile), on fresh data (cached data at most after 2.5 s), so the home never flashes first.
+  const [launch, setLaunch] = useState<'deciding' | 'redirect' | 'done'>(() => { const h = location.hash.replace(/^#\/?/, ''); return h === '' || h === 'home' ? 'deciding' : 'done'; });
+  const [cacheOk, setCacheOk] = useState(false);
+  useEffect(() => { if (launch !== 'deciding') return; const t = setTimeout(() => setCacheOk(true), 2500); return () => clearTimeout(t); }, [launch]);
   useEffect(() => {
-    if (opened.current || !d.loaded || !d.household || !d.uid) return;
-    opened.current = true;
-    const h = location.hash.replace(/^#\/?/, '');
-    if ((h === '' || h === 'home') && !somethingWaits(d, d.uid)) location.replace(`${location.pathname}${location.search}#/brew`);
-  }, [d.loaded, d.household, d.uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (launch !== 'deciding') return;
+    if (d.ready && !d.session) { setLaunch('done'); return; }
+    if (d.loadFailed || (d.loaded && !d.household)) { setLaunch('done'); return; }
+    if (!d.loaded || !d.household || !d.uid || (d.fromCache && d.online && !cacheOk)) return;
+    if (!somethingWaits(d, d.uid)) { location.replace(`${location.pathname}${location.search}#/brew`); setLaunch('redirect'); } else setLaunch('done');
+  });
 
   if (!d.ready) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
+  if (d.session && (launch === 'deciding' || (launch === 'redirect' && !(route[0] ?? '').startsWith('brew')))) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
   if (!d.session) return <AuthScreen />;
   if (!d.household) {
     if (!d.loaded) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
