@@ -151,7 +151,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
           </div>
         </div>
         : <button className={`pg-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing || !allDone} onClick={() => { setMsg(null); setAsk(true); }}>
-          <b>ابدأ التحضير</b><small>{allDone ? 'اضغط وأكّد البدء' : left === 1 ? 'باقي خطوة وحدة' : left === 2 ? 'باقي خطوتين' : `باقي ${left} خطوات`}</small>
+          <b>ابدأ التحضير</b>{!allDone && <small>{left === 1 ? 'باقي خطوة وحدة' : left === 2 ? 'باقي خطوتين' : `باقي ${left} خطوات`}</small>}
           <span className="pg-go-c" aria-hidden>{allDone ? <I.Play size={20} /> : <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>}</span>
         </button>)}
       {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
@@ -188,7 +188,7 @@ export function DirectBrew({ P, title, invalid, log, confirm, discard, onDone, a
               : <div key="ready" className="dk-card ready">
                 <div className="dk-top">
                   <span className="dk-ic" aria-hidden><I.Check size={28} /></span>
-                  <div className="dk-h"><small>خلصت الخطوات</small><b>جاهز للتحضير</b></div>
+                  <div className="dk-h"><b>خلصت الخطوات</b></div>
                 </div>
                 <div className="dk-body">
                   <svg className="dk-ok" viewBox="0 0 110 110" aria-hidden><circle cx="55" cy="55" r="52" /><circle cx="55" cy="55" r="38" /><path d="M38 56l11 11 23-25" /></svg>
