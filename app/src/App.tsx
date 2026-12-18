@@ -144,9 +144,9 @@ function Shell() {
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
       {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
-      {([['home', I.House, 'الرئيسية'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر'], ['coffees', I.BeanBag, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
+      {([['home', I.House, 'الرئيسية'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Cup, 'حضّر'], ['coffees', I.BeanBag, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
         k === 'brew'
-          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span></button>
+          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
   </>);
