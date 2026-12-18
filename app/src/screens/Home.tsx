@@ -81,11 +81,11 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
   return <div className="tc">
-    <div className={`tc-top${has ? '' : ' plain'}`}>
+    <div className="tc-top plain lite">
       {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
-      <span className="tc-tag">قهوة اليوم</span>
       <button type="button" className="tc-bag" style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight); }} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
       <div className="tc-info">
+        <span className="tc-eb">قهوة اليوم</span>
         <small>{o && <span className="tc-fl"><Flag code={o.code} size={26} /></span>}{c.process?.trim() || o?.ar || c.country?.trim() || ''}</small>
         <b dir="auto">{baseName(c.name)}</b>
         {c.roaster?.trim() && <em dir="auto">{c.roaster.trim()}</em>}

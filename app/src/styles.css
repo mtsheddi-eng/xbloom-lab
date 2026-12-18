@@ -1763,3 +1763,14 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 .pc-steps ol { margin: 8px 0 0; padding-inline-start: 20px; font-size: 13.5px; line-height: 1.8; }
 .pc-link { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--text-2); }
 .pc-link .link-btn { min-height: 0; padding: 4px; font-weight: 700; }
+
+/* «قهوة اليوم»: light card — the bag in its white frame is the only strong thing; its colours only tint the cream */
+.tc-top.lite { background: var(--surface); }
+.tc-top.lite .tc-bg { opacity: .2; filter: blur(14px) saturate(.9); }
+.tc-top.lite::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(270deg, rgba(255,253,248,0) 0%, rgba(255,253,248,.55) 45%, var(--surface) 75%); }
+.tc-top.lite .tc-bag { padding: 6px; background: #fff; border-radius: 20px; box-shadow: 0 14px 24px -12px rgba(64,49,40,.45), 0 0 0 1px rgba(64,49,40,.06); }
+.tc-top.lite .tc-bag img { border-radius: 14px; }
+.tc-top.lite .tc-info { top: 50%; transform: translateY(-50%); }
+.tc-eb { display: block; font-size: 13px; font-weight: 800; color: #A87A2A; margin-bottom: 6px; }
+.tc-top.lite .tc-info small { font-weight: 600; }
+.tc-top.lite .tc-why { color: var(--primary); background: #E9ECE1; border-color: transparent; }
