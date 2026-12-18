@@ -105,7 +105,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
 }
 
 /** «يوميات البيت»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
-function Journal() {
+function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work') => void }) {
   const d = useStore();
   const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
     const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
@@ -128,7 +128,9 @@ function Journal() {
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
         return <div key={b.id} className="jc jc2">
           {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: me ? 'أنت' : p?.display_name ?? '', text: note })}>{note}</button>
-            : <div className={`jc-q none${t ? '' : ' wait'}`}>{t ? VERDICT_AR[t.verdict] : 'ما قيّمها بعد'}</div>}
+            : t ? <div className="jc-q none">{VERDICT_AR[t.verdict]}</div>
+            : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
+            : <div className="jc-q none wait">بانتظار رأي {p?.display_name ?? 'الثاني'}</div>}
           <div className="jc-who"><Avatar p={p} /><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><span>· {dayTime(b.created_at)}</span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={13} /></span>}</div>
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
             <span className="jc-wn"><b dir="auto">{big}</b><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
@@ -176,7 +178,7 @@ export function HomeScreen() {
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
         <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
 
-    <Journal />
+    <Journal onRate={(b, v) => setRate({ b, v })} />
 
     {rate && <TastingSheet brew={rate.b} initialVerdict={rate.v} onClose={() => setRate(null)} />}
   </>);

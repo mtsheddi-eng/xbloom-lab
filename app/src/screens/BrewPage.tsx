@@ -775,7 +775,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
             <div className="ph-t">
               {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
               <div className="ph-n grow"><small>كيف تحضّر</small><h2 dir="auto">{nameOf}</h2>
-                {(coffeeObj.roaster || o) && <em className="mh-s" dir="auto">{[coffeeObj.roaster?.trim(), o?.ar].filter(Boolean).join(' · ')}</em>}</div>
+                {(coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}</div>
               <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
             </div>
           </div>}

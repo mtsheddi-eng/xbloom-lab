@@ -1794,3 +1794,39 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 .jc-ag { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #E9ECE1; color: var(--primary); display: grid; place-items: center; cursor: pointer; transition: transform .15s var(--ease); }
 .jc-ag:active { transform: rotate(-40deg) scale(.95); }
 .jc-full { margin: 0; font-size: 17px; line-height: 1.8; white-space: pre-wrap; }
+.mh-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* bag in a small white frame */
+.bf { flex: none; display: block; background: #fff; padding: 4px; border-radius: 14px; box-shadow: 0 8px 16px -10px rgba(64,49,40,.5), 0 0 0 1px rgba(64,49,40,.07); transform: rotate(-3deg); overflow: hidden; }
+.bf img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block; }
+.bf-art { width: 100%; height: 100%; border-radius: 10px; background: var(--sand-2); display: grid; place-items: center; }
+.ow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.ow > span { white-space: nowrap; }
+/* «محاصيلنا» rows */
+.cl { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 14px 14px 10px; margin-bottom: 10px; border: 1.5px solid var(--sand); border-radius: 20px; background: var(--surface); font: inherit; color: var(--text); text-align: start; cursor: pointer; transition: transform .12s var(--ease); }
+.cl:active { transform: scale(.99); }
+.cl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cl-t b { font-size: 17px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-t small { font-size: 12.5px; color: #9a8a76; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-t em { font-style: normal; font-size: 12.5px; color: #8a7a6c; margin-top: 2px; }
+.cl-t em .v-great { color: #4F7A3F; font-weight: 800; } .cl-t em .v-ok { color: #8A6420; font-weight: 800; } .cl-t em .v-needs_work { color: #A8502F; font-weight: 800; }
+.cl .go { color: #B4A898; flex: none; }
+/* coffee page head */
+.cd { padding: 18px 16px 12px; }
+.cd-hero { display: flex; align-items: center; gap: 16px; }
+.cd-tx { flex: 1; min-width: 0; }
+.cd-tx h1 { font-size: 26px; font-weight: 900; line-height: 1.2; margin: 6px 0 0; }
+.cd-r { font-size: 14px; color: #8a7a6c; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.cd-notes span { font-size: 13px; font-weight: 700; color: #6E5240; background: #F3ECE1; border-radius: 999px; padding: 4px 12px; }
+.cd-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 14px; font-size: 12.5px; color: #8a7a6c; }
+
+.jc-rate { display: flex; flex-direction: column; gap: 6px; }
+.jc-rate > span:first-child { font-size: 16px; font-weight: 800; color: var(--text); }
+.jc-rs { display: flex; gap: 6px; }
+.jc-rs button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #FAF3E3; color: #D9A23A; display: grid; place-items: center; cursor: pointer; }
+.jc-rs button:active { transform: scale(.92); }
+
+/* Latin names inside Arabic lines: cut at their own end ("Long Roaster Na…"), still aligned right */
+.cd-r[dir="auto"], .cl-t small[dir="auto"] { text-align: right; }
+.mh-s .rs { display: inline-block; max-width: 62%; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

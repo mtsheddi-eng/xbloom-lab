@@ -297,7 +297,7 @@ export function ExperimentDetail({ id }: { id: string }) {
       <div className="small muted people-foot">من وصفة <button className="link-btn" style={{ display: 'inline', minHeight: 0, padding: 0 }} onClick={() => go(`recipe/${r.id}`)}>«{r.title}»</button></div>
     </div>
     <details className="card more">
-      <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · <span className="num">~{Math.round((compute(P).estTimeS) / 6) / 10}</span> د</span></summary>
+      <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · تقريبًا <span className="num">{Math.max(1, Math.round(compute(P).estTimeS / 60))}</span> د</span></summary>
       <dl className="kv"><dt>الطحنة</dt><dd className="num">{P.grindSize}</dd><dt>سرعة المطحنة</dt><dd><span className="num">{P.grindRpm}</span> دورة/د</dd></dl>
       <div className="table-wrap"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار</th></tr></thead>
         <tbody>{P.pours.map((x, i) => <tr key={i}><td>{i === 0 && P.pours.length > 1 ? 'ترطيب البن' : i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern] ?? x.pattern}</td><td className="num">{x.pauseAfterS} ث</td></tr>)}</tbody></table></div>
@@ -480,7 +480,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
 
     {/* everything technical, closed by default */}
     {v && P && <details className="card more">
-      <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · <span className="num">~{Math.round((compute(P).estTimeS) / 6) / 10}</span> د</span></summary>
+      <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · تقريبًا <span className="num">{Math.max(1, Math.round(compute(P).estTimeS / 60))}</span> د</span></summary>
       <dl className="kv"><dt>الطحنة</dt><dd className="num">{P.grindSize}</dd><dt>سرعة المطحنة</dt><dd><span className="num">{P.grindRpm}</span> دورة/د</dd>
         <dt>المصدر</dt><dd>{r.source_label === 'مقترح من المراجع' || r.source_label === 'وصفة مقترحة' ? 'وصفة مقترحة' : SOURCE_AR[r.source_type] ?? r.source_type}{r.source_url ? <> · <a href={r.source_url} target="_blank" rel="noopener noreferrer">الرابط</a></> : null}</dd>
         <dt>الإصدار</dt><dd>{v.version_no}{xmap ? ` · ${xmap.verified ? 'في xBloom' : 'في xBloom (دون تحقق كامل)'}` : ''}</dd>

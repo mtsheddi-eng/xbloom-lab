@@ -18,7 +18,7 @@ export function lotLabel(l: Lot | undefined): string {
   if (!l) return 'لا توجد عبوة';
   const age = daysSince(l.roast_date);
   const parts = [l.remaining_g == null ? 'الكمية غير معروفة' : `\u200E${fmtG(l.remaining_g)} g متبقية`];
-  if (age != null) parts.push(age === 0 ? 'محمّص اليوم' : `محمّص قبل ${age} يوم`);
+  if (age != null) parts.push(age === 0 ? 'محمّص اليوم' : `محمّص قبل ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
   return parts.join(' · ');
 }
 export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
@@ -81,7 +81,7 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
     const reasons: string[] = [];
     if (avg != null && avg >= 2.5) reasons.push('أعجبتك في تجاربك السابقة');
     else if (avg == null) reasons.push('ما جرّبته بعد');
-    if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} يوم`);
+    if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
     if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
     if (lot && lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
     return { coffee: c, reason: reasons.join(' · ') || 'متوفرة في البيت', score };
@@ -98,7 +98,7 @@ export function relTime(iso: string): string {
   if (m < 1) return 'الآن';
   if (m < 60) return `قبل ${m} د`;
   const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
-  const dd = Math.round(h / 24); return dd === 1 ? 'أمس' : `قبل ${dd} يوم`;
+  const dd = Math.round(h / 24); return dd === 1 ? 'أمس' : dd === 2 ? 'قبل يومين' : `قبل ${dd} ${dd <= 10 ? 'أيام' : 'يوم'}`;
 }
 
 /** The recipe «حضّر» uses for a coffee: best ranked recipe with a version, or null (then a reference suggestion is built). */

@@ -1,20 +1,34 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { rankRecipesForCoffee, relTime } from '../lib/insights';
+import { rankRecipesForCoffee, relTime, VERDICT_AR } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
 import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
-import { OriginLine } from '../ui/Origin';
+import { Flag, OriginLine } from '../ui/Origin';
+import { originOf } from '../domain/origin';
 import { coffeeHaystack, matches } from '../domain/search';
-import { RecipeCard } from './Recipes';
+import { RecipeCard, baseName } from './Recipes';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
   const url = useSignedUrl(c?.photo_paths?.[0]);
   return <div className={`thumb ${size ?? ''}${url ? ' has-photo' : ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BagArt seed={c?.id ?? c?.name ?? ''} size={size === 'xs' ? 24 : size === 'sm' ? 30 : 46} />}</div>;
+}
+
+/** the bag photo in a small white frame (as on «قهوة اليوم»); the drawn bag when there is no photo */
+export function BagFrame({ c, w, h }: { c: Coffee; w: number; h: number }) {
+  const url = useSignedUrl(c.photo_paths?.[0]);
+  return <span className="bf" style={{ width: w, height: h }}>{url ? <img src={url} alt="" /> : <span className="bf-art"><I.BagArt seed={c.id} size={Math.round(w * .5)} /></span>}</span>;
+}
+
+/** «إثيوبيا · مغسولة · غوجي» with a round flag */
+function OriginWords({ c, size = 20 }: { c: Coffee; size?: number }) {
+  const o = originOf(c);
+  const words = [o?.ar ?? c.country?.trim(), c.process?.trim(), c.region?.trim()].filter(Boolean);
+  return <span className="ow">{o && <Flag code={o.code} size={size} />}{words.length ? words.map((w, i) => <span key={i}>{i > 0 && ' · '}<bdi>{w}</bdi></span>) : <span className="muted">المنشأ غير محدد</span>}</span>;
 }
 
 export function CoffeeTile({ c }: { c: Coffee }) {
@@ -58,14 +72,19 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
 }
 
 export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void }) {
+  const d = useStore();
+  // the last cup of it, and how the one who brewed it found it
+  const last = d.brews.filter(b => b.status === 'brewed' && d.recipes.find(r => r.id === b.recipe_id)?.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const t = last ? d.tastings.find(x => x.brew_session_id === last.id && x.user_id === last.created_by) : undefined;
   return (
-    <button className="list-item coffee-row" onClick={onClick ?? (() => go(`coffee/${c.id}`))}>
-      <Thumb c={c} size="sm" />
-      <div className="grow">
-        <OriginLine c={c} />
-        <div className="cname ellipsis" dir="auto">{c.name}</div>
-        <div className="croaster ellipsis" dir="auto">{c.roaster || '—'}</div>
-      </div>
+    <button className="cl" onClick={onClick ?? (() => go(`coffee/${c.id}`))}>
+      <BagFrame c={c} w={58} h={68} />
+      <span className="cl-t">
+        <b dir="auto">{baseName(c.name)}</b>
+        <OriginWords c={c} size={16} />
+        {c.roaster?.trim() && <small dir="auto">{c.roaster.trim()}</small>}
+        <em>{last ? <>آخر تحضير {relTime(last.created_at)}{t && <> · <span className={`v-${t.verdict}`}>{VERDICT_AR[t.verdict]}</span></>}</> : 'ما حضّرتوه بعد'}</em>
+      </span>
       <I.Chevron size={18} className="go" />
     </button>
   );
@@ -311,18 +330,19 @@ export function CoffeeDetail({ id }: { id: string }) {
   const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
 
   return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><h1 className="grow ellipsis">{c.name}</h1>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><span className="grow" />
       <button className="icon-btn" aria-label="تعديل المحصول" onClick={() => setEdit(true)}><I.Pencil /></button></div>
-    <div className="card">
-      <div className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <Thumb c={c} size="md" />
-        <div className="grow">
-          <OriginLine c={c} />
-          <div className="muted">{[c.roaster, c.region].filter(Boolean).join(' · ') || (c.country ? '' : 'بيانات ناقصة — أكملها متى عرفت')}</div>
-          {c.flavor_notes.length > 0 && <div className="row wrap" style={{ marginTop: 6, gap: 6 }}>{c.flavor_notes.map(n => <span key={n} className="tag">{n}</span>)}</div>}
-          <div style={{ marginTop: 8 }}><Who p={d.profileOf(c.created_by)} prefix="أضافه " /> <span className="small muted">· آخر تعديل {relTime(c.updated_at)}{c.updated_by && c.updated_by !== c.created_by ? ` بواسطة ${d.profileOf(c.updated_by)?.display_name ?? ''}` : ''}</span></div>
+    <div className="card cd">
+      <div className="cd-hero">
+        <BagFrame c={c} w={108} h={128} />
+        <div className="cd-tx">
+          <OriginWords c={c} />
+          <h1 dir="auto">{baseName(c.name)}</h1>
+          {c.roaster?.trim() ? <div className="cd-r" dir="auto">{c.roaster.trim()}</div> : !c.country && <div className="cd-r muted">بيانات ناقصة · أكملها متى عرفت</div>}
         </div>
       </div>
+      {c.flavor_notes.length > 0 && <div className="cd-notes">{c.flavor_notes.map(n => <span key={n}>{n}</span>)}</div>}
+      <div className="cd-who"><Who p={d.profileOf(c.created_by)} prefix="أضافه " /><span>· آخر تعديل {relTime(c.updated_at)}{c.updated_by && c.updated_by !== c.created_by ? ` بواسطة ${d.profileOf(c.updated_by)?.display_name ?? ''}` : ''}</span></div>
       <details className="more"><summary><I.Chevron size={18} />كل التفاصيل</summary>
         <dl className="kv">{ALL.map(([k, l]) => <KV key={k} k={l} v={(c[k] as string) || '—'} />)}
           {c.source_url && <KV k="الرابط" v={<a href={c.source_url} target="_blank" rel="noopener noreferrer">فتح صفحة المحمصة</a>} />}
@@ -335,7 +355,7 @@ export function CoffeeDetail({ id }: { id: string }) {
 
     <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
-      : ranked.map(({ recipe, why }) => <RecipeCard key={recipe.id} r={recipe} hint={why} />)}
+      : ranked.map(({ recipe }) => <RecipeCard key={recipe.id} r={recipe} />)}
 
 
     <div className="center" style={{ marginTop: 14 }}>
