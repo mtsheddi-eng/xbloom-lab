@@ -8,6 +8,7 @@ import { cupMl } from '../domain/brew';
 import { PATTERN_AR, SAFE } from '../domain/recipe';
 import type { Goal } from '../domain/refEngine';
 import { contrast, type Creation } from '../domain/create';
+import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 import { Stepper, TASTE_TILES } from './BrewBits';
 
@@ -44,18 +45,18 @@ export function tagVs(p: RecipeParams, base: RecipeParams | undefined): TagK | n
 const poursWord = (n: number) => n === 1 ? 'صبة وحدة' : n === 2 ? 'صبتين' : `${n} صبات`;
 
 /** one recipe card, the same on «وصفاتنا» and «ابتكر لي»: name (+ ✓ when chosen) and hot/cold, a small word on the corner, why, and the numbers with ⓘ */
-export function RCard({ name, p, sel, tag, why, whyKind = 'plain', onPick, onInfo, infoOpen, i = 0, children }: {
-  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted';
+export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, onPick, onInfo, infoOpen, i = 0, children }: {
+  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; src?: string; orig?: boolean;
   onPick: () => void; onInfo: () => void; infoOpen?: boolean; i?: number; children?: ReactNode;
 }) {
   const ice = p.mode === 'iced';
   return <div role="radio" aria-checked={sel} tabIndex={0} className={`rk${sel ? ' sel' : ''}`} style={{ ['--i' as string]: i }} onClick={onPick}
     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(); } }}>
     <div className="rk-1"><b dir="auto">{name}</b>{sel && <span className="rk-ck" aria-hidden><I.Check size={13} strokeWidth={3.2} /></span>}
-      <em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? 'بارد' : 'حار'}</em><span className="grow" />
+      {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
     {why && <div className={`rk-why ${whyKind}`}>{whyKind === 'rate' && <I.Star size={14} filled />}<span dir="auto">{why}</span></div>}
-    <div className="rk-n"><span><bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{!ice ? <> · <bdi dir="ltr">{meanP(p)}°</bdi></> : null}</span>
+    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src"> · {src}</span> : null}</span>
       <button type="button" className={`rk-i${infoOpen ? ' on' : ''}`} aria-label="تفاصيل الوصفة" aria-expanded={infoOpen} onClick={e => { e.stopPropagation(); onInfo(); }}><I.Info size={19} /></button></div>
     {children}
   </div>;
@@ -111,7 +112,9 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
       <small className="rk-sec"><I.Flask size={16} />اقتراح المختبر</small>
       <div className="rk-list" role="radiogroup" aria-label="الوصفة" key={`${draft.mode}|${draft.doseG}|${draft.cupMl ?? ''}|${draft.strength}|${draft.goal}`}>
         {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const sel = picked === id;
+          const ex = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined;
           return <RCard key={id} i={ci} name={titleOf(c)} p={p} sel={sel} tag={ci === 0 ? 'best' : tagVs(p, top?.params)} why={whyOf(c) || undefined}
+            src={ex ? sourceWord(sourceOf(ex, rid => d.recipes.find(x => x.id === rid))) : undefined} orig={ex ? isOriginal(ex) : undefined}
             onPick={() => onUse(c)} onInfo={() => setMore(m => m === id ? null : id)} infoOpen={more === id}>
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
               <div className="cr-c3">{facts(c)}</div>

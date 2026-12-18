@@ -21,6 +21,7 @@ import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
 import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
+import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
@@ -576,7 +577,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       const rated = /^قيّمتها|^جرّبها/.test(why);
       const w = why.startsWith('جرّبها الطرف الآخر: ') ? `${partner} قيّمتها ${why.split(': ')[1]}` : why === 'لم تُجرّب بعد' ? 'ما جربتوها بعد' : why;
       return <RCard key={r.id} i={i} name={shortTitle(r.title)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)}
-        why={w} whyKind={rated ? 'rate' : 'muted'} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
+        why={w} whyKind={rated ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} orig={isOriginal(r)} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
   })();
 
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */

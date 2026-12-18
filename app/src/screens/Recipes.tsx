@@ -20,6 +20,7 @@ import { brewFinal } from '../lib/brewFinal';
 import { applyTweak, feedbackTweak, GOALS, labIceShare, rankReferences, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
 import { createRecipes, type Creation } from '../domain/create';
 import { shelf } from '../domain/knowledge';
+import { isOriginal, ORIGINAL_TAG, shownTags, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
@@ -36,7 +37,7 @@ function refData(d: ReturnType<typeof useStore>, coffeeId: string, want: 'hot' |
   const S = shelf();
   const recipes: RefRecipe[] = [...d.recipes.filter(r => !r.archived_at && r.kind === 'structured').map(r => ({
     id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
-    created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null })), ...S.recipes];
+    created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null, ...(isOriginal(r) ? { kind: 'roaster' as const } : {}) })), ...S.recipes];
   const modeOf = new Map(d.recipes.map(r => [r.id, r.mode]));
   const brewRecipe = new Map(d.brews.filter(b => { const m = (b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode; return !m || m === modeOf.get(b.recipe_id); }).map(b => [b.id, b.recipe_id]));
   const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
@@ -343,6 +344,9 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [rateBrew, setRateBrew] = useState<Brew | null>(null);
+  const [srcOpen, setSrcOpen] = useState(false);
+  const [srcPick, setSrcPick] = useState<SrcKey | null>(null);
+  const [origPick, setOrigPick] = useState(false);
   const setEditing = (p: RecipeParams | null) => { if (p && !editing && r) setEditRev(r.revision); setEditingRaw(p); };
   if (!r) return <Empty icon={<I.Search size={28} />} title="الوصفة غير موجودة"><button className="btn" onClick={() => go('recipes')}>رجوع</button></Empty>;
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
@@ -352,6 +356,8 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const myLast = d.uid ? by[d.uid] : undefined;
   if (improve && !improveDone && v && myLast) { setImproveDone(true); const fb = feedbackTweak(myLast.descriptors); if (fb) { setEditRev(r.revision); setEditingRaw(applyTweak(v.params, fb.tweak)); } }
   const notMine = !!d.uid && r.created_by !== d.uid;
+  const orig = isOriginal(r);
+  const src = sourceOf(r, id => d.recipes.find(x => x.id === id));
   const P = v?.params;   // the recipe as saved; brewing (amounts, hot/iced, tuning) happens on «حضّر»
   const myCopyTitle = `${r.title.replace(/ — نسخة .+$/, '')} — نسخة ${d.me?.display_name ?? 'ثانية'}`.slice(0, 120);
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
@@ -402,7 +408,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     setEditingRaw(null); await d.reload(['recipes', 'versions']);
   }, 'تم حفظ إصدار جديد', e => /conflict/.test((e as Error).message) ? 'عدّل الطرف الآخر الوصفة قبلك. حدّثنا البيانات؛ راجعها وأعد الحفظ.' : arError(e));
   const fork = (p: RecipeParams, t: string) => run(async () => {
-    const { data, error } = await supabase.rpc('create_recipe', { p: { title: t, coffee_id: r.coffee_id, tags: r.tags, source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
+    const { data, error } = await supabase.rpc('create_recipe', { p: { title: t, coffee_id: r.coffee_id, tags: r.tags.filter(x => x !== ORIGINAL_TAG), source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
       change_summary: v ? diffSummary(v.params, p) : null, equipment_snapshot: v?.equipment_snapshot ?? null } });
     if (error) throw error;
     setEditingRaw(null);
@@ -436,9 +442,12 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       {coffee ? <button className="rcoffee" onClick={() => go(`coffee/${coffee.id}`)}>
         <OriginLine c={coffee} size={15} /><span className="ellipsis" dir="auto">{coffee.name}{coffee.roaster ? <span className="muted"> · {coffee.roaster}</span> : null}</span><I.Chevron size={15} className="go" /></button>
         : <span className="muted small">بدون محصول</span>}
+      <button type="button" className="rsrc" onClick={() => { setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setSrcOpen(true); }}>
+        {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
+        {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>الرابط</a>}<I.Chevron size={15} className="go" /></button>
       <div className="rtags">
-        {r.tags.map(t => <span key={t}>#{t}</span>)}
-        <button type="button" onClick={() => { setTagRev(r.revision); setTagEdit(r.tags); }} aria-label="الوسوم"><I.Plus size={13} />{r.tags.length ? '' : 'وسم'}</button>
+        {shownTags(r.tags).map(t => <span key={t}>#{t}</span>)}
+        <button type="button" onClick={() => { setTagRev(r.revision); setTagEdit(shownTags(r.tags)); }} aria-label="الوسوم"><I.Plus size={13} />{shownTags(r.tags).length ? '' : 'وسم'}</button>
       </div>
     </div>
 
@@ -500,9 +509,10 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         <div className="row">
           {notMine
             ? <>
-              <button className="btn" disabled={busy || hasErrors(validate(editing))} onClick={() => saveVersion(editing)}>إصدار جديد للكل</button>
+              {!orig && <button className="btn" disabled={busy || hasErrors(validate(editing))} onClick={() => saveVersion(editing)}>إصدار جديد للكل</button>}
               <button className="btn primary" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, myCopyTitle)}>نسخة باسمي</button>
             </>
+            : orig ? <button className="btn primary block" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, `معدّلة من ${r.title}`.slice(0, 120))}>حفظ كنسخة · الأصلية تبقى كما هي</button>
             : <>
               {v && <button className="btn" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, myCopyTitle)}>كنسخة منفصلة</button>}
               <button className="btn primary" disabled={busy || hasErrors(validate(editing))} onClick={() => saveVersion(editing)}>حفظ إصدار جديد</button>
@@ -520,7 +530,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         {v && action(<I.Branch size={20} />, 'نسخة باسمي', () => { setMenuOpen(false); fork(v.params, myCopyTitle); }, busy)}
         {v && action(<I.Copy size={20} />, 'نسخها لمساعد ذكي', async () => { setMenuOpen(false); await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); })}
         {action(<I.Pencil size={20} />, 'تعديل اسم الوصفة', () => { setMenuOpen(false); setRename(r.title); })}
-        {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(r.tags); })}
+        {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(shownTags(r.tags)); })}
       </div>
     <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
@@ -544,9 +554,19 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       <Field label="الاسم"><input dir="auto" autoFocus maxLength={120} value={rename ?? ''} onChange={e => setRename(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget.closest('.sheet')?.querySelector('.sheet-foot .btn') as HTMLButtonElement | null)?.click(); }} /></Field>
     </Sheet>
 
+    <Sheet open={srcOpen} onClose={() => setSrcOpen(false)} title="من وين جات الوصفة؟"
+      footer={<button className="btn primary block" disabled={busy} onClick={() => run(async () => {
+        const tags = [...r.tags.filter(t => t !== ORIGINAL_TAG), ...(origPick ? [ORIGINAL_TAG] : [])];
+        const { error } = await supabase.from('recipes').update({ source_label: srcPick ? SRC_LABEL[srcPick] : r.source_label, tags }).eq('id', r.id);
+        if (error) throw error; setSrcOpen(false); await d.reload(['recipes']);
+      }, 'تم الحفظ')}>حفظ</button>}>
+      <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={srcPick === k} onClick={() => setSrcPick(k)}>{SRC_LABEL[k]}</button>)}</div>
+      <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
+        <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>
+    </Sheet>
     <Sheet open={tagEdit !== null} onClose={() => setTagEdit(null)} title="الوسوم"
       footer={<button className="btn primary block big" disabled={busy} onClick={() => run(async () => {
-        const { data, error } = await supabase.from('recipes').update({ tags: (tagEdit ?? []).slice(0, 8) }).eq('id', r.id).eq('revision', tagRev).select('id');
+        const { data, error } = await supabase.from('recipes').update({ tags: [...(tagEdit ?? []).slice(0, 8), ...r.tags.filter(t => t.startsWith('·'))] }).eq('id', r.id).eq('revision', tagRev).select('id');
         if (error) throw error; if (!data?.length) throw new Error('conflict');
         setTagEdit(null); await d.reload(['recipes']);
       }, 'تم الحفظ')}>حفظ</button>}>
@@ -564,7 +584,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
 export function TagPicker({ value, onChange }: { value: string[]; onChange: (t: string[]) => void }) {
   const d = useStore();
   const [extra, setExtra] = useState('');
-  const pool = [...new Set([...TAG_SUGGESTIONS, ...d.recipes.flatMap(r => r.tags), ...value])];
+  const pool = [...new Set([...TAG_SUGGESTIONS, ...d.recipes.flatMap(r => shownTags(r.tags)), ...value])];
   return <div className="stack">
     <div className="chips" style={{ margin: 0 }}>{pool.map(t => <button key={t} className="chip" aria-pressed={value.includes(t)} onClick={() => onChange(value.includes(t) ? value.filter(x => x !== t) : [...value, t])}>{t}</button>)}</div>
     <div className="row"><input className="input grow" style={{ flex: 1 }} value={extra} onChange={e => setExtra(e.target.value)} placeholder="وسم جديد…" />
