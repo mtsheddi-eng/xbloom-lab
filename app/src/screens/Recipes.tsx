@@ -115,9 +115,9 @@ export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boo
   const pv = d.versions.find(v => v.id === r.current_version_id)?.params;
   const cf = withCoffee ? d.coffees.find(c => c.id === r.coffee_id) : undefined;
   return <button role="radio" aria-checked={on} className={`pick-row ${on ? 'on' : ''}`} onClick={onPick}>
-    <span className="dot" /><span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{r.title}</b>
+    <span className="dot" /><span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{r.title}{isOriginal(r) && <span className="rk-orig" style={{ marginInlineStart: 6 }}><I.Seal size={12} />الأصلية</span>}</b>
       {cf && <span className="small muted ellipsis" dir="auto">{cf.name}{cf.roaster ? ` · ${cf.roaster}` : ''}</span>}
-      {pv && <span className="small"><bdi dir="ltr"><span className="num">{pv.doseG}</span> g</bdi> · <bdi dir="ltr"><span className="num">{cupMl(pv)}</span> ml</bdi> · <ModeWord m={pv.mode} /></span>}
+      {pv && <span className="small"><bdi dir="ltr"><span className="num">{pv.doseG}</span> g</bdi> · <bdi dir="ltr"><span className="num">{cupMl(pv)}</span> ml</bdi> · <ModeWord m={pv.mode} />{(() => { const w = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id))); return w ? <span className="rk-src"> · {w}</span> : null; })()}</span>}
       {note && <span className="small muted">{note}</span>}</span>
   </button>;
 }
@@ -138,9 +138,10 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
         <Thumb c={coffee} size="xs" />
         <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
       <div className="body">
-        <div className="title-row"><span className="title" dir="auto">{r.title}</span>{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
+        <div className="title-row"><span className="title" dir="auto">{r.title}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
         <div className="meta"><span className="ellipsis" dir="auto">{coffee ? ([showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name) : 'بدون محصول'}</span>
           {!p && r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
+        {(() => { const w = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id))); return w ? <div className="rc-src">{w}</div> : null; })()}
         {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
       </div>
       {coffee && <OriginBadge c={coffee} />}
@@ -149,7 +150,7 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
   );
 }
 
-type Taste = 'all' | 'fav' | 'both' | 'me' | 'partner' | 'fix' | 'untried';
+type Taste = 'all' | 'fav' | 'orig' | 'both' | 'me' | 'partner' | 'fix' | 'untried';
 
 export function RecipesScreen() {
   const d = useStore();
@@ -169,6 +170,7 @@ export function RecipesScreen() {
       .filter(r => {
         if (taste === 'all' || !d.uid) return true;
         if (taste === 'fav') return d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
+        if (taste === 'orig') return isOriginal(r);
         const s = sharedTaste(d, r.id, d.uid, d.partner?.id);
         return taste === 'both' ? s === 'both' : taste === 'me' ? (s === 'both' || s === 'me') : taste === 'partner' ? (s === 'both' || s === 'partner') : s === taste;
       })
@@ -206,9 +208,9 @@ export function RecipesScreen() {
         <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />حار</button>
         <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />بارد</button>
         <span className="sep" aria-hidden />
-        {([['fav', 'المفضلة'], ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
+        {([['fav', 'المفضلة'], ...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
           <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} aria-pressed={taste === k} onClick={() => setTaste(taste === k ? 'all' : k)}>
-            {k === 'fav' && <I.Star size={15} filled={taste === 'fav'} />}{l}</button>)}
+            {k === 'fav' && <I.Star size={15} filled={taste === 'fav'} />}{k === 'orig' && <I.Seal size={15} />}{l}</button>)}
       </div>}
       {tab === 'lib' && filtered && <div className="row between small muted" style={{ margin: '-2px 2px 8px' }}><span><span className="num">{list.length}</span> وصفة</span>
         <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></div>}
