@@ -20,10 +20,9 @@ const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ defa
 })();
 
 /** One screen. The build-up animation only plays right after arriving, never when data refreshes later. */
+/** one short fade when a page opens; nothing is toggled afterwards (a late attribute change restarted animations: the page «moved» a second after opening) */
 function Page({ children }: { children: React.ReactNode }) {
-  const [entering, setEntering] = useState(true);
-  useEffect(() => { const h = setTimeout(() => setEntering(false), 1300); return () => clearTimeout(h); }, []);
-  return <div className="page" data-enter={entering || undefined}>{children}</div>;
+  return <div className="page">{children}</div>;
 }
 
 const RATE_AFTER_MS = 15 * 60000;
@@ -90,17 +89,15 @@ function Shell() {
   useEffect(() => { const r = requestAnimationFrame(() => setNavAnim(true)); window.addEventListener('resize', placeNav); return () => { cancelAnimationFrame(r); window.removeEventListener('resize', placeNav); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
   // smart opening: a launch on the home screen with nothing waiting (no rating, no unconfirmed brew) opens straight on «حضّر».
-  // The choice is made BEFORE anything shows (a calm loader meanwhile), on fresh data (cached data at most after 2.5 s), so the home never flashes first.
+  // The choice is made BEFORE anything shows, from the data saved on the phone (no waiting for the network), so the home never flashes first.
   const [launch, setLaunch] = useState<'deciding' | 'redirect' | 'done'>(() => { const h = location.hash.replace(/^#\/?/, ''); return h === '' || h === 'home' ? 'deciding' : 'done'; });
-  const [cacheOk, setCacheOk] = useState(false);
-  useEffect(() => { if (launch !== 'deciding') return; const t = setTimeout(() => setCacheOk(true), 2500); return () => clearTimeout(t); }, [launch]);
   // the redirect has landed on «حضّر»: from now on every page (the home tab too) shows normally
   useEffect(() => { if (launch === 'redirect' && (route[0] ?? '').startsWith('brew')) setLaunch('done'); }, [launch, route]);
   useEffect(() => {
     if (launch !== 'deciding') return;
     if (d.ready && !d.session) { setLaunch('done'); return; }
     if (d.loadFailed || (d.loaded && !d.household)) { setLaunch('done'); return; }
-    if (!d.loaded || !d.household || !d.uid || (d.fromCache && d.online && !cacheOk)) return;
+    if (!(d.loaded || d.fromCache) || !d.household || !d.uid) return;   // the data saved on the phone is enough to decide: no waiting for the network
     if (!somethingWaits(d, d.uid)) { location.replace(`${location.pathname}${location.search}#/brew`); setLaunch('redirect'); } else setLaunch('done');
   });
 
@@ -142,7 +139,6 @@ function Shell() {
     <main className="app">
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
-      {d.online && d.fromCache && <div className="banner info"><span className="spinner" /> جارٍ التحديث…</div>}
       <RatePrompt deepId={params.get('rate')} />
       <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>

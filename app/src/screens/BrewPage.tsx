@@ -129,7 +129,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   useAutoConnect(wizard);   // the device starts connecting the moment «حضّر» opens (a remembered one; a first pairing needs the pill's tap)
   const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
-  const dir = useRef<'f' | 'b'>('f');
+  const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
   const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
