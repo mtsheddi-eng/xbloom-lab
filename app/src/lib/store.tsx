@@ -188,7 +188,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const photoKey = data.coffees.flatMap(c => c.archived_at ? [] : c.photo_paths ?? []).join('|');
   useEffect(() => {
     if (!uid || !photoKey) return;
-    const t = setTimeout(() => { void syncPhotoCache(photoKey.split('|')); }, 800);
+    const t = setTimeout(() => { void syncPhotoCache(photoKey.split('|')); }, 0);   // at once: photos on the device show before the pages need them
     return () => clearTimeout(t);
   }, [uid, photoKey]);
 

@@ -37,15 +37,37 @@ const listeners = new Map<string, Set<(u: string) => void>>();
 const hasCaches = () => typeof caches !== 'undefined';
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+// In-app browsers (Portal on iOS) may have no Cache Storage: IndexedDB keeps the photos there instead.
+let idbP: Promise<IDBDatabase | null> | null = null;
+const idb = () => idbP ??= new Promise(res => {
+  try {
+    if (typeof indexedDB === 'undefined') return res(null);
+    const q = indexedDB.open('xbl-photos', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('p');
+    q.onsuccess = () => res(q.result); q.onerror = () => res(null);
+  } catch { res(null); }
+});
+const idbDo = async <T,>(mode: IDBTransactionMode, f: (st: IDBObjectStore) => IDBRequest<T>): Promise<T | null> => {
+  const db = await idb(); if (!db) return null;
+  return new Promise(res => { try { const r = f(db.transaction('p', mode).objectStore('p')); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+};
 async function fromDevice(path: string): Promise<Blob | null> {
-  if (!hasCaches()) return null;
-  try { const r = await (await caches.open(CACHE)).match(keyFor(path)); return r ? await r.blob() : null; } catch { return null; }
+  if (hasCaches()) {
+    try { const r = await (await caches.open(CACHE)).match(keyFor(path)); if (r) return await r.blob(); } catch { /* fall through */ }
+  }
+  const b = await idbDo<Blob>('readonly', st => st.get(path));
+  return b instanceof Blob && b.size > 0 ? b : null;
+}
+async function keepOnDevice(path: string, data: Blob) {
+  let ok = false;
+  if (hasCaches()) { try { await (await caches.open(CACHE)).put(keyFor(path), new Response(data, { headers: { 'content-type': data.type || 'image/jpeg' } })); ok = true; } catch { /* quota */ } }
+  if (!ok) await idbDo('readwrite', st => st.put(data, path));
 }
 async function fromServer(path: string): Promise<Blob | null> {
   for (let i = 0; i < 3; i++) {
     const { data } = await supabase.storage.from('coffee-photos').download(path).catch(() => ({ data: null }));
     if (data && data.size > 0) {
-      if (hasCaches()) { try { await (await caches.open(CACHE)).put(keyFor(path), new Response(data, { headers: { 'content-type': data.type || 'image/jpeg' } })); } catch { /* quota: still show it */ } }
+      await keepOnDevice(path, data);
       return data;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
@@ -93,6 +115,8 @@ export const useSignedUrl = usePhoto;
 /** Warm the device cache in the background so pages open with photos already there; drops photos no longer used. */
 export async function syncPhotoCache(paths: string[]) {
   const want = new Set(paths);
+  // first everything already on the device, all at once (milliseconds), then the missing ones from the server one by one
+  await Promise.all(paths.map(async p => { if (mem.has(p) || inflight.has(p)) return; const b = await fromDevice(p); if (b && !mem.has(p)) { const u = URL.createObjectURL(b); mem.set(p, u); listeners.get(p)?.forEach(f => f(u)); } }));
   for (const p of paths) { if (!mem.has(p)) { await loadPhoto(p); } }
   if (!hasCaches()) return;
   try {
@@ -106,6 +130,7 @@ export async function syncPhotoCache(paths: string[]) {
 export async function clearPhotoCache() {
   mem.forEach(u => URL.revokeObjectURL(u)); mem.clear();
   if (hasCaches()) { try { await caches.delete(CACHE); } catch { /* ignore */ } }
+  await idbDo('readwrite', st => st.clear());
 }
 
 /** Remove a bag photo file (members of the household only, enforced by storage policy). */
