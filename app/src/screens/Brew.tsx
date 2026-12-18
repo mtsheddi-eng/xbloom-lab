@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
-import { useMachine } from '../machine/store';
+import { machine, useMachine } from '../machine/store';
 import { activeLot, fmtG, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
@@ -121,6 +121,10 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const notReady = connected && !(shown?.status === 'synced_verified' || (shown?.status === 'synced_unverified' && !mismatch));
   // Bluetooth path available: the device button is the main action; the xBloom-cloud path is a quieter second button and never blocks it
   const bleMode = m.supported && m.status === 'connected' && !invalid;
+  // prep page, device not connected yet: a calm «connect» card; the xBloom-app path stays one tap away (and is the only one without Bluetooth)
+  const [manual, setManual] = useState(false);
+  const waitDevice = page && !bleMode && m.supported && !invalid && !manual;
+  const connecting = m.status === 'connecting' || m.status === 'lost';
   const foldEl = (
 <div className="stack" style={{ gap: 6 }}>
           <details className="fold">
@@ -134,25 +138,44 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   // quiet second button: only when the recipe is really ready on the xBloom side; no retry, no error text (those live in the device details)
   const alt = bleMode && connected && shown?.status === 'synced_verified' && shown.share_url
     ? <a className="btn dash block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.LinkI size={18} />{altLabel}</a> : null;
-  const footer = bleMode ? undefined
+  const footer = bleMode || waitDevice ? undefined
     : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
     ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
         {page && <PrepHead P={P} title={recipe.title} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+        {waitDevice && <div className="pc-card pc-conn">
+          <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
+          <b>{connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
+          <small>{connecting ? 'ثواني ويكون جاهز للتجهيز' : 'شغّل الجهاز وقرّب الجوال منه'}</small>
+          {!connecting && <button type="button" className="btn primary pc-go" onClick={() => { void machine.connect(false); }}>اتصل</button>}
+        </div>}
+        {waitDevice && <button type="button" className="pc-alt" onClick={() => setManual(true)}>أو حضّرها من تطبيق xBloom</button>}
         {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
           {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Swap size={18} /></button>}
         </div>}
         {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
-        {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
-        {bleMode ? null : !connected ? <>
-          <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
+        {!bleMode && !page && foldEl}
+        {page && !bleMode && !waitDevice && <div className="pc-card pc-man">
+          <div className="pc-h"><b>حضّرها من تطبيق xBloom</b>{manual && m.supported && <button type="button" className="link-btn" onClick={() => setManual(false)}>رجوع للجهاز</button>}</div>
+          <div className="pc-rows">
+            <span><small>البن</small><b><bdi dir="ltr">{P.doseG} g</bdi></b></span>
+            <span><small>{P.mode === 'iced' ? 'الماء الحار' : 'الماء'}</small><b><bdi dir="ltr">{P.brewWaterMl} ml</bdi></b></span>
+            <span><small>الطحنة</small><b className="num">{P.grindSize}</b></span>
+            <span><small>الصبات</small><b className="num">{P.pours.length}</b></span>
+          </div>
+          <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
+          <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
+        </div>}
+        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {bleMode || waitDevice ? null : !connected ? <>
+          {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
+          : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
-            <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>
+            <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>}
         </> : <div className="xb-state">
           {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
           {!invalid && (syncBusy || (!have && !syncErr)) && <div className="issue okay"><span className="spinner" /><span>نجهّز الوصفة في xBloom ونتحقق منها…</span></div>}
