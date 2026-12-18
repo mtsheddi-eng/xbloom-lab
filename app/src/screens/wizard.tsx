@@ -39,7 +39,8 @@ export function WzHead({ title, n, onBack, backOff }: { title: string; n: number
       <StepsBar n={n} />
       <ConnPill />
     </div>
-    {n !== 4 && n !== 2 && <h1 className="wz-ttl" key={title}>{title}</h1>}
+    {n === 1 ? <div className="wz-ttl e" key={title}><small>وش نحضّر اليوم؟</small><h1>{title}</h1></div>
+      : n !== 4 && n !== 2 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }
 

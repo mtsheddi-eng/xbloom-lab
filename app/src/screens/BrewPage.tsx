@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
-import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, suggestCoffee, VERDICT_AR } from '../lib/insights';
+import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
@@ -56,18 +56,24 @@ const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 /** «حضّر»: coffee, amounts, hot/iced, strength + taste, then one small line for the recipe in use. Every brew is logged as an experiment
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
 /** `saveOnly` (from «وصفاتنا ← + وصفة»): the same page, but the button creates the recipe (with a name) in the library instead of brewing it. */
-/** a small tile for «آخر الوصفات»: flag, coffee name, mode word + dose; the edge stripe shows hot/cold */
-function RecentTile({ r, onOpen }: { r: Recipe; onOpen: () => void }) {
+/** one line of «حضّرها مرة ثانية»: flag, coffee · recipe, hot/cold, dose, when, my stars; the round button opens the prep page straight away */
+function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: string; onOpen: () => void }) {
   const d = useStore();
   const v = useVersion(r);
   const c = d.coffees.find(x => x.id === r.coffee_id);
   const o = c ? originOf(c) : null;
   const iced = r.mode === 'iced';
   const dose = v?.params?.doseG;
-  return <button type="button" className={`rt ${iced ? 'cold' : 'hot'}`} onClick={onOpen}>
-    {o ? <Flag code={o.code} size={26} /> : <span className="rt-nf" />}
-    <b dir="auto">{c?.name ?? r.title}</b>
-    <span className="rt-m"><em>{iced ? 'بارد' : 'حار'}</em>{dose != null && <> · <bdi dir="ltr">{dose} g</bdi></>}</span>
+  const parts = r.title.split(/\s+[—–-]\s+/);
+  const name = c ? `${baseName(c.name)}${parts.length > 1 ? ' · ' + parts.slice(1).join(' — ') : ''}` : r.title;
+  const t = d.tastings.find(x => x.brew_session_id === brewId && x.user_id === d.uid) ?? (d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined);
+  const n = t ? ({ great: 3, ok: 2, needs_work: 1 } as const)[t.verdict] : 0;
+  return <button type="button" className="rr" onClick={onOpen}>
+    {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
+    <span className="rr-g"><b dir="auto">{name}</b>
+      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}<span>· {relTime(at)}</span>
+        {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
+    <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
   </button>;
 }
 
@@ -510,13 +516,13 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // ───── pieces of the pages ─────
   const recentBrews = useMemo(() => {
     if (!d.uid) return [];
-    const seen = new Set<string>(), out: { id: string; recipe: Recipe }[] = [];
+    const seen = new Set<string>(), out: { id: string; recipe: Recipe; at: string }[] = [];
     for (const b of [...d.brews].filter(x => x.created_by === d.uid && x.status !== 'cancelled').sort((x, y) => y.created_at.localeCompare(x.created_at))) {
       const r = d.recipes.find(x => x.id === b.recipe_id); const cf = r?.coffee_id ? d.coffees.find(c => c.id === r.coffee_id && !c.archived_at) : undefined;
       if (!r || !cf) continue;
       const key = `${cf.id}|${r.mode}|${r.title}`; if (seen.has(key)) continue; seen.add(key);
-      out.push({ id: b.id, recipe: r });
-      if (out.length >= 3) break;
+      out.push({ id: b.id, recipe: r, at: b.created_at });
+      if (out.length >= 2) break;
     }
     return out;
   }, [d.brews, d.recipes, d.coffees, d.uid]);
@@ -733,8 +739,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
           <div className="wz-addrow"><button type="button" className="link-btn" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول جديد</button></div>
           {recentBrews.length > 0 && <div className="wz-rec">
-            <small>آخر الوصفات</small>
-            <div className="wz-rec-t">{recentBrews.map(x => <RecentTile key={x.id} r={x.recipe} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
+            <small>حضّرها مرة ثانية</small>
+            <div className="rr-list">{recentBrews.map(x => <RecentRow key={x.id} r={x.recipe} brewId={x.id} at={x.at} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
           </div>}
           <div className="wz-pad" aria-hidden />
         </>)}

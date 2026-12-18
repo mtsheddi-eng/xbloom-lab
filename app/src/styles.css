@@ -1400,3 +1400,22 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .mw-go svg { transform: none; }
 .mw-t.off { opacity: .42; filter: grayscale(.6); }
 .ph-n h2, .mh-s { text-align: right; }
+
+/* ═════ «اختر المحصول»: eyebrow title, «حضّرها مرة ثانية» as two clear lines ═════ */
+.wz-ttl.e { margin: 18px 2px 4px; }
+.wz-ttl.e small { display: block; font-size: 13.5px; font-weight: 700; color: #B3852A; margin-bottom: 6px; line-height: 1.3; }
+.wz-ttl.e h1 { margin: 0; font-size: 25px; font-weight: 900; line-height: 1.25; }
+.wz-rec { margin-top: 18px; gap: 10px; }
+.wz-rec > small { font-size: 14.5px; font-weight: 800; color: #8a7a6c; padding: 0 2px; }
+.rr-list { border-radius: 24px; background: var(--surface); box-shadow: 0 1px 0 #EAE1D1, 0 18px 30px -22px rgba(64,49,40,.4), 0 0 0 1px #EFE7DA; padding: 0 14px; }
+.rr { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 62px; background: none; border: 0; font: inherit; color: var(--text); text-align: start; padding: 0; cursor: pointer; }
+.rr + .rr { border-top: 1px solid #F0E9DC; }
+.rr-f { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--sand); }
+.rr-f img { width: 100%; height: 100%; object-fit: cover; display: block; } .rr-f.none { background: #EEE6D8; }
+.rr-g { flex: 1; min-width: 0; }
+.rr-g b { display: block; font-size: 15px; font-weight: 800; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.rr-g small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #8a7a6c; font-weight: 600; margin-top: 3px; }
+.rr-g small .ph-mode { font-size: 11.5px; padding: 0 8px; }
+.rr-go { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; flex: none; transition: transform .15s var(--ease); }
+.rr:active .rr-go { transform: rotate(-40deg) scale(.95); }
+.wz-cta { min-height: 66px; }
