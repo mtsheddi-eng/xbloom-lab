@@ -68,6 +68,29 @@ export class Session {
     }
   }
 
+  /**
+   * The machine often stays on its «cup» screen (still reporting brewing) until the cup is lifted, so its own «ready» can come
+   * minutes late. Read-only check on what the machine REALLY sent: all the recipe's water is out (≥ target − 2 ml), no water
+   * for 12 s, and the cup's weight steady (< 0.6 g change) for the last 8 s with fresh readings → the brew is over.
+   * Marks the run done (readyT = when the cup became steady) and emits «complete» once. Sends nothing to the machine.
+   */
+  settle(targetMl: number): boolean {
+    const r = this.run, t = this.nowT();
+    if (!r || r.done || r.brewingT == null || this.water == null || this.water < targetMl - 2) return false;
+    const ws = this.weights.filter(w => w.t >= r.brewingT!);
+    const reached = ws.find(w => w.water != null && w.water >= this.water! - 0.4);   // when the water got to where it is now
+    if (!reached || t - reached.t < 12000) return false;
+    const cup = ws.filter(w => w.coffee != null);
+    const tail = cup.filter(w => w.t >= t - 8000);
+    if (tail.length < 4 || t - cup[cup.length - 1]!.t > 3000 || tail[0]!.t > t - 6500) return false;
+    const v = tail.map(w => w.coffee!);
+    if (Math.max(...v) - Math.min(...v) >= 0.6) return false;
+    r.readyT = tail[0]!.t; r.done = true;
+    for (const w of ws) { r.maxWater = Math.max(r.maxWater, w.water ?? 0); r.maxCoffee = Math.max(r.maxCoffee, w.coffee ?? 0); }
+    this.emit({ kind: 'complete', t, run: r });
+    return true;
+  }
+
   /** Same as the vendor app on connect: a4 (session start), then 0x56 (status/info request). Neither dispenses water. */
   async open() { await this.t.write(buildSessionStart()); await sleep(500); await this.t.write(buildStatusQuery()); }
   async requestInfo() { await this.t.write(buildStatusQuery()); }

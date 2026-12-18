@@ -86,6 +86,14 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // the machine's own «ready» can wait until the cup is lifted: end the brew from what it sent (all water out, cup steady)
+  useEffect(() => {
+    if (phase !== 'live') return;
+    const id = window.setInterval(() => { getSession().settle(P.brewWaterMl); }, 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, P.brewWaterMl]);
+
   /** loads the recipe into the machine; true = the machine confirmed it holds it (armed) */
   const send = async (): Promise<boolean> => {
     if (!check.ok || !check.recipe || phase !== 'idle') return false;

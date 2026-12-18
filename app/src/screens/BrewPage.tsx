@@ -22,7 +22,6 @@ import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
 import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
-import { useAutoConnect } from './MachineBits';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
 import type { Creation } from '../domain/create';
@@ -125,8 +124,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── the wizard: المحصول ← الطريقة ← الوصفة (one of four pages) ← التجهيز ← التحضير. `saveOnly` («+ وصفة») keeps the single page ─────
   type Step = 'cof' | 'method' | 'recipes' | 'lab' | 'own' | 'imp';
-  const wizard = !saveOnly;
-  useAutoConnect(wizard);   // the device starts connecting the moment «حضّر» opens (a remembered one; a first pairing needs the pill's tap)
+  // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
   const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
   const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps

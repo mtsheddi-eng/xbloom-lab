@@ -1673,3 +1673,16 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .rk-qty.open em svg { transform: rotate(-90deg); }
 .rk-edit { display: flex; flex-direction: column; gap: 10px; animation: rise .3s var(--ease) both; }
 .rk-sec { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-2); margin: 8px 4px -2px; }
+
+/* journal: the recipe's own name big, the coffee small under it */
+.jc-nm { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.jc-nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jc-nm small { font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* rating: «رأيك» is open by default — it is what the household reads in «يوميات البيت» */
+.rt-say { display: flex; flex-direction: column; gap: 8px; }
+.rt-say-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rt-say-h b { font-size: 15px; font-weight: 800; }
+.rt-say-h small { font-size: 12.5px; color: var(--text-2); }
+.rt-say .rt-note { min-height: 64px; }
+.rt-say .rt-note::placeholder { color: #B0A496; }

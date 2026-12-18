@@ -119,4 +119,16 @@ describe('session logic (FAKE transport: proves the logic only, not a real conne
     tr.push(notif(0x57, [0x24]));
     expect(done).toHaveLength(1); expect(s.weights).toHaveLength(2); expect(s.water).toBe(60); expect(s.run!.maxWater).toBe(60);
   });
+  it('settle: ends the brew from real readings (all water out, cup steady) — not before', () => {
+    const tr = fake(); let t = 0; const s = new Session(tr as unknown as Transport, () => t); const done: unknown[] = [];
+    s.subscribe(e => { if (e.kind === 'complete') done.push(e); });
+    const at = (ms: number, f: Uint8Array) => { t = ms; tr.push(f); };
+    at(0, notif(0x57, [0x1f])); at(100, notif(0x57, [0x3b]));
+    for (let i = 0; i <= 20; i++) at(200 + i * 1000, notif(0x4b, f32(i * 12000)));       // pours up to 240 ml
+    for (let i = 0; i < 30; i++) at(21000 + i * 500, notif(0x15, f32(150 + Math.min(i, 16) * 2)));   // cup fills, then steady at 182
+    t = 25000; expect(s.settle(240)).toBe(false);                                        // cup still filling
+    expect(s.settle(250)).toBe(false);                                                    // not all the water out
+    t = 37000; expect(s.settle(240)).toBe(true); expect(done).toHaveLength(1);
+    expect(s.settle(240)).toBe(false); expect(done).toHaveLength(1);                     // once
+  });
 });

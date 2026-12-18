@@ -148,7 +148,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         </div>}
         {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} label={coffee && /\s[—–-]\s/.test(recipe.title) ? `${coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} · ${recipe.title.split(/\s+[—–-]\s+/).slice(-1)[0]}` : recipe.title} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
+        {!invalid && <DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
         {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
@@ -237,7 +237,6 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
   const stars = mine?.stars ?? null; // legacy column, left as it was
   const [note, setNote] = useState(mine?.note ?? '');
-  const [showNote, setShowNote] = useState(!!mine?.note);
   const [busy, setBusy] = useState(false);
   const r = d.recipes.find(x => x.id === brew.recipe_id);
   const n = verdict ? STAR_V.indexOf(verdict) + 1 : 0;
@@ -284,9 +283,10 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
             <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
           </div>
         </div>}
-        {verdict && (showNote
-          ? <textarea className="rt-note" aria-label="ملاحظة" autoFocus style={{ minHeight: 70 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} />
-          : <button className="rt-more" onClick={() => setShowNote(true)}>+ ملاحظة</button>)}
+        {verdict && <label className="rt-say">
+          <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات البيت</small></span>
+          <textarea className="rt-note" dir="auto" rows={2} value={note} maxLength={1000} placeholder={high ? 'وش عجبك فيها؟ كلمتين تكفي' : 'وش ودك يتغيّر المرة الجاية؟'} onChange={e => setNote(e.target.value)} />
+        </label>}
         <button className="btn primary rt-go" disabled={!verdict || busy} onClick={() => save(canTweak)}>
           {busy ? <span className="spinner" /> : canTweak ? `طبّق: ${label}` : addsToLib ? 'حفظ · تنضاف لوصفاتنا' : mine ? 'تحديث تقييمي' : 'حفظ'}</button>
         <div className="rt-links">
@@ -299,11 +299,17 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   );
 }
 
+/** the brew's name in two parts: the coffee, then the recipe's own name — never the same word twice */
+function brewName(title: string, coffee?: Coffee): [string, string | null] {
+  const cut = title.split(/\s+[—–-]\s+/), cn = coffee ? coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim() : '';
+  const rn = (cut.length > 1 ? cut[cut.length - 1] : title).trim(), main = cn || cut[0];
+  return !rn || rn === main || (cut.length === 1 && !cn) ? [main || title, null] : [main, rn];
+}
+
 /** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
 function PrepHead({ P, title, coffee, w, redo }: { P: RecipeParams; title: string; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
-  const cut = title.split(/\s+[—–-]\s+/);
-  const [main, sub] = cut.length > 1 ? [coffee ? coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim() : cut[0], cut[cut.length - 1]] : [title, null];
+  const [main, sub] = brewName(title, coffee);
   const iced = P.mode === 'iced';
   const tag = (k: 'beans' | 'ice', label: string, target: number) => {
     const v = w[k];

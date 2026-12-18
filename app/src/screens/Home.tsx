@@ -125,7 +125,8 @@ function Journal() {
       {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
         return <div key={b.id} className="jc">
           <div className="jc-top"><Avatar p={p} lg /><div><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{dayTime(b.created_at)}</small></div></div>
-          <div className="jc-cof">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<b dir="auto">{c ? `${baseName(c.name)} · ${afterDash(r.title)}` : r.title}</b></div>
+          {(() => { const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
+            return <div className="jc-cof">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<span className="jc-nm"><b dir="auto">{big}</b>{cn && big !== cn && <small dir="auto">{cn}</small>}</span></div>; })()}
           {t?.note?.trim() && <p dir="auto">«{t.note.trim()}»</p>}
           <div className="jc-foot"><span className="jc-meta"><span className={`ph-mode ${mode === 'iced' ? 'cold' : 'hot'}`}>{mode === 'iced' ? 'بارد' : 'حار'}</span><bdi dir="ltr">{b.dose_g} g</bdi>{t ? <Stars n={STARS[t.verdict]} size={13} /> : <span className="jc-wait">ما قيّمها</span>}</span>
             <button type="button" className="jc-again" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg>حضّرها</button></div>
