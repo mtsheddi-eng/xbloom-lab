@@ -134,6 +134,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
   const [way, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(null);   // the method card shown big (null: the natural one)
+  useEffect(() => { setWay(null); }, [coffee]);   // another coffee starts again from its natural way
   const [coffeeQ, setCoffeeQ] = useState('');
   const [, setGoTick] = useState(0);
   const wantGo = useRef<{ kind: 'ours'; id: string } | { kind: 'created' } | null>(null);
@@ -739,7 +740,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         </>)}
 
       {!inPre && step === 'method' && (() => {
-        const big = way ?? (ours.length ? 'ours' : 'lab');
+        const big = way && !(way === 'ours' && !ours.length) ? way : ours.length ? 'ours' : 'lab';   // no recipes for this coffee → «ابتكر لي» is always the big one
         const o = coffeeObj ? originOf(coffeeObj) : null;
         const go2 = <I.Chevron size={18} strokeWidth={2.4} />;
         const STARS = { great: 3, ok: 2, needs_work: 1 } as const;
