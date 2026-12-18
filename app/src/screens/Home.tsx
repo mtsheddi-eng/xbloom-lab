@@ -1,8 +1,7 @@
-import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { launchRot, rankRecipesForCoffee, suggestCoffee, VERDICT_AR } from '../lib/insights';
-import { Avatar, go, useToast } from '../ui/kit';
+import { Avatar, Sheet, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { PendingBrewCard, TastingSheet } from './Brew';
@@ -117,24 +116,27 @@ function Journal() {
   }), [d.brews, d.recipes, d.coffees, d.versions, d.tastings]);
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
+  const [full, setFull] = useState<{ who: string; text: string } | null>(null);
   if (!items.length) return null;
   const onScroll = () => { const el = rail.current; if (!el) return; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setAt(Math.min(items.length - 1, Math.round(Math.abs(el.scrollLeft) / (w + 12)))); };
   return <>
     <div className="h-lbl">يوميات البيت</div>
     <div className="jr" ref={rail} onScroll={onScroll} data-noswipe>
       {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
-        return <div key={b.id} className="jc">
-          <div className="jc-top"><Avatar p={p} lg /><div><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{dayTime(b.created_at)}</small></div></div>
-          {(() => { const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
-            const sw = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id))), og = isOriginal(r);
-            return <div className="jc-cof">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<span className="jc-nm"><b dir="auto">{big}</b>{cn && big !== cn && <small dir="auto">{cn}</small>}</span>
-              {(og || sw) && <span className="jc-src">{og && <span className="rk-orig"><I.Seal size={12} />الأصلية</span>}{sw && <small>{sw}</small>}</span>}</div>; })()}
-          {t?.note?.trim() && <p dir="auto">«{t.note.trim()}»</p>}
-          <div className="jc-foot"><span className="jc-meta"><span className={`ph-mode ${mode === 'iced' ? 'cold' : 'hot'}`}>{mode === 'iced' ? 'بارد' : 'حار'}</span><bdi dir="ltr">{b.dose_g} g</bdi>{t ? <Stars n={STARS[t.verdict]} size={13} /> : <span className="jc-wait">ما قيّمها</span>}</span>
-            <button type="button" className="jc-again" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg>حضّرها</button></div>
+        const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
+        const note = t?.note?.trim();
+        // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
+        return <div key={b.id} className="jc jc2">
+          {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: me ? 'أنت' : p?.display_name ?? '', text: note })}>{note}</button>
+            : <div className={`jc-q none${t ? '' : ' wait'}`}>{t ? VERDICT_AR[t.verdict] : 'ما قيّمها بعد'}</div>}
+          <div className="jc-who"><Avatar p={p} /><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><span>· {dayTime(b.created_at)}</span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={13} /></span>}</div>
+          <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
+            <span className="jc-wn"><b dir="auto">{big}</b><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
+            <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
     {items.length > 1 && <div className="jr-dots" aria-hidden>{items.map((x, i) => <i key={x.b.id} className={i === at ? 'on' : ''} />)}</div>}
+    <Sheet open={!!full} onClose={() => setFull(null)} title={full ? `رأي ${full.who}` : ''}><p className="jc-full" dir="auto">{full?.text}</p></Sheet>
   </>;
 }
 
