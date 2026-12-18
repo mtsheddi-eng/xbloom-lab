@@ -14,8 +14,11 @@ const ALLOWED_ORIGINS = ["https://mtsheddi-eng.github.io", "http://localhost:517
 
 class Fail extends Error { constructor(public code: string, public status = 400) { super(code); } }
 const log = (event: string, f: Record<string, unknown> = {}) => console.log(JSON.stringify({ event, ...f }));
-const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && ALLOWED_ORIGINS.includes(o) ? o : ALLOWED_ORIGINS[0],
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" });
+// CORS is not the security boundary (every call needs the user's JWT, no cookies). In-app browsers (Portal on iOS) may send an
+// unexpected Origin or extra request headers; a strict answer made the browser drop the POST silently. So: echo what it asks for.
+const cors = (o: string | null, reqHeaders?: string | null) => ({ "Access-Control-Allow-Origin": o && o !== "null" ? o : "*",
+  "Access-Control-Allow-Headers": reqHeaders && /^[\w\-, ]{1,600}$/.test(reqHeaders) ? reqHeaders : "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage, x-supabase-api-version, x-region",
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "600", "Vary": "Origin, Access-Control-Request-Headers" });
 
 async function member(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -120,7 +123,7 @@ async function actRefine(body: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
-  const h = cors(req.headers.get("origin"));
+  const h = cors(req.headers.get("origin"), req.headers.get("access-control-request-headers"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return new Response("method", { status: 405, headers: h });
   try {
@@ -139,3 +142,4 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: false, code: f.code }), { status: f.status, headers: { ...h, "Content-Type": "application/json" } });
   }
 });
+
