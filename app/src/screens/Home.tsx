@@ -69,7 +69,10 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const d = useStore();
   const uid = d.uid!;
   const url = useSignedUrl(c.photo_paths?.[0]);
-  const has = !!c.photo_paths?.length;   // a coffee with a photo keeps the photo layout while it loads (no flip from the light card to the photo)
+  const has = !!c.photo_paths?.length;
+  // the frame takes the photo's own shape (portrait bag, square shot, landscape) inside a 124×138 box: the whole photo, no bands, no crop
+  const [ratio, setRatio] = useState<number | null>(null);
+  const frame = url && ratio ? (ratio >= 124 / 138 ? { width: 124, height: Math.round(124 / ratio) } : { width: Math.round(138 * ratio), height: 138 }) : undefined;   // a coffee with a photo keeps the photo layout while it loads (no flip from the light card to the photo)
   const o = originOf(c);
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
   useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,7 +84,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
     <div className={`tc-top${has ? '' : ' plain'}`}>
       {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
       <span className="tc-tag">قهوة اليوم</span>
-      <button type="button" className="tc-bag" aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
+      <button type="button" className="tc-bag" style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight); }} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
       <div className="tc-info">
         <small>{o && <span className="tc-fl"><Flag code={o.code} size={26} /></span>}{c.process?.trim() || o?.ar || c.country?.trim() || ''}</small>
         <b dir="auto">{baseName(c.name)}</b>

@@ -1564,3 +1564,6 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .mw .dk-ic { width: 44px; height: 44px; border-radius: 14px; }
 .mw-b .bp-paste textarea { min-height: 52px; }
 .wz-pg[data-dir="n"], .wz-pg[data-dir="n"] > * { animation: none; }
+.tc-bag { top: 50%; margin-top: -69px; transition: width .25s var(--ease), height .25s var(--ease), margin .25s var(--ease); }
+.tc-bag[style*="height"] { margin-top: 0; transform: translateY(-50%) rotate(-4deg); }
+.tc-bag img { object-fit: cover; background: transparent; }
