@@ -94,6 +94,8 @@ function Shell() {
   const [launch, setLaunch] = useState<'deciding' | 'redirect' | 'done'>(() => { const h = location.hash.replace(/^#\/?/, ''); return h === '' || h === 'home' ? 'deciding' : 'done'; });
   const [cacheOk, setCacheOk] = useState(false);
   useEffect(() => { if (launch !== 'deciding') return; const t = setTimeout(() => setCacheOk(true), 2500); return () => clearTimeout(t); }, [launch]);
+  // the redirect has landed on «حضّر»: from now on every page (the home tab too) shows normally
+  useEffect(() => { if (launch === 'redirect' && (route[0] ?? '').startsWith('brew')) setLaunch('done'); }, [launch, route]);
   useEffect(() => {
     if (launch !== 'deciding') return;
     if (d.ready && !d.session) { setLaunch('done'); return; }
