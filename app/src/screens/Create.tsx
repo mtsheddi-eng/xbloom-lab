@@ -53,7 +53,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
         <Stepper label="البن بالجرام" unit="g" value={draft.doseG} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={n => set({ doseG: n, cupMl: undefined })} />
         <Stepper label={iced ? 'الكوب بالملّي (ماء + ثلج)' : 'الماء بالملّي'} unit="ml" value={cupNow} step={5} lo={Math.max(10, Math.round(draft.doseG * 5))} hi={Math.round(draft.doseG * 25)} onChange={n => set({ cupMl: Math.round(n), strength: 0 })} />
       </div>
-      <small className="bp-lbl">توجيه اختياري للمختبر</small>
+      <small className="bp-lbl">وش تبي في الكوب؟</small>
       <div className="bp-seg3" role="radiogroup" aria-label="القوة">
         {([[-1, 'خفيفة'], [0, 'متوسطة'], [1, 'قوية']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={draft.cupMl == null && draft.strength === v} onClick={() => set({ strength: v, cupMl: undefined })}>{l}</button>)}
       </div>
@@ -63,7 +63,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
     </div>
 
     {!items.length ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول أولًا.</span></div> : <>
-      <small className="bp-lbl">{items.length} {items.length === 1 ? 'وصفة مناسبة' : 'وصفات مناسبة'}</small>
+      <small className="bp-lbl">{items.length === 1 ? 'وصفة مناسبة' : items.length === 2 ? 'وصفتين مناسبتين' : `${items.length} وصفات مناسبة`}</small>
       <div className="cr-list" key={`${draft.mode}|${draft.doseG}|${draft.cupMl ?? ''}|${draft.strength}|${draft.goal}`}>
         {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const why = whyOf(c); const sel = picked === id;
           return <div key={id} role="button" tabIndex={0} className={`cr-card${lab ? ' best' : ''}${sel ? ' sel' : ''}`} style={{ ['--i' as string]: ci }} onClick={() => onUse(c)}

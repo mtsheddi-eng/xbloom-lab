@@ -585,7 +585,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         ? <div className="bp-reading"><span className="spinner" /><span>نقرأ الوصفة من xBloom…</span></div>
         : <div className={`bp-paste big${pasteErr ? ' err' : ''}`}>
             <div className="bp-paste-row">
-              <textarea rows={3} dir="rtl" value={pasteTxt} aria-label="الصق رابط xBloom أو رد المساعد" placeholder="الصق رابط xBloom أو رد المساعد" onChange={e => void processPaste(e.target.value)} />
+              <textarea rows={3} dir="rtl" value={pasteTxt} aria-label="الصق هنا" placeholder="الصق هنا" onChange={e => void processPaste(e.target.value)} />
               <button type="button" className="bp-mini icon" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={18} /></button>
             </div>
             {pasteErr && <div className="bp-err"><I.Alert size={16} /><span>{pasteErr}</span><button type="button" className="link-btn" onClick={() => { setPasteTxt(''); setPasteErr(null); }}>امسح</button></div>}
@@ -780,7 +780,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
             <div className="dk-top">
               <span className="dk-ic" aria-hidden>{big === 'ours' ? <I.Book size={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
               <div className="dk-h"><b>{big === 'ours' ? 'وصفاتنا' : big === 'lab' ? 'ابتكر لي وصفة' : big === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة'}</b>
-                {big === 'imp' && <small>رابط xBloom أو رد مساعدك</small>}</div>
+                {big === 'imp' && <small>رابط xBloom أو رد المساعد</small>}</div>
             </div>
             <div className="dk-body mw-b">
               {big === 'ours' && <>

@@ -303,7 +303,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
 function PrepHead({ P, title, coffee, w, redo }: { P: RecipeParams; title: string; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
   const cut = title.split(/\s+[—–-]\s+/);
-  const [main, sub] = cut.length > 1 ? [cut[0], cut.slice(1).join(' — ')] : [title, null];
+  const [main, sub] = cut.length > 1 ? [coffee ? coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim() : cut[0], cut[cut.length - 1]] : [title, null];
   const iced = P.mode === 'iced';
   const tag = (k: 'beans' | 'ice', label: string, target: number) => {
     const v = w[k];
