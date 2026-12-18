@@ -6,7 +6,7 @@ import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Brew';
 import { supabase } from './lib/supabase';
-import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
+import { CoffeeDetail, CoffeesScreen } from './screens/Coffees';
 import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
@@ -75,7 +75,6 @@ function Shell() {
   const d = useStore();
   const [route] = useRoute();
   const [update, setUpdate] = useState(false);
-  const [bag, setBag] = useState<File[] | null>(null); // centre camera: snap the bag → coffee saved → suggested recipe
   useEffect(() => { const on = () => setUpdate(true); window.addEventListener('xbl-update', on); return () => window.removeEventListener('xbl-update', on); }, []);
 
   const navRef = useRef<HTMLDivElement>(null);
@@ -131,7 +130,7 @@ function Shell() {
       screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
     case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
-    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'home'; break;
+    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }
 
@@ -144,17 +143,12 @@ function Shell() {
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
-      {/* the order puts «حضّر» in the middle (most used) and «محاصيلنا» at the end (least used; coffees are also added by «صوّر») */}
-      {([['home', I.House, 'الرئيسية'], ['snap', I.ScanBean, 'صوّر'], ['brew', I.Dripper, 'حضّر'], ['recipes', I.Book, 'وصفاتنا'], ['coffees', I.BeanBag, 'محاصيلنا']] as const).map(([k, Ic, l]) =>
-        k === 'snap'
-          ? <label key={k} className="tab" aria-label="صوّر كيس البن"><span className="pill"><Ic size={22} strokeWidth={1.75} /></span><em>{l}</em>
-              <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBag(f); }} /></label>
-          : k === 'brew'
-            ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span></button>
-            : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
+      {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
+      {([['home', I.House, 'الرئيسية'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Dripper, 'حضّر'], ['coffees', I.BeanBag, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
+        k === 'brew'
+          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span></button>
+          : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
-    <CoffeeForm open={!!bag} onClose={() => setBag(null)} initialPhotos={bag ?? undefined} saveLabel="احفظ واقترح وصفة"
-      onCreated={id => { setBag(null); go(`brew?coffee=${id}&src=ref`); }} />
   </>);
 }
 

@@ -1368,9 +1368,9 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .mw { --btn: var(--primary); }
 .dk-card.mw-ours { --tint: #E6EDDD; --ic: var(--primary); --acc: #3F5A36; --btn: var(--primary); }
 .dk-card.mw-ours .dk-ic { color: #fff; }
-.dk-card.mw-lab { --tint: #F7EBD2; --ic: #F5EBD4; --acc: #8C6A2A; --btn: #8C6A2A; }
-.dk-card.mw-own { --tint: #F0E8DB; --ic: #EFE6D6; --acc: #6E5240; --btn: #5E4634; }
-.dk-card.mw-imp { --tint: #F1ECE3; --ic: #F1ECE3; --acc: #75665B; --btn: #5E4634; }
+.dk-card.mw-lab { --tint: #F7EBD2; --ic: #F5EBD4; --acc: #8C6A2A; --btn: var(--primary); }
+.dk-card.mw-own { --tint: #F0E8DB; --ic: #EFE6D6; --acc: #6E5240; --btn: var(--primary); }
+.dk-card.mw-imp { --tint: #F1ECE3; --ic: #F1ECE3; --acc: #75665B; --btn: var(--primary); }
 .mw .dk-h small { font-size: 13.5px; }
 .mw-b { text-align: start; }
 .mw-b .dk-p { line-height: 1.7; color: #6b5d50; }
@@ -1707,3 +1707,34 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .jc-src { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding-top: 3px; max-width: 42%; }
 .jc-src small { font-size: 12px; color: #A3968A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rc-src { font-size: 12.5px; color: #A3968A; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-tiles { margin-top: 18px; }
+
+/* one dark green button per screen (the main step); secondary actions are the soft green */
+.btn.soft { background: #E9ECE1; color: var(--primary); font-weight: 700; }
+.btn.soft:active { background: #DFE4D4; }
+
+/* ───── one look everywhere: round flags ───── */
+img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(64,49,40,.12); }
+.tc-fl { width: 24px; height: 24px; border-radius: 50%; }
+.ph-flag img.flag, .lc-f img.flag { box-shadow: none; }
+
+/* recipe page head (as on «حضّر») */
+.rd-hd { margin: 2px 0 12px; }
+.rd-cof { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--gold, #A87A2A); cursor: pointer; }
+.rd-hd h2 { margin-top: 4px; }
+
+/* library card: the same three lines as the cards on «حضّر» */
+.lc { background: var(--surface); border: 1.5px solid var(--sand); border-radius: 18px; padding: 13px 14px 11px; margin-bottom: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease); }
+.lc:active { transform: scale(.99); }
+.lc-1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lc-f { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: block; }
+.lc-f img { width: 100%; height: 100%; display: block; }
+.lc-f.none { background: var(--sand-2); }
+.lc-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lc-n b { font-size: 17px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-n small { font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc .fav-star { color: var(--gold, #C9952F); flex: none; }
+.lc-2 { margin: 8px 40px 0 0; font-size: 13px; color: var(--text-2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-2 em { font-style: normal; font-weight: 700; } .lc-2 em.h { color: var(--hot); } .lc-2 em.c { color: var(--cold); } .lc-2 em.lnk { color: #8A6420; }
+.lc-3 { margin: 4px 40px 0 0; font-size: 13px; color: var(--text-2); }
+.lc-3 b { font-weight: 800; } .lc-3 .v-great { color: #4F7A3F; } .lc-3 .v-ok { color: #8A6420; } .lc-3 .v-needs_work { color: #A8502F; }

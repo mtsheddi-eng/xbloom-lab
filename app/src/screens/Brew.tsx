@@ -272,7 +272,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   return (
     <Sheet open onClose={onClose} title="كيف طلعت القهوة؟">
       <div className="stack">
-        <div className="muted small">{r?.title}</div>
+        <div className="muted small">{r ? (() => { const c = d.coffees.find(x => x.id === r.coffee_id); const [a, b] = brewName(r.title, c); return b ? `${a} · ${b}` : a; })() : null}</div>
         <div className="rt-stars" role="radiogroup" aria-label="التقييم">
           {[0, 1, 2].map(i => <button key={i} role="radio" aria-checked={n === i + 1} aria-label={VERDICT_AR[STAR_V[i]]} className={i < n ? 'on' : ''} onClick={() => pick(i)}><I.Star size={52} filled={i < n} /></button>)}
         </div>

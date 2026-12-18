@@ -610,7 +610,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   /** «اصنع وصفتك بنفسك»: amounts, hot / iced (with the cold split), strength + taste, and the details of pours and grind */
   const ownUi = (<>
-    <div className="bp-sec">
+    <div className="bp-sec rk-box">
+      <small className="rk-lb">الكوب</small>
       <div className={`bp-mode wide ${brewMode === 'iced' ? 'is-iced' : 'is-hot'}`} role="radiogroup" aria-label="حار أو بارد">
         <button type="button" className="m-hot" role="radio" aria-checked={brewMode === 'hot'} onClick={() => { touch('mode'); setBrewMode('hot'); }}>حار</button>
         <button type="button" className="m-cold" role="radio" aria-checked={brewMode === 'iced'} onClick={() => { touch('mode'); setBrewMode('iced'); }}>بارد</button>
@@ -636,14 +637,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
     </div>
 
-    {(coffeeObj || kind !== 'ref') && <div className="bp-sec">
+    {(coffeeObj || kind !== 'ref') && <div className="bp-sec rk-box">
+      <small className="rk-lb">وش تبي في الكوب؟</small>
+      <div className="rk-chips" role="radiogroup" aria-label="المذاق">
+        {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={goal === g} onClick={() => { if (goal !== g) pickTaste(g); }}>{l}</button>)}
+      </div>
       <div className="bp-seg3" role="radiogroup" aria-label="القوة">
         {([[-1, 'خفيفة'], [0, 'متوسطة'], [1, 'قوية']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={cupUser == null && strength === v} onClick={() => pickStrength(v)}>{l}</button>)}
       </div>
-      <div className="bp-tastes" role="group" aria-label="المذاق">
-        {TASTE_TILES.map(([g, l]) => <button key={g} type="button" aria-pressed={goal === g} onClick={() => pickTaste(g)}>{l}</button>)}
-      </div>
-      {goal === 'متوازنة' && <small className="bp-note bp-bal">المذاق: متوازن</small>}
     </div>}
 
     {P && (kind !== 'ref' || sug) && <div className="bp-card bp-det">
@@ -740,7 +741,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab')} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
+    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab' || ((step === 'own' || step === 'imp') && !!coffeeObj))} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
@@ -814,7 +815,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
               </>}
             </div>
           </div>
-          <div className="mw-q">أو</div>
           <div className="mw-tiles">{(['ours', 'lab', 'own', 'imp'] as const).filter(k => k !== big).map(k =>
             <button key={k} type="button" className={`mw-t mw-${k}${k === 'ours' && !ours.length ? ' off' : ''}`} aria-disabled={k === 'ours' && !ours.length} onClick={() => { if (k === 'ours' && !ours.length) { toast('لا يوجد وصفات', 'info'); return; } setWay(k); }}>
               <span className="dk-ic" aria-hidden>{TILES[k].icon}</span><b>{TILES[k].label}</b></button>)}</div>
@@ -838,13 +838,13 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
 
       {!inPre && step === 'own' && <>
-        {whoRow}
+        {coffeeObj ? coffeeHead('بنفسي') : whoRow}
         {ownUi}
         <div className="wz-pad" aria-hidden />
       </>}
 
       {!inPre && step === 'imp' && <>
-        {whoRow}
+        {coffeeObj ? coffeeHead('استيراد') : whoRow}
         {importUi}
         <div className="wz-pad" aria-hidden />
       </>}

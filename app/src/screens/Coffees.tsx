@@ -44,7 +44,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
       <h1>{showArchived ? 'المحاصيل المؤرشفة' : 'محاصيلنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || showArchived) && <button className="icon-btn" aria-pressed={showArchived} aria-label={showArchived ? 'المحاصيل الحالية' : 'المؤرشفة'} onClick={() => setShowArchived(s => !s)}><I.Archive /></button>}
-        {!showArchived && <button className="btn primary sm" onClick={() => setAdding(true)}><I.Plus size={18} />محصول</button>}
+        {!showArchived && <button className="btn soft sm" onClick={() => setAdding(true)}><I.Plus size={18} />محصول</button>}
       </div>
     </div>
     {d.coffees.length > 0 && <div className="search" style={{ marginBottom: 12 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
@@ -331,7 +331,7 @@ export function CoffeeDetail({ id }: { id: string }) {
     </div>
 
     <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>
-    <p className="small muted center" style={{ margin: '6px 0 0' }}>{d.prefs.lastBrew?.[c.id] ? 'بآخر اختياراتك لهذا المحصول' : best ? <>بوصفة «{best.recipe.title}» — {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
+    <p className="small muted center" style={{ margin: '6px 0 0' }}>{d.prefs.lastBrew?.[c.id] ? 'بآخر اختياراتك لهذا المحصول' : best ? <>بوصفة «{best.recipe.title.split(/\s+[—–-]\s+/).slice(-1)[0]}» · {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
 
     <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>

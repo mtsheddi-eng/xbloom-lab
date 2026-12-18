@@ -10,7 +10,6 @@ import { baseName } from './Recipes';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { useSignedUrl } from '../lib/photos';
-import { machine, useMachine } from '../machine/store';
 import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
@@ -144,7 +143,6 @@ export function HomeScreen() {
   const [rate, setRate] = useState<{ b: Brew; v?: 'great' | 'ok' | 'needs_work' } | null>(null);
   const [, bump] = useState(0);
   const uid = d.uid!;
-  const m = useMachine();
   useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
   const rateList = toRate(d, uid).slice(0, 1);
   const pending = pendingMine(d, uid);
@@ -152,13 +150,10 @@ export function HomeScreen() {
   const available = d.coffees.filter(c => !c.archived_at);
   const hr = new Date().getHours(), morning = hr >= 4 && hr < 12;
   const day = new Date().toLocaleDateString('ar', { weekday: 'long' });
-  const btOn = m.supported && m.status === 'connected';
 
   return (<>
     <div className="hh">
       <div className="hh-g"><small>{morning ? <I.Sun size={20} /> : <I.Moon size={18} />}{morning ? 'صباح الخير' : 'مساء الخير'} · {day}</small><h1>{d.me?.display_name}</h1></div>
-      {m.supported && <button type="button" className={`hh-b${btOn ? ' on' : ''}`} aria-label={btOn ? 'الجهاز متصل' : 'اتصل بالجهاز'} onClick={() => { if (!btOn) void machine.connect(false); }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></button>}
-      <button type="button" className="hh-b" aria-label="الإعدادات" onClick={() => go('settings')}><I.Gear size={21} /></button>
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}

@@ -11,8 +11,8 @@ import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
 import { cupMl, derive, iceShareOf } from '../domain/brew';
-import { OriginBadge, OriginLine } from '../ui/Origin';
-import { Thumb } from './Coffees';
+import { Flag, OriginLine } from '../ui/Origin';
+import { originOf } from '../domain/origin';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
 import { learnFrom } from '../domain/tune';
@@ -130,22 +130,21 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
   const p = v?.params;
   const iced = r.mode === 'iced';
-  const showName = coffee && !r.title.startsWith(baseName(coffee.name)); // no coffee name twice
   const open = onOpen ?? (() => go(`recipe/${r.id}`));
+  // the same card as on «حضّر» and in the journal: the recipe's own name big, the coffee small under it
+  const cut = r.title.split(/\s+[—–-]\s+/), cn = coffee ? baseName(coffee.name) : '', rn = (cut.length > 1 ? cut[cut.length - 1] : r.title).trim();
+  const big = rn && rn !== cn ? rn : r.title, o = coffee ? originOf(coffee) : null;
+  const sw = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)));
+  const people = ([d.me, d.partner].filter(Boolean) as Profile[]).filter(pp => by[pp.id]);
   return (
-    <div className={`rcard${iced ? ' is-iced' : r.kind === 'link_only' ? '' : ' is-hot'}`} role="link" tabIndex={0} onClick={() => open()} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
-      <div className="rc-thumb" role="img" aria-label={r.kind === 'link_only' ? 'رابط' : iced ? 'بارد' : 'حار'}>
-        <Thumb c={coffee} size="xs" />
-        <span className={`mode-badge ${r.kind === 'link_only' ? 'link' : iced ? 'iced' : 'hot'}`}>{r.kind === 'link_only' ? <I.LinkI size={11} /> : iced ? <I.Snow size={12} /> : <I.Flame size={12} />}</span></div>
-      <div className="body">
-        <div className="title-row"><span className="title" dir="auto">{r.title}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}{fav && <I.Star size={14} filled className="fav-star" aria-label="مفضلة" />}</div>
-        <div className="meta"><span className="ellipsis" dir="auto">{coffee ? ([showName ? coffee.name : null, coffee.roaster].filter(Boolean).join(' · ') || coffee.name) : 'بدون محصول'}</span>
-          {!p && r.kind === 'link_only' ? <span className="nums warnc">رابط فقط</span> : null}</div>
-        {(() => { const w = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id))); return w ? <div className="rc-src">{w}</div> : null; })()}
-        {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
-      </div>
-      {coffee && <OriginBadge c={coffee} />}
-      <TasteDots by={by} />
+    <div className="lc" role="link" tabIndex={0} onClick={() => open()} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
+      <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
+        <span className="lc-n"><b dir="auto">{big}</b><small dir="auto">{coffee ? [cn !== big ? cn : null, coffee.roaster].filter(Boolean).join(' · ') || cn : 'بدون محصول'}</small></span>
+        {isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}{fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
+      <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>}
+        {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}{sw && <span className="rk-src"> · {sw}</span>}</div>
+      <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.id === d.uid ? 'أنت' : pp.display_name} <b className={`v-${by[pp.id]!.verdict}`}>{VERDICT_AR[by[pp.id]!.verdict]}</b></span>) : <span className="muted">ما جربتوها بعد</span>}</div>
+      {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
     </div>
   );
 }
@@ -198,7 +197,7 @@ export function RecipesScreen() {
       <h1>{archived ? 'الوصفات المؤرشفة' : 'وصفاتنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || archived) && <button className="icon-btn" aria-pressed={archived} aria-label={archived ? 'الوصفات الحالية' : 'المؤرشفة'} onClick={() => setArchived(a => !a)}><I.Archive /></button>}
-        {!archived && <button className="btn primary sm" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
+        {!archived && <button className="btn soft sm" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
       </div>
     </div>
     {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}
@@ -427,9 +426,8 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
 
   return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>
-      <h1 className="grow title2" dir="auto"><button type="button" className="title-edit" aria-label="تعديل اسم الوصفة" onClick={() => setRename(r.title)}><span className="ellipsis">{r.title}</span><I.Pencil size={16} /></button></h1>
+<span className="grow" />
       <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button>
-      <button className="icon-btn" aria-label="مشاركة" onClick={share}><I.Share /></button>
       <button className="icon-btn" aria-label="خيارات أخرى" onClick={() => setMenuOpen(true)}><I.More /></button></div>
 
     {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginBottom: 10 }}><I.Info size={18} /><span className="grow">تجربة في سجل التجارب، ما هي في «وصفاتنا».</span>
@@ -439,18 +437,16 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       <Field label="اسم الوصفة"><input className="input" dir="auto" autoFocus maxLength={120} placeholder="اكتب اسم الوصفة" value={keepName ?? ''} onChange={e => setKeepName(e.target.value)} /></Field>
       <small className="muted">إذا تركته فارغًا نحفظها باسم «{r.title}».</small>
     </Sheet>
-    {/* header: coffee + tags only */}
+    {/* header: as on «حضّر» — flag, the coffee small (opens it), the recipe's own name big */}
     <div className="rhead">
-      {coffee ? <button className="rcoffee" onClick={() => go(`coffee/${coffee.id}`)}>
-        <OriginLine c={coffee} size={15} /><span className="ellipsis" dir="auto">{coffee.name}{coffee.roaster ? <span className="muted"> · {coffee.roaster}</span> : null}</span><I.Chevron size={15} className="go" /></button>
-        : <span className="muted small">بدون محصول</span>}
+      {(() => { const cut = r.title.split(/\s+[—–-]\s+/), cn = coffee ? baseName(coffee.name) : '', rn = (cut.length > 1 ? cut[cut.length - 1] : r.title).trim(), oo = coffee ? originOf(coffee) : null;
+        return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
+          {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
+          <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
+            <h2 dir="auto">{rn && rn !== cn ? rn : r.title}</h2></div></div></div>; })()}
       <button type="button" className="rsrc" onClick={() => { setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setSrcOpen(true); }}>
         {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
         {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>الرابط</a>}<I.Chevron size={15} className="go" /></button>
-      <div className="rtags">
-        {shownTags(r.tags).map(t => <span key={t}>#{t}</span>)}
-        <button type="button" onClick={() => { setTagRev(r.revision); setTagEdit(shownTags(r.tags)); }} aria-label="الوسوم"><I.Plus size={13} />{shownTags(r.tags).length ? '' : 'وسم'}</button>
-      </div>
     </div>
 
     <div className="card stack">
@@ -532,7 +528,8 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         {v && action(<I.Branch size={20} />, 'نسخة باسمي', () => { setMenuOpen(false); fork(v.params, myCopyTitle); }, busy)}
         {v && action(<I.Copy size={20} />, 'نسخها لمساعد ذكي', async () => { setMenuOpen(false); await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); })}
         {action(<I.Pencil size={20} />, 'تعديل اسم الوصفة', () => { setMenuOpen(false); setRename(r.title); })}
-        {action(<I.Tag size={20} />, 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(shownTags(r.tags)); })}
+        {action(<I.Tag size={20} />, shownTags(r.tags).length ? `الوسوم · ${shownTags(r.tags).map(t => '#' + t).join(' ')}` : 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(shownTags(r.tags)); })}
+        {action(<I.Share size={20} />, 'مشاركة', () => { setMenuOpen(false); void share(); })}
       </div>
     <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
