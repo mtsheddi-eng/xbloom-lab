@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { API_RANGES, SAFE, compute, PATTERN_AR, validate, type Pour, type PourPattern, type RecipeParams } from '../domain/recipe';
 import { scale } from '../domain/brew';
 import { Field, Seg } from '../ui/kit';
+import { Stepper } from './BrewBits';
 import * as I from '../ui/icons';
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))));
@@ -18,6 +19,7 @@ export function NumInput({ value, onChange, label, step }: { value: number; onCh
 /** Full recipe editor. Validation is live; nothing is sent anywhere from here. */
 export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChange: (p: RecipeParams) => void }) {
   const [lockRatio, setLockRatio] = useState(true);
+  const [open, setOpen] = useState<number | null>(null);
   const p = value;
   const c = compute(p);
   const issues = validate(p);
@@ -42,10 +44,7 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
         <Field label="ثلج تضيفه بنفسك (g)"><NumInput value={p.iceG} onChange={n => set({ iceG: Number.isNaN(n) ? 0 : n })} /></Field>
         <Field label="ماء بعد التقطير (ml)"><NumInput value={p.postBrewWaterMl} onChange={n => set({ postBrewWaterMl: Number.isNaN(n) ? 0 : n })} /></Field>
       </div>}
-      <div className="grid2">
-        <Field label={`الطحنة (${API_RANGES.grindSize.min}–${API_RANGES.grindSize.max})`}><NumInput value={p.grindSize} onChange={n => set({ grindSize: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
-        <Field label={`سرعة المطحنة (${API_RANGES.grindRpm.min}–${API_RANGES.grindRpm.max})`}><NumInput value={p.grindRpm} onChange={n => set({ grindRpm: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
-      </div>
+      <Field label={`الطحنة (${API_RANGES.grindSize.min}–${API_RANGES.grindSize.max})`}><NumInput value={p.grindSize} onChange={n => set({ grindSize: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
       <div className="grid3">
         <div className="stat"><b className="num">{c.pourTotalMl}</b><span>مجموع الصبات</span></div>
         <div className="stat"><b className="num">{c.ratio ? `1:${c.ratio}` : '—'}</b><span>النسبة</span></div>
@@ -53,30 +52,40 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
       </div>
       {p.mode === 'iced' && <p className="muted small">المجموع المستهدف في الكوب ≈ <span className="num">{c.finalBeverageTargetMl}</span> (ماء التحضير + الثلج + الماء المضاف). الثلج لا يُرسل إلى صبات الجهاز.</p>}
 
-      <div>
-        <div className="row between"><b>الصبات</b>
-          <button type="button" className="btn sm" disabled={p.pours.length >= 8} onClick={() => {
-            const lastP = p.pours[p.pours.length - 1];
-            onChange({ ...p, pours: [...p.pours, { volumeMl: NaN, temperatureC: lastP?.temperatureC ?? NaN, flowMlS: lastP?.flowMlS ?? 3, pattern: lastP?.pattern ?? 'spiral', pauseAfterS: 0 }] });
-          }}><I.Plus size={16} />صبة</button></div>
-        <div className="table-wrap">
-          <table className="pours edit"><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار ث</th><th></th></tr></thead>
-            <tbody>{p.pours.map((x, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td><NumInput label={`الصبة ${i + 1} الكمية`} value={x.volumeMl} onChange={n => setPour(i, { volumeMl: n })} /></td>
-                <td><NumInput label={`الصبة ${i + 1} الحرارة`} value={x.temperatureC} onChange={n => setPour(i, { temperatureC: n })} /></td>
-                <td><NumInput label={`الصبة ${i + 1} التدفق`} value={x.flowMlS} onChange={n => setPour(i, { flowMlS: n })} step={0.1} /></td>
-                <td><select aria-label={`الصبة ${i + 1} النمط`} value={x.pattern} onChange={e => setPour(i, { pattern: e.target.value as PourPattern })}>
-                  {!API_RANGES.patterns.includes(x.pattern) && <option value={x.pattern ?? ''}>—</option>}
-                  {API_RANGES.patterns.map(pt => <option key={pt} value={pt}>{PATTERN_AR[pt]}</option>)}</select></td>
-                <td><NumInput label={`الصبة ${i + 1} الانتظار`} value={x.pauseAfterS} onChange={n => setPour(i, { pauseAfterS: n })} /></td>
-                <td>{p.pours.length > 1 && <button type="button" className="icon-btn" aria-label={`حذف الصبة ${i + 1}`} onClick={() => onChange({ ...p, pours: p.pours.filter((_, j) => j !== i) })}><I.Trash size={18} /></button>}</td>
-              </tr>))}
-            </tbody></table>
-        </div>
-        <p className="muted small">«انتظار» = الوقت بعد انتهاء الصبة قبل التالية (للصبة الأولى هو وقت ترطيب البن).</p>
+      <div className="pe">
+        <div className="pe-h"><b>الصبات</b><small className="muted">اضغط الصبة لتعديلها</small></div>
+        <div className="pe-list">{p.pours.map((x, i) => {
+          const isOpen = open === i;
+          return <div key={i} className={`pe-row${isOpen ? ' open' : ''}`}>
+            <button type="button" className="pe-sum" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+              <span className="pe-n num">{i + 1}</span>
+              <span className="pe-main"><bdi dir="ltr"><b className="num">{show(x.volumeMl) || '—'}</b> ml</bdi>
+                <small><bdi dir="ltr" className="num">{show(x.temperatureC) || '—'}°</bdi> · {PATTERN_AR[x.pattern] ?? '—'}</small></span>
+              <span className="pe-wait">{x.pauseAfterS > 0 ? <>{i === 0 ? 'ترطيب' : 'انتظار'} <b className="num">{x.pauseAfterS}</b> ث</> : i === p.pours.length - 1 ? 'الأخيرة' : 'بدون انتظار'}</span>
+              <I.Chevron size={16} className="pe-chev" />
+            </button>
+            {isOpen && <div className="pe-body">
+              <div className="pe-grid">
+                <div><small>الكمية</small><Stepper label={`الصبة ${i + 1} الكمية`} unit="ml" step={5} lo={0} hi={500} value={Number.isFinite(x.volumeMl) ? x.volumeMl : 0} onChange={n => setPour(i, { volumeMl: n })} /></div>
+                <div><small>الحرارة</small><Stepper label={`الصبة ${i + 1} الحرارة`} unit="°" step={1} lo={API_RANGES.temperatureC.min} hi={API_RANGES.temperatureC.max} value={Number.isFinite(x.temperatureC) ? x.temperatureC : 93} onChange={n => setPour(i, { temperatureC: n })} /></div>
+                <div><small>{i === 0 ? 'الترطيب بعدها' : 'الانتظار بعدها'}</small><Stepper label={`الصبة ${i + 1} الانتظار`} unit="ث" step={5} lo={API_RANGES.pauseAfterS.min} hi={API_RANGES.pauseAfterS.max} value={Number.isFinite(x.pauseAfterS) ? x.pauseAfterS : 0} onChange={n => setPour(i, { pauseAfterS: n })} /></div>
+                <div><small>التدفق</small><Stepper label={`الصبة ${i + 1} التدفق`} unit="ml/s" step={0.1} lo={API_RANGES.flowMlS.min} hi={API_RANGES.flowMlS.max} value={Number.isFinite(x.flowMlS) ? x.flowMlS : 3} onChange={n => setPour(i, { flowMlS: n })} /></div>
+              </div>
+              <Seg value={API_RANGES.patterns.includes(x.pattern) ? x.pattern : ('spiral' as PourPattern)} onChange={pt => setPour(i, { pattern: pt })} label={`الصبة ${i + 1} النمط`}
+                options={(['spiral', 'circular', 'centered'] as PourPattern[]).map(pt => [pt, PATTERN_AR[pt]] as [PourPattern, string])} />
+              {p.pours.length > 1 && <button type="button" className="link-btn pe-del" onClick={() => { onChange({ ...p, pours: p.pours.filter((_, j) => j !== i) }); setOpen(null); }}><I.Trash size={16} />احذف الصبة</button>}
+            </div>}
+          </div>; })}</div>
+        <button type="button" className="btn soft block" disabled={p.pours.length >= SAFE.maxPours} onClick={() => {
+          const lastP = p.pours[p.pours.length - 1];
+          const left = Math.round((p.brewWaterMl || 0) - p.pours.reduce((s, y) => s + (Number.isFinite(y.volumeMl) ? y.volumeMl : 0), 0));
+          onChange({ ...p, pours: [...p.pours, { volumeMl: left >= 10 ? left : 50, temperatureC: lastP?.temperatureC ?? 93, flowMlS: lastP?.flowMlS ?? 3, pattern: lastP?.pattern ?? 'spiral', pauseAfterS: 0 }] });
+          setOpen(p.pours.length);
+        }}><I.Plus size={16} />أضف صبة</button>
       </div>
+      <details className="pe-adv"><summary><I.Chevron size={16} />متقدم</summary>
+        <Field label={`سرعة المطحنة (${API_RANGES.grindRpm.min}–${API_RANGES.grindRpm.max})`}><NumInput value={p.grindRpm} onChange={n => set({ grindRpm: Number.isFinite(n) ? Math.round(n) : n })} /></Field>
+      </details>
       <IssueList issues={issues} />
     </div>
   );

@@ -58,9 +58,6 @@ export function SettingsScreen() {
   const iHot = Math.round(iCup * (1 - iShare)), iIce = iCup - Math.round(iCup * (1 - iShare));
   const [mug, setMug] = useState(d.prefs.mugMl ?? 380);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
-  const eq = d.equipment.find(e => e.is_default);
-  const [eqRev, setEqRev] = useState(eq?.revision ?? 0);
-  const [eqF, setEqF] = useState({ filter: eq?.filter ?? '', water: eq?.water ?? '', server: eq?.server ?? '' });
   const xbOn = activeConnection(d, d.uid)?.status === 'connected';
   const myRole = d.members.find(m => m.user_id === d.uid)?.role;
   const full = d.members.length >= (d.household?.max_members ?? 2);
@@ -68,10 +65,22 @@ export function SettingsScreen() {
   const saveProfile = (patch: { display_name?: string; avatar?: string }) => run(async () => {
     const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']);
   }, 'تم الحفظ');
-  const savePrefs = () => run(async () => {
-    for (const g of [dose, iDose]) if (!(g >= SAFE.doseG.min && g <= SAFE.doseG.max)) throw new Error(`الجرعة ${SAFE.doseG.min}–${SAFE.doseG.max}`);
-    await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug, iced: { doseG: iDose, cupMl: iCup, iceShare: iShare } });
-  }, 'تم حفظ إعداداتك — إعدادات الطرف الآخر لم تتغير', e => (e as Error).message.startsWith('الجرعة') ? `الجرعة يجب أن تكون ${SAFE.doseG.min}–\u200E${SAFE.doseG.max} g` : 'تعذر الحفظ');
+  // preferences save themselves (no «حفظ» button): a short pause after the last change, only valid values, only when something changed
+  const [prefSt, setPrefSt] = useState<'idle' | 'saving' | 'saved' | 'bad'>('idle');
+  useEffect(() => {
+    const ic = prefFor(d.prefs, 'iced');
+    const same = dose === d.prefs.doseG && water === d.prefs.brewWaterMl && mode === d.prefs.mode && mug === (d.prefs.mugMl ?? 380) && iDose === ic.doseG && iCup === ic.cupMl && Math.abs(iShare - ic.iceShare) < 1e-6;
+    if (same) return;
+    const ok = [dose, iDose].every(g => g >= SAFE.doseG.min && g <= SAFE.doseG.max) && water > 0 && iCup > 0 && mug > 0;
+    if (!ok) { setPrefSt('bad'); return; }
+    const t = window.setTimeout(async () => {
+      setPrefSt('saving');
+      try { await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug, iced: { doseG: iDose, cupMl: iCup, iceShare: iShare } }); setPrefSt('saved'); }
+      catch { setPrefSt('idle'); toast('تعذر الحفظ. جرّب مرة ثانية.', 'err'); }
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [dose, water, mode, mug, iDose, iCup, iShare]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveName = () => { const n = name.trim(); if (n && n !== d.me?.display_name) void saveProfile({ display_name: n }); else if (!n) setName(d.me?.display_name ?? ''); };
   const makeInvite = () => run(async () => {
     const { data, error } = await supabase.rpc('create_invite', { p_hours: 72 }); if (error) throw error;
     const url = `${location.origin}${import.meta.env.BASE_URL}#/join/${data}`;
@@ -80,12 +89,6 @@ export function SettingsScreen() {
     if (r === 'copied') toast('تم نسخ رابط الدعوة');
   });
   const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites'); if (error) throw error; setInviteUrl(null); }, 'تم إلغاء الدعوة');
-  const saveEq = () => run(async () => {
-    if (!eq) return false;
-    const { data, error } = await supabase.from('equipment_profiles').update({ filter: eqF.filter || null, water: eqF.water || null, server: eqF.server || null }).eq('id', eq.id).eq('revision', eqRev).select('id');
-    if (error) throw error; if (!data?.length) throw new Error('conflict');
-    setEqRev(eqRev + 1); await d.reload(['equipment']);
-  }, 'تم الحفظ');
   const exportData = async () => {
     const payload = {
       exportedAt: new Date().toISOString(), app: 'xBloom Lab', schema: 1, household: d.household?.name,
@@ -114,8 +117,7 @@ export function SettingsScreen() {
             onClick={() => saveProfile({ avatar: k })}><AvatarArt k={k} size={48} /></button>)}
         </div>
       </div>
-      <Field label="اسمي"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
-      <button className="btn block" disabled={busy || !name.trim() || name === d.me?.display_name} onClick={() => saveProfile({ display_name: name.trim() })}>حفظ الاسم</button>
+      <Field label="اسمي"><input value={name} maxLength={40} enterKeyHint="done" onChange={e => setName(e.target.value)} onBlur={saveName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></Field>
       </div>
     </details>
     <details className="card set">
@@ -156,7 +158,7 @@ export function SettingsScreen() {
       </div>
       <Field label="سعة المق (ml)"><NumInput value={mug} onChange={setMug} /></Field>
       <p className="muted small">الكمية في الكوب أقل من ماء التحضير لأن البن والفلتر يحتفظان بجزء منه.</p>
-      <button className="btn primary block" disabled={busy} onClick={savePrefs}>حفظ</button>
+      <div className={`autosave ${prefSt}`} aria-live="polite">{prefSt === 'saving' ? <><span className="spinner" />نحفظ…</> : prefSt === 'saved' ? <><I.Check size={16} />انحفظ · إعدادات {d.partner?.display_name ?? 'الطرف الآخر'} ما تتغير</> : prefSt === 'bad' ? <><I.Alert size={16} />الجرعة لازم تكون {SAFE.doseG.min}–{SAFE.doseG.max} g، وما ينحفظ قبلها</> : 'أي تغيير ينحفظ تلقائيًا'}</div>
       </div>
     </details>
     <details className="card set">
@@ -178,10 +180,6 @@ export function SettingsScreen() {
       <div className="stack set-body">
 
       <dl className="kv"><dt>الجهاز</dt><dd>xBloom Studio</dd><dt>القمع</dt><dd>Omni Dripper 2</dd></dl>
-      <Field label="الفلتر (اختياري)"><input value={eqF.filter} onChange={e => setEqF(s => ({ ...s, filter: e.target.value }))} /></Field>
-      <Field label="الماء (اختياري)"><input value={eqF.water} onChange={e => setEqF(s => ({ ...s, water: e.target.value }))} /></Field>
-      <Field label="السيرفر (اختياري)"><input value={eqF.server} onChange={e => setEqF(s => ({ ...s, server: e.target.value }))} /></Field>
-      <button className="btn block" disabled={busy} onClick={saveEq}>حفظ الأدوات</button>
       </div>
     </details>
     <details className="card set">
@@ -193,7 +191,7 @@ export function SettingsScreen() {
       <XbloomCard />
       <hr style={{ border: 0, borderTop: 'var(--line)', margin: '14px 0' }} />
       <div className="row between"><b>المختبر الذكي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'مفعّل' : 'غير مفعّل'}</span></div>
-      <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة بزر «تحسين ذكي». اختياري — كل شيء ثاني يشتغل بدونه.' : 'اختياري. المكتبة والتحضير والتقييم كلها تشتغل بدونه.'}</p>
+      <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة بزر «تحسين ذكي». كل شيء ثاني يشتغل بدونه.' : 'المكتبة والتحضير والتقييم كلها تشتغل بدونه.'}</p>
       </div>
     </details>
     <details className="card set">

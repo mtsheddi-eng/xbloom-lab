@@ -94,7 +94,36 @@ export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void
 const BASIC: [keyof Coffee, string][] = [['roaster', 'المحمصة'], ['country', 'البلد'], ['process', 'المعالجة']];
 const EXTRA: [keyof Coffee, string][] = [['region', 'المنطقة'], ['farm', 'المزرعة / المحطة'], ['variety', 'السلالة'], ['roast_level', 'درجة التحميص'], ['altitude', 'الارتفاع']];
 const ALL = [...BASIC, ...EXTRA];
-const SRC_AR: Record<string, string> = { user: 'أدخلته', bag: 'من الكيس', source: 'من المصدر', assistant: 'من المساعد' };
+const SRC_AR: Record<string, string> = { bag: 'من الكيس', source: 'من المصدر', assistant: 'من المساعد' }; // what you typed yourself needs no label
+const PROCESS = ['مغسولة', 'مجففة', 'عسلية', 'لاهوائية'];
+const ROAST = ['فاتحة', 'فاتحة لمتوسطة', 'متوسطة', 'متوسطة لغامقة', 'غامقة'];
+const normW = (x: string) => x.trim().replace(/\s*\(.*\)\s*/g, '').replace(/[ةه]$/, '').replace(/[ةه](?=\s)/g, '').replace(/^ال/, '');
+/** Pick from the usual words; «أخرى» opens a text box for anything else (an imported value that is not in the list shows there). */
+function ChipPick({ label, src, value, options, onChange, placeholder }: { label: string; src?: string; value: string; options: string[]; onChange: (v: string) => void; placeholder?: string }) {
+  const alias: Record<string, string> = { طبيعي: 'مجففة', هني: 'عسلية', 'فاتح': 'فاتحة', 'غامق': 'غامقة', 'متوسط': 'متوسطة' };
+  const w = normW(value), hit = value.trim() ? options.find(o => normW(o) === w || normW(alias[w] ?? '') === normW(o)) : undefined;
+  const [open, setOpen] = useState(false);
+  const other = open || (!!value.trim() && !hit);
+  return <div className="field"><span>{label}{src && <em className="src">({src})</em>}</span>
+    <div className="cp" role="group" aria-label={label}>
+      {options.map(o => <button key={o} type="button" className="chip" aria-pressed={!other && hit === o} onClick={() => { setOpen(false); onChange(hit === o && !other ? '' : o); }}>{o}</button>)}
+      <button type="button" className="chip" aria-pressed={other} onClick={() => { if (other) { setOpen(false); onChange(''); } else setOpen(true); }}>أخرى</button>
+    </div>
+    {other && <input dir="auto" autoFocus={!value} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />}
+  </div>;
+}
+/** Flavor notes as chips: × removes one, Enter / comma adds what you typed. Kept as «a، b» text in the form state. */
+function NotesPick({ value, onChange, src }: { value: string; onChange: (v: string) => void; src?: string }) {
+  const list = value.split(/[،,]/).map(x => x.trim()).filter(Boolean);
+  const [t, setT] = useState('');
+  const add = () => { const n = t.split(/[،,]/).map(x => x.trim()).filter(x => x && !list.includes(x)); if (n.length) onChange([...list, ...n].join('، ')); setT(''); };
+  return <div className="field"><span>الإيحاءات{src && <em className="src">({src})</em>}</span>
+    <div className="np">{list.map(n => <span key={n} className="np-c"><bdi>{n}</bdi><button type="button" aria-label={`احذف ${n}`} onClick={() => onChange(list.filter(x => x !== n).join('، '))}><I.Close size={13} /></button></span>)}
+      <input className="np-in" dir="auto" value={t} placeholder={list.length ? 'أضف إيحاء' : 'ياسمين، خوخ، عسل…'} enterKeyHint="done"
+        onChange={e => { const v = e.target.value; if (/[،,]$/.test(v)) { setT(v.slice(0, -1)); setTimeout(add, 0); } else setT(v); }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add} /></div>
+  </div>;
+}
 type Method = 'photo' | 'paste' | 'manual';
 
 interface PendingPhoto { file: File; url: string }
@@ -239,9 +268,11 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
   }, coffee ? 'تم الحفظ' : 'تمت إضافة المحصول');
 
   const showForm = !!coffee || method === 'manual' || method === 'photo' || (method === 'paste' && !!pasteInfo && !/ما قدرت/.test(pasteInfo));
+  const srcOf = (k: string) => srcs[k] ? SRC_AR[srcs[k]] : coffee?.field_sources?.[k] ? SRC_AR[coffee.field_sources[k]] : undefined;
   const fieldEl = (k: string, label: string, props: Record<string, unknown> = {}) => (
-    <Field key={k} label={label} src={srcs[k] ? SRC_AR[srcs[k]] : coffee?.field_sources?.[k] ? SRC_AR[coffee.field_sources[k]] : undefined}>
-      <input value={f[k]} onChange={e => set(k, e.target.value)} {...props} />
+    <Field key={k} label={label} src={srcOf(k)}>
+      {k === 'altitude' ? <span className="fsuf"><input value={f[k]} onChange={e => set(k, e.target.value)} inputMode="numeric" {...props} />{!/متر|m\b/i.test(f[k]) && <em>متر</em>}</span>
+        : <input value={f[k]} onChange={e => set(k, e.target.value)} {...props} />}
     </Field>);
 
   return (
@@ -273,11 +304,13 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         {!coffee && !method && <p className="muted center small">اختر طريقة. تقدر تعدّل كل شي قبل الحفظ.</p>}
 
         {(method === 'photo' || coffee) && <div className="stack">
-          {(photos.length > 0 || kept.length > 0) && <div className="photos">
+          {(photos.length > 0 || kept.length > 0) ? <div className="fph">
             {kept.map(path => <SavedPhoto key={path} path={path} onRemove={() => setKept(k => k.filter(x => x !== path))} />)}
-            {photos.map((p, i) =>
-            <div key={p.url} className="photo" style={{ backgroundImage: `url(${p.url})` }}><button aria-label="إزالة الصورة" onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))}><I.Close size={16} /></button></div>)}</div>}
-          {photos.length + kept.length < 2 && <label className="drop"><I.Camera size={28} />{photos.length + kept.length ? 'أضف صورة ثانية' : 'صوّر الكيس أو اختر صورة'}<small>صورة أو صورتين (الأمام والخلف)</small>
+            {photos.map((p, i) => <span key={p.url} className="bf fph-f"><img src={p.url} alt="" /><button type="button" className="fph-x" aria-label="إزالة الصورة" onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))}><I.Close size={14} /></button></span>)}
+            {photos.length + kept.length < 2 && <label className="fph-add"><I.Camera size={20} /><span>صورة ثانية</span><small>الخلف مثلًا</small>
+              <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
+          </div>
+          : <label className="drop"><I.Camera size={28} />صوّر الكيس أو اختر صورة<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
           {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'أقرأ الكيس…' : readInfo.msg}</span></div>}
           {method === 'photo' && labOn && !photos.length && <div className="banner info small"><I.Sparkle size={18} /><span>صوّر الكيس ونعبّي البيانات تلقائيًا.</span></div>}
@@ -300,15 +333,16 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         {showForm && <div className="stack">
           {fieldEl('name', 'اسم المحصول *', { maxLength: 120, autoFocus: method === 'manual' && !coffee })}
           <div className="grid2">{BASIC.slice(0, 2).map(([k, l]) => fieldEl(k, l))}</div>
-          {fieldEl('process', 'المعالجة', { placeholder: 'مغسولة، طبيعية، هني…' })}
+          <ChipPick label="المعالجة" src={srcOf('process')} value={f.process} options={PROCESS} onChange={v => set('process', v)} placeholder="مثل: هني أسود، تخمير طويل…" />
           {!coffee && <div className="grid2">
             <Field label="تاريخ التحميص" src={srcs.roast_date ? SRC_AR[srcs.roast_date] : undefined}><input type="date" value={f.roast_date} onChange={e => set('roast_date', e.target.value)} /></Field>
           </div>}
           <details className="more" open={extraFilled}>
             <summary><I.Chevron size={18} />تفاصيل إضافية</summary>
             <div className="stack" style={{ marginTop: 6 }}>
-              <div className="grid2">{EXTRA.map(([k, l]) => fieldEl(k, l))}</div>
-              {fieldEl('notes', 'الإيحاءات (افصل بفاصلة)', { placeholder: 'ياسمين، خوخ، عسل' })}
+              <NotesPick value={f.notes} onChange={v => set('notes', v)} src={srcOf('notes')} />
+              <ChipPick label="درجة التحميص" src={srcOf('roast_level')} value={f.roast_level} options={ROAST} onChange={v => set('roast_level', v)} />
+              <div className="grid2">{EXTRA.filter(([k]) => k !== 'roast_level').map(([k, l]) => fieldEl(k, l))}</div>
               {fieldEl('source_url', 'رابط المحمصة', { dir: 'ltr', inputMode: 'url', placeholder: 'https://' })}
             </div>
           </details>
@@ -369,7 +403,7 @@ export function CoffeeDetail({ id }: { id: string }) {
 
 function SavedPhoto({ path, onRemove }: { path: string; onRemove: () => void }) {
   const url = useSignedUrl(path);
-  return <div className="photo" style={url ? { backgroundImage: `url(${url})` } : undefined}><button aria-label="إزالة الصورة" onClick={onRemove}><I.Close size={16} /></button></div>;
+  return <span className="bf fph-f">{url && <img src={url} alt="" />}<button type="button" className="fph-x" aria-label="إزالة الصورة" onClick={onRemove}><I.Close size={14} /></button></span>;
 }
 
 function KV({ k, v }: { k: string; v: ReactNode }) { return <><dt>{k}</dt><dd>{v}</dd></>; }

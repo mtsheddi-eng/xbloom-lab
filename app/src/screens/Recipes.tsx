@@ -11,7 +11,7 @@ import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
 import { cupMl, derive, iceShareOf } from '../domain/brew';
-import { Flag, OriginLine } from '../ui/Origin';
+import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { coffeeHaystack, haystack, matches } from '../domain/search';
 import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
@@ -122,6 +122,46 @@ export function OurRow({ r, on, note, withCoffee, onPick }: { r: Recipe; on: boo
   </button>;
 }
 
+function cardNames(title: string, coffeeName?: string) {
+  const cut = title.split(/\s+[—–-]\s+/), cn = coffeeName ? baseName(coffeeName) : '', rn = (cut.length > 1 ? cut[cut.length - 1] : title).trim();
+  return { big: rn && rn !== cn ? rn : title, cn };
+}
+/** Which day group an experiment falls in (the list is grouped so many brews of one recipe still read clearly). */
+function dayGroup(iso: string): string {
+  const t = new Date(iso), now = new Date(); const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dd = Math.round((day(now) - day(t)) / 86400000);
+  return dd <= 0 ? 'اليوم' : dd === 1 ? 'أمس' : dd < 7 ? 'هذا الأسبوع' : dd < 31 ? 'هذا الشهر' : 'أقدم';
+}
+/** One real brew in «التجارب»: same card as the recipes, plus who made it, when, and what each of you thought. */
+function ExpCard({ b }: { b: Brew }) {
+  const d = useStore();
+  const f = brewFinal(d, b.id); const r = f?.recipe ?? d.recipes.find(x => x.id === b.recipe_id);
+  if (!r) return null;
+  const coffee = d.coffees.find(c => c.id === r.coffee_id), { big, cn } = cardNames(r.title, coffee?.name), o = coffee ? originOf(coffee) : null;
+  const P = f?.params, iced = (P?.mode ?? r.mode) === 'iced';
+  const who = d.profileOf(b.created_by);
+  const tastes = d.tastings.filter(t => t.brew_session_id === b.id);
+  const people = ([d.me, d.partner].filter(Boolean) as Profile[]);
+  const rated = people.filter(pp => tastes.some(t => t.user_id === pp.id));
+  const waiting = people.filter(pp => !tastes.some(t => t.user_id === pp.id));
+  const open = () => go(`exp/${b.id}`);
+  return (
+    <div className="lc xc" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
+      <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
+        <span className="lc-n"><b dir="auto">{big}</b><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}</small></span>
+        <span className="xc-t">{relTime(b.confirmed_at ?? b.created_at)}</span></div>
+      <div className="lc-2"><em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>
+        {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi> · طحنة <span className="num">{P.grindSize}</span></>}</div>
+      <div className="lc-3">
+        <span>حضّرها {who?.display_name ?? '—'}</span>
+        {b.status === 'pending' ? <span className="muted"> · ما تأكد التحضير</span>
+          : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id}> · {pp.display_name} <b className={`v-${t.verdict}`}>{VERDICT_AR[t.verdict]}</b></span>; })}
+            {waiting.length > 0 && <span className="muted"> · بانتظار رأي {waiting.map(pp => pp.display_name).join(' و')}</span>}</>}
+      </div>
+    </div>
+  );
+}
+
 export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOpen?: () => void }) {
   const d = useStore();
   const v = useVersion(r);
@@ -132,8 +172,7 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
   const iced = r.mode === 'iced';
   const open = onOpen ?? (() => go(`recipe/${r.id}`));
   // the same card as on «حضّر» and in the journal: the recipe's own name big, the coffee small under it
-  const cut = r.title.split(/\s+[—–-]\s+/), cn = coffee ? baseName(coffee.name) : '', rn = (cut.length > 1 ? cut[cut.length - 1] : r.title).trim();
-  const big = rn && rn !== cn ? rn : r.title, o = coffee ? originOf(coffee) : null;
+  const { big, cn } = cardNames(r.title, coffee?.name), o = coffee ? originOf(coffee) : null;
   const sw = sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)));
   const people = ([d.me, d.partner].filter(Boolean) as Profile[]).filter(pp => by[pp.id]);
   return (
@@ -217,13 +256,8 @@ export function RecipesScreen() {
     {tab === 'exp' && !archived
       ? (log.length === 0
         ? <Empty icon={<I.Dripper size={28} />} title={q ? 'لا توجد نتائج' : 'ما فيه تجارب بعد'} text={q ? undefined : 'كل تحضير يتسجّل هنا بتاريخه وتقييمه. الوصفة الواحدة تجمع تجاربها، والممتازة تنتقل لوصفاتنا لحالها.'} />
-        : <div className="stack" style={{ gap: 8, marginTop: 8 }}>{log.map(({ b, r }) => {
-            const who = d.profileOf(b.created_by); const mine = d.tastings.filter(t => t.brew_session_id === b.id);
-            const v = mine.find(t => t.user_id === b.created_by) ?? mine[0];
-            return <div key={b.id} className="pick-row exp-row"><button type="button" className="exp-main" onClick={() => go(`exp/${b.id}`)}>
-              <Avatar p={who} /><span className="grow" style={{ minWidth: 0 }}><b className="small ellipsis" dir="auto" style={{ display: 'block' }}>{r!.title}</b>
-                <span className="small muted">{relTime(b.created_at)} · {v ? VERDICT_AR[v.verdict] : b.status === 'pending' ? 'لم يتأكد بعد' : 'بانتظار التقييم'}{r!.in_library === false ? ' · غير محفوظة' : ''}</span></span></button>
-              <button type="button" className="exp-again" aria-label={`أعدها: ${r!.title}`} onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><I.Undo size={15} />أعدها</button></div>;
+        : <div className="xl">{log.map(({ b }, k) => { const g = dayGroup(b.confirmed_at ?? b.created_at); const head = k === 0 || dayGroup(log[k - 1].b.confirmed_at ?? log[k - 1].b.created_at) !== g;
+            return <div key={b.id}>{head && <h3 className="xl-h">{g}</h3>}<ExpCard b={b} /></div>;
           })}</div>)
       : list.length === 0
       ? (d.recipes.length === 0
@@ -270,31 +304,37 @@ export function ExperimentDetail({ id }: { id: string }) {
     await d.reload(['recipes', 'versions']); setKeepName(null); toast(`حفظناها في وصفاتنا باسم «${title}»`);
   });
   return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>
-      <h1 className="grow title2" dir="auto"><span className="ellipsis">{r.title}</span></h1></div>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><span className="grow" /></div>
+    {/* header: the same as the recipe page — flag, the coffee small (opens it), the recipe's own name big */}
     <div className="rhead">
-      {coffee ? <button className="rcoffee" onClick={() => go(`coffee/${coffee.id}`)}><OriginLine c={coffee} size={15} /><span className="ellipsis" dir="auto">{coffee.name}</span><I.Chevron size={15} className="go" /></button> : null}
-      <div className="small muted row" style={{ gap: 6 }}><Avatar p={d.profileOf(b.created_by)} />حُضّرت {relTime(b.confirmed_at ?? b.created_at)}{b.status === 'pending' ? ' · لم يتأكد بعد' : ''}</div>
+      {(() => { const { big, cn } = cardNames(r.title, coffee?.name), oo = coffee ? originOf(coffee) : null;
+        return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
+          {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
+          <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
+            <h2 dir="auto">{big}</h2></div></div></div>; })()}
+      <div className="xd-when">حضّرها {d.profileOf(b.created_by)?.display_name ?? '—'} · {relTime(b.confirmed_at ?? b.created_at)}{b.status === 'pending' ? ' · ما تأكد التحضير' : ''}</div>
     </div>
     <div className="card stack">
       <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? 'بارد' : 'حار'}</span>
         <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>
       {f.partial && <small className="bp-note">تجربة قديمة ما سجّلت كل إعداداتها: الكميات والطحنة مسجّلة، والصبات من الوصفة وقتها.</small>}
-      {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />موجودة في وصفاتنا: «{inLib.title}»</button>
-        : <button className="link-btn" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => setKeepName('')}><I.Plus size={16} />احفظها في وصفاتنا</button>}
+      {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />من وصفتنا «{inLib.title}»</button>
+        : <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="link-btn" disabled={busy} onClick={() => setKeepName('')}><I.Plus size={16} />احفظها في وصفاتنا</button>
+          {r.in_library !== false && <button className="link-btn muted-link" onClick={() => go(`recipe/${r.id}`)}>معدّلة من «{r.title}»</button>}</div>}
     </div>
-    <div className="card people">
+    <div className="card people xp">
       {([d.me, d.partner].filter(Boolean) as Profile[]).map(pp => { const t = tastes.find(x => x.user_id === pp.id); return (
         <div key={pp.id} className="person">
           <Avatar p={pp} lg />
-          <div className="grow">
-            <div className="row" style={{ gap: 8 }}><b>{pp.id === d.uid ? 'أنت' : pp.display_name}</b>
-              <span className={`verdict ${t ? t.verdict : 'none'}`}>{t ? VERDICT_AR[t.verdict] : 'لم يقيّم'}</span></div>
-            {t && (t.descriptors.length > 0 || t.note) && <div className="small muted">{t.descriptors.join('، ')}{t.note ? ` — ${t.note}` : ''}</div>}
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="row" style={{ gap: 8 }}><b>{pp.display_name}</b>
+              <span className={`verdict ${t ? t.verdict : 'none'}`}>{t ? VERDICT_AR[t.verdict] : b.status === 'cancelled' ? 'لم يقيّم' : 'بانتظار التقييم'}</span>
+              <span className="grow" />{pp.id === d.uid && !t && b.status !== 'cancelled' && <button className="btn soft sm" onClick={() => setRate(b)}>قيّمها</button>}</div>
+            {t && t.descriptors.length > 0 && <div className="small muted" style={{ marginTop: 4 }}>{t.descriptors.join(' · ')}</div>}
+            {t?.note && <blockquote className="xq" dir="auto">{t.note}</blockquote>}
           </div>
-          {pp.id === d.uid && !t && b.status !== 'cancelled' && <button className="btn sm" onClick={() => setRate(b)}>قيّمها</button>}
         </div>); })}
-      <div className="small muted people-foot">من وصفة <button className="link-btn" style={{ display: 'inline', minHeight: 0, padding: 0 }} onClick={() => go(`recipe/${r.id}`)}>«{r.title}»</button></div>
     </div>
     <details className="card more">
       <summary><I.Chevron size={18} />التفاصيل<span className="grow" /><span className="small muted" style={{ fontWeight: 400 }}>{P.pours.length} صبات · تقريبًا <span className="num">{Math.max(1, Math.round(compute(P).estTimeS / 60))}</span> د</span></summary>

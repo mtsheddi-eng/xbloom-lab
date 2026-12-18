@@ -49,7 +49,7 @@ export function MachineTools() {
         <div className="dx-row small"><span className="muted">إصدار النظام:</span><b className="num">{fw ?? (s.info ? s.info.text.join(' | ') : '—')}</b></div>
         <DeviceDetails />
         <ScalePanel target={t > 0 ? t : undefined} />
-        <Field label="الوزن المستهدف للبن (g) — اختياري"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
+        <Field label="الوزن المستهدف للبن (g)"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
         {rinsing
           ? <RinsePanel cfg={cfg} onFinished={() => setRinsing(false)} onCancel={() => setRinsing(false)} />
           : <button className="btn block" disabled={brewing} onClick={() => setRinsing(true)}>رطّب الفلتر الآن <span className="muted small">({rinseLine(cfg)})</span></button>}
