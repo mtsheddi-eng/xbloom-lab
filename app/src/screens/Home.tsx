@@ -85,20 +85,18 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
       <button type="button" className="tc-bag" style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight); }} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
       <div className="tc-info">
         <span className="tc-eb">قهوة اليوم</span>
-        <small>{o && <span className="tc-fl"><Flag code={o.code} size={26} /></span>}{c.process?.trim() || o?.ar || c.country?.trim() || ''}</small>
         <b dir="auto">{baseName(c.name)}</b>
-        {c.roaster?.trim() && <em dir="auto">{c.roaster.trim()}</em>}
-        {why && <span className="tc-why"><I.Check size={13} strokeWidth={2.6} />{why}</span>}
+        {(o || c.process?.trim() || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{c.process?.trim() || o?.ar || c.country?.trim() || ''}{c.roaster?.trim() ? <>{(c.process?.trim() || o?.ar || c.country?.trim()) ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
+        {why && <span className="tc-why2"><I.Check size={13} strokeWidth={2.8} />{why}</span>}
       </div>
     </div>
     <div className="tc-go">
-      <div className="tc-to">{t ? <>الوصفة: <b dir="auto">{afterDash(t.title)}</b>{v && <> · <bdi dir="ltr">{v.params.doseG} g</bdi></>}</> : <>ما عندك وصفة {mode === 'iced' ? 'باردة' : 'حارة'} له · نبتكر لك وحدة</>}</div>
       <div className="tc-row">
         <div className="tc-seg" role="radiogroup" aria-label="حار أو بارد">
           <button type="button" role="radio" aria-checked={mode === 'hot'} className={mode === 'hot' ? 'on h' : ''} onClick={() => setMode('hot')}>حار</button>
           <button type="button" role="radio" aria-checked={mode === 'iced'} className={mode === 'iced' ? 'on c' : ''} onClick={() => setMode('iced')}>بارد</button>
         </div>
-        <button type="button" className="tc-brew" onClick={go2}>حضّرها</button>
+        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t ? <>{afterDash(t.title)}{v && <> · <bdi dir="ltr">{v.params.doseG} g</bdi></>}</> : 'نبتكر لك وصفة'}</small></button>
       </div>
     </div>
   </div>;

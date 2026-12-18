@@ -1830,3 +1830,14 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 /* Latin names inside Arabic lines: cut at their own end ("Long Roaster Na…"), still aligned right */
 .cd-r[dir="auto"], .cl-t small[dir="auto"] { text-align: right; }
 .mh-s .rs { display: inline-block; max-width: 62%; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* «قهوة اليوم»: three layers next to the bag; the recipe sits inside «حضّرها» */
+.tc-top.lite .tc-info b { margin-top: 2px; font-size: 27px; }
+.tc-meta { display: flex !important; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px !important; font-weight: 600 !important; color: #75665B !important; min-width: 0; }
+.tc-mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tc-why2 { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 12.5px; font-weight: 700; color: var(--primary); }
+.tc-go { padding-top: 14px; border-top: 1px solid #F0E9DC; }
+.tc-brew.two { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 12px; min-width: 0; }
+.tc-brew.two b { font-size: 17px; font-weight: 900; line-height: 1.1; }
+.tc-brew.two small { font-size: 12px; font-weight: 600; opacity: .85; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-mt { display: flex; align-items: center; white-space: nowrap; overflow: hidden; min-width: 0; } .tc-mt .rs { display: inline-block; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
