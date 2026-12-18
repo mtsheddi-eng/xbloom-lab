@@ -38,9 +38,13 @@ const log = (event: string, f: Record<string, unknown> = {}) => console.log(JSON
 
 class Fail extends Error { constructor(public code: string, public status = 400) { super(code); } }
 
-function cors(origin: string | null) {
-  const o = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
+// CORS is not the security boundary here (every call needs the user's JWT, no cookies). Some in-app browsers (Portal on iOS)
+// send an unexpected Origin or extra request headers, and a strict answer made the browser drop the POST silently.
+// So: echo the origin and the headers the browser asks for.
+function cors(origin: string | null, reqHeaders?: string | null) {
+  const o = origin && origin !== "null" ? origin : "*";
+  const h = reqHeaders && /^[\w\-, ]{1,600}$/.test(reqHeaders) ? reqHeaders : "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage, x-supabase-api-version, x-region";
+  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": h, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "600", "Vary": "Origin, Access-Control-Request-Headers" };
 }
 
 /** 32-byte key: the dedicated XBLOOM_SESSION_KEY secret if set, otherwise HMAC-derived from the service-role key
@@ -485,7 +489,7 @@ async function actDeleteTest(ctx: Ctx) {
 
 // ───────── entry ─────────
 Deno.serve(async (req) => {
-  const h = cors(req.headers.get("origin"));
+  const h = cors(req.headers.get("origin"), req.headers.get("access-control-request-headers"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return new Response("method", { status: 405, headers: h });
   try {
