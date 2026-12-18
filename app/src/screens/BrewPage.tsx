@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
-import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, suggestCoffee } from '../lib/insights';
+import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, suggestCoffee, VERDICT_AR } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
@@ -133,6 +133,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
+  const [way, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(null);   // the method card shown big (null: the natural one)
   const [coffeeQ, setCoffeeQ] = useState('');
   const [, setGoTick] = useState(0);
   const wantGo = useRef<{ kind: 'ours'; id: string } | { kind: 'created' } | null>(null);
@@ -737,19 +738,72 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           <div className="wz-pad" aria-hidden />
         </>)}
 
-      {!inPre && step === 'method' && <>
-        {whoRow}
-        <div className="wz-mcs">
-          <button type="button" className={`wz-mc hero${ours.length ? '' : ' faint'}`} style={{ ['--i' as string]: 0 }} disabled={!ours.length} onClick={() => { if (ours.length) push('recipes'); }}>
-            <span className="wz-mi"><I.Book size={26} /></span><span className="grow"><b>وصفاتنا</b><small>{ours.length ? `${ours.length} ${ours.length === 1 ? 'وصفة' : 'وصفات'} جاهزة لـ${nameOf}` : 'ما عندكم وصفات لهذا المحصول بعد'}</small></span><I.Chevron size={20} /></button>
-          <button type="button" className="wz-mc t-lab" style={{ ['--i' as string]: 1 }} onClick={() => push('lab')}>
-            <span className="wz-mi lab"><I.Flask size={24} /></span><span className="grow"><b>ابتكر لي وصفة</b><small>المختبر يبنيها لهذا المحصول</small></span><I.Chevron size={20} /></button>
-          <button type="button" className="wz-mc t-own" style={{ ['--i' as string]: 2 }} onClick={() => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); }}>
-            <span className="wz-mi own"><I.Tune size={24} /></span><span className="grow"><b>اصنع وصفتك بنفسك</b><small>اضبط الجرامات والماء والصبات</small></span><I.Chevron size={20} /></button>
-          <button type="button" className="wz-mc dash" style={{ ['--i' as string]: 3 }} onClick={() => push('imp')}>
-            <span className="wz-mi imp"><I.Clipboard size={24} /></span><span><b>استيراد وصفة</b><small>رابط xBloom أو رد مساعدك</small></span></button>
-        </div>
-      </>}
+      {!inPre && step === 'method' && (() => {
+        const big = way ?? (ours.length ? 'ours' : 'lab');
+        const o = coffeeObj ? originOf(coffeeObj) : null;
+        const go2 = <I.Chevron size={18} strokeWidth={2.4} />;
+        const STARS = { great: 3, ok: 2, needs_work: 1 } as const;
+        const ownGo = () => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); };
+        const pref = prefFor(d.prefs, brewMode);
+        const TILES: Record<'ours' | 'lab' | 'own' | 'imp', { icon: ReactNode; label: string }> = {
+          ours: { icon: <I.Book size={24} />, label: 'وصفاتنا' },
+          lab: { icon: <I.Flask size={24} />, label: 'ابتكر لي' },
+          own: { icon: <I.Tune size={24} />, label: 'بنفسي' },
+          imp: { icon: <I.Clipboard size={24} />, label: 'استيراد' },
+        };
+        return <>
+          {coffeeObj && <div className="ph mh">
+            <div className="ph-t">
+              {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
+              <div className="ph-n grow"><small>كيف تحضّر</small><h2 dir="auto">{nameOf}</h2>
+                {(coffeeObj.roaster || o) && <em className="mh-s" dir="auto">{[coffeeObj.roaster?.trim(), o?.ar].filter(Boolean).join(' · ')}</em>}</div>
+              <button type="button" className="mh-ch" onClick={() => { dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
+            </div>
+          </div>}
+          <div className="mw-q">{way ? 'اخترت' : 'الأسهل'}</div>
+          <div key={big} className={`dk-card mw mw-${big}`}>
+            <div className="dk-top">
+              <span className="dk-ic" aria-hidden>{big === 'ours' ? <I.Book size={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
+              <div className="dk-h"><b>{big === 'ours' ? 'وصفاتنا' : big === 'lab' ? 'ابتكر لي وصفة' : big === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة'}</b>
+                {big === 'imp' && <small>رابط xBloom أو رد مساعدك</small>}</div>
+            </div>
+            <div className="dk-body mw-b">
+              {big === 'ours' && <>
+                {ours.length > 0 && <div className="mw-rows">{ours.slice(0, 2).map(({ recipe: r }) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined, n = t ? STARS[t.verdict] : 0;
+                  return <button key={r.id} type="button" className="mw-row" onClick={() => { choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); }}>
+                    <span className="grow ellipsis" dir="auto">{shortTitle(r.title)}</span>
+                    <span className={`ph-mode ${r.mode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(r.mode ?? 'hot')}</span>
+                    {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={15} filled={i < n} /></i>)}</span>}
+                  </button>; })}</div>}
+                {!ours.length && <p className="dk-p">ما عندكم وصفات لهذا المحصول بعد.</p>}
+                <button type="button" className="mw-go" disabled={!ours.length} onClick={() => push('recipes')}>{ours.length > 2 ? 'كل وصفاتنا' : 'اختر من وصفاتنا'}{go2}</button>
+              </>}
+              {big === 'lab' && <>
+                <p className="dk-p">المختبر يقرأ المحصول (الدولة، المعالجة، التحميص) ويبني لك وصفة تبدأ فيها.</p>
+                <button type="button" className="mw-go" onClick={() => push('lab')}>ابتكرها لي{go2}</button>
+              </>}
+              {big === 'own' && <>
+                <p className="dk-p">تضبط البن والماء، والقوة والطعم، والصبات والطحنة.</p>
+                <div className="mw-tags"><span className={`ph-mode ${brewMode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(brewMode)}</span>
+                  <span className="ph-tag">البن <bdi dir="ltr">{pref.doseG} g</bdi></span>
+                  <span className="ph-tag">{brewMode === 'iced' ? 'الكوب' : 'الماء'} <bdi dir="ltr">{pref.cupMl} ml</bdi></span></div>
+                <button type="button" className="mw-go" onClick={ownGo}>خلنا نبدأ{go2}</button>
+              </>}
+              {big === 'imp' && <>
+                {importUi}
+                {pasted && (pasted.kind === 'link' || pasted.kind === 'reply')
+                  ? <button type="button" className="mw-go" disabled={busy} onClick={() => { if (canGo) onGo(); else push('own'); }}>{busy ? <span className="spinner" /> : canGo ? 'التالي' : 'أكمل التفاصيل'}{go2}</button>
+                  : <button type="button" className="mw-go" disabled>استيراد</button>}
+              </>}
+            </div>
+          </div>
+          <div className="mw-q">أو</div>
+          <div className="mw-tiles">{(['ours', 'lab', 'own', 'imp'] as const).filter(k => k !== big).map(k =>
+            <button key={k} type="button" className={`mw-t mw-${k}${k === 'ours' && !ours.length ? ' off' : ''}`} aria-disabled={k === 'ours' && !ours.length} onClick={() => { if (k === 'ours' && !ours.length) { toast('لا يوجد وصفات', 'info'); return; } setWay(k); }}>
+              <span className="dk-ic" aria-hidden>{TILES[k].icon}</span><b>{TILES[k].label}</b></button>)}</div>
+          <div className="wz-pad" aria-hidden />
+        </>;
+      })()}
 
       {!inPre && step === 'recipes' && <>
         {whoRow}
