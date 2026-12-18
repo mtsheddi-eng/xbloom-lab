@@ -14,30 +14,32 @@ export const reducedMotion = () => false;
 
 export const STEP_NAMES = ['المحصول', 'الطريقة', 'الوصفة', 'التجهيز', 'التحضير'] as const;
 
-/** 5 steps; the current one is filled, the ones before it are done */
+/** 5 thin bars (done / now / to come) and the current step's name under them */
 export function StepsBar({ n }: { n: number }) {
-  return <div className="wz-steps" role="img" aria-label={`الخطوة ${n} من 5: ${STEP_NAMES[n - 1]}`}>
-    {STEP_NAMES.map((t, i) => <span key={t} className={i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}>{i + 1 < n && <svg viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.4l2.3 2.3 4.7-5" /></svg>}<em>{t}</em></span>)}
+  return <div className="wz-bars" role="img" aria-label={`الخطوة ${n} من 5: ${STEP_NAMES[n - 1]}`}>
+    <span className="wz-bars-r" aria-hidden>{STEP_NAMES.map((t, i) => <i key={t} className={i + 1 < n ? 'd' : i + 1 === n ? 'n' : ''} />)}</span>
+    <small aria-hidden><b key={n}>{STEP_NAMES[n - 1]}</b> · {n} من 5</small>
   </div>;
 }
 
-/** the connection in one small pill; tapping it when off is the user gesture a first pairing needs */
+/** the connection: a round Bluetooth button with a green dot once connected; a worded pill while it is not (a tap connects) */
 export function ConnPill() {
   const m = useMachine();
-  if (!m.supported) return null;
+  if (!m.supported) return <span className="wz-side" aria-hidden />;
   const on = m.status === 'connected', wait = m.status === 'connecting' || m.status === 'lost';
   const label = on ? 'الجهاز متصل' : m.status === 'connecting' ? 'جارٍ الاتصال…' : m.status === 'lost' ? 'نعيد الاتصال…' : m.remembered ? 'غير متصل' : 'اتصل بالجهاز';
-  return <button type="button" className={`wz-conn ${on ? 'on' : wait ? 'wait' : ''}`} disabled={on || wait} aria-live="polite" onClick={() => { void machine.connect(false); }}><i />{label}</button>;
+  if (on) return <span className="wz-bt" role="status" aria-label={label} title={label}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>;
+  return <button type="button" className={`wz-conn ${wait ? 'wait' : ''}`} disabled={wait} aria-live="polite" onClick={() => { void machine.connect(false); }}><i />{label}</button>;
 }
 
 export function WzHead({ title, n, onBack, backOff }: { title: string; n: number; onBack: () => void; backOff?: boolean }) {
   return <>
     <div className="wz-hd">
-      <button type="button" className="icon-btn soft" aria-label="رجوع" disabled={backOff} onClick={onBack}><I.Back /></button>
-      <h1>{title}</h1>
+      <button type="button" className="icon-btn soft wz-back" aria-label="رجوع" disabled={backOff} onClick={onBack}><I.Back /></button>
+      <StepsBar n={n} />
       <ConnPill />
     </div>
-    <StepsBar n={n} />
+    {n !== 4 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }
 

@@ -14,7 +14,10 @@ import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/re
 import { steps } from '../domain/brew';
 import { feedbackTweak } from '../domain/refEngine';
 import { ConnChip } from './MachineBits';
-import { DirectBrew, type ConfirmResult } from './Direct';
+import { DirectBrew, type ConfirmResult, type PrepDone } from './Direct';
+import { Flag } from '../ui/Origin';
+import { originOf } from '../domain/origin';
+import type { Coffee } from '../lib/supabase';
 
 /**
  * Brew flow without a proven xBloom link: we never fake a send.
@@ -38,6 +41,10 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const m = useMachine();
   const lots = track && recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
+  const [prepW, setPrepW] = useState<PrepDone>({});
+  const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
+  // the prep page is a focus page: the tab bar steps aside, the start button takes its place
+  useEffect(() => { if (!page) return; document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, [page]);
   const def = track && recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
   const [lotId, setLotId] = useState(def?.id ?? '');
   const [busy, setBusy] = useState(false);
@@ -133,12 +140,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <div className={`pp-hero${P.mode === 'iced' ? ' ice' : ''}`}>
-          {P.mode === 'iced'
-            ? <svg viewBox="0 0 64 64" aria-hidden><path d="M16 12h32l-4 44H20z" fill="#D5E4F1" /><path d="M18 26h28l-1.6 30H19.6z" fill="#BCD3E6" /><rect x="22" y="30" width="12" height="12" rx="3" fill="#EAF2F9" transform="rotate(-8 28 36)" /><rect x="33" y="38" width="11" height="11" rx="3" fill="#EAF2F9" transform="rotate(10 38 43)" /><path d="M40 4l-6 22" stroke="#C9B58E" strokeWidth="3" strokeLinecap="round" /></svg>
-            : <svg viewBox="0 0 64 64" aria-hidden><path className="steam" d="M24 10c-3 4 3 6 0 10M34 8c-3 4 3 6 0 10M44 10c-3 4 3 6 0 10" stroke="#D9CBB2" strokeWidth="2.4" fill="none" strokeLinecap="round" /><path d="M12 28h36v10a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill="#E6D8BC" /><path d="M48 31h4a6 6 0 0 1 0 12h-5" stroke="#E6D8BC" strokeWidth="3.4" fill="none" strokeLinecap="round" /><rect x="8" y="55" width="44" height="3.5" rx="1.7" fill="#EADFC9" /></svg>}
-          <h2>يلا نبدأ نجهز الوصفة</h2>
-        </div>}
+        {page && <PrepHead P={P} title={recipe.title} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
           {bleMode && <ConnChip />}
           {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
@@ -146,7 +148,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         </div>}
         {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
         {!bleMode && foldEl}
-        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} dock={page} onBusy={onBusy} />}
+        {!invalid && <DirectBrew P={P} title={recipe.title} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} />}
         {bleMode ? null : !connected ? <>
           <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
             <button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
@@ -302,4 +304,29 @@ export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => voi
       </div>
     </Sheet>
   );
+}
+
+/** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
+function PrepHead({ P, title, coffee, w, redo }: { P: RecipeParams; title: string; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
+  const o = coffee ? originOf(coffee) : null;
+  const cut = title.split(/\s+[—–-]\s+/);
+  const [main, sub] = cut.length > 1 ? [cut[0], cut.slice(1).join(' — ')] : [title, null];
+  const iced = P.mode === 'iced';
+  const tag = (k: 'beans' | 'ice', label: string, target: number) => {
+    const v = w[k];
+    return typeof v === 'number'
+      ? <button type="button" className="ph-tag ok" aria-label={`${label} ${v.toFixed(1)} g، اضغط للوزن من جديد`} onClick={() => redo?.(k)}><I.Check size={14} />{label} <bdi dir="ltr">{v.toFixed(1)} g</bdi></button>
+      : <span className="ph-tag">{label} <bdi dir="ltr">{target} g</bdi></span>;
+  };
+  return <div className="ph">
+    <div className="ph-t">
+      {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
+      <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}</h2></div>
+    </div>
+    <div className="ph-tags">
+      {tag('beans', 'البن', P.doseG)}
+      <span className="ph-tag">الماء <bdi dir="ltr">{P.brewWaterMl} ml</bdi></span>
+      {iced && P.iceG > 0 && tag('ice', 'ثلج', P.iceG)}
+    </div>
+  </div>;
 }

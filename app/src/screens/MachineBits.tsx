@@ -91,19 +91,34 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   const LEDS = 24, lit = Math.round(frac * LEDS);
   const canOk = !!onConfirm && v.state === 'live' && v.net != null && v.net > 0;
   if (box) {
-    const bline = !hasT ? null : v.status === 'ok' ? <><I.Check size={16} />وصلت للوزن المطلوب{onConfirm ? ' · يُعتمد تلقائيًا' : ''}</>
-      : v.status === 'over' || v.status === 'high' ? <>زاد <b className="num">{Math.abs(v.diff ?? 0).toFixed(1)} g</b></>
-      : <>الهدف <b className="num">{target} g</b></>;
+    // the prep page's dial: a ring that fills clockwise from the top up to the target, the number in the middle, one hint under it
+    const st = v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
+    const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
+    const hint = !hasT || v.state === 'none' ? null
+      : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · يعتمد تلقائيًا' : ''}</>
+      : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
+      : v.diff != null ? <>باقي <bdi dir="ltr">{Math.abs(v.diff).toFixed(1)} g</bdi></> : null;
     return (
-      <div className={`sbox ${tone === 'ice' ? 'i' : 'b'} ${v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : ''}${stale ? ' stale' : ''}${live ? '' : ' gone'}`}>
-        {v.state === 'none'
-          ? <div className="sbox-none">ضع الكوب على منصة الجهاز وانتظر لحظات</div>
-          : <><div className="sbox-n num" dir="ltr">{v.net?.toFixed(1)}<small>g</small></div>{bline && <div className="sbox-l">{bline}</div>}</>}
-        <div className="sbox-r">
-          {v.state !== 'none' && <button type="button" className="sbox-z" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر الميزان</button>}
-          {onConfirm && <button type="button" className="sbox-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد {canOk ? <span className="num" dir="ltr">{v.net!.toFixed(1)} g</span> : ''}</button>}
+      <div className={`sd ${tone === 'ice' ? 'i' : 'b'} ${st}${stale ? ' stale' : ''}${live ? '' : ' gone'}`}>
+        <div className="sd-ring">
+          <svg viewBox="0 0 184 184" aria-hidden>
+            {Array.from({ length: 60 }, (_, i) => <line key={i} x1="92" y1="2" x2="92" y2={i % 5 ? 6 : 9} className={i % 5 ? '' : 'm'} transform={`rotate(${i * 6} 92 92)`} />)}
+            <circle className="sd-trk" cx="92" cy="92" r={R} />
+            <circle className="sd-arc" cx="92" cy="92" r={R} transform="rotate(-90 92 92)" style={{ strokeDasharray: `${(C * fill).toFixed(1)} ${C.toFixed(1)}`, strokeLinecap: fill > 0 && fill < 1 ? 'round' : 'butt' }} />
+            <circle className="sd-tg" cx="92" cy="12" r="4.5" />
+          </svg>
+          <div className="sd-c">
+            {v.state === 'none'
+              ? <span className="sd-none">ضع الكوب على منصة الجهاز</span>
+              : <><div className="sd-v num" dir="ltr">{v.net?.toFixed(1)}<em>g</em></div>{hasT && <div className="sd-t">الهدف <bdi dir="ltr">{target} g</bdi></div>}</>}
+          </div>
         </div>
-        {zero !== 0 && <button className="link-btn sbox-u" onClick={() => setZero(0)}>إلغاء التصفير</button>}
+        {hint && <span className="sd-hint" aria-live="polite">{hint}</span>}
+        <div className="sd-ctl">
+          {v.state !== 'none' && <button type="button" className="sd-z" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر</button>}
+          {onConfirm && <button type="button" className="sd-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد</button>}
+        </div>
+        {zero !== 0 && <button className="link-btn sd-u" onClick={() => setZero(0)}>إلغاء التصفير</button>}
       </div>
     );
   }
