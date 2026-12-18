@@ -19,6 +19,8 @@ export const Flask = mk(<><path d="M9.5 3h5M10.5 3v5.6L5.2 18a2 2 0 0 0 1.8 3h10
 export const Gear = mk(<><circle cx="12" cy="12" r="3" /><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z" /></>);
 export const Plus = mk(<path d="M12 5v14M5 12h14" />);
 export const Minus = mk(<path d="M5 12h14" />);
+export const Sun = mk(<><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>);
+export const Moon = mk(<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />);
 export const Close = mk(<path d="M6 6l12 12M18 6 6 18" />);
 export const Back = mk(<path d="M9 5l7 7-7 7" />); // RTL: "back" points right
 export const Chevron = mk(<path d="M15 6l-6 6 6 6" />); // RTL: "forward/open" points left

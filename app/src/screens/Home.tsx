@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { brewTarget, DESCRIPTORS, lastSuccess, coffeesByRecentUse, launchRot, relTime, suggestCoffee, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
+import { launchRot, rankRecipesForCoffee, suggestCoffee, VERDICT_AR } from '../lib/insights';
 import { Avatar, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
-import { CoffeeTile, Thumb } from './Coffees';
 import { PendingBrewCard, TastingSheet } from './Brew';
-import { RecipeCard } from './Recipes';
-import { OriginLine } from '../ui/Origin';
-import type { Brew } from '../lib/supabase';
-import { activeConnection } from '../lib/xbloom';
-import { hiddenRatings, hideRating } from '../lib/rateHide';
+import { baseName } from './Recipes';
+import { Flag } from '../ui/Origin';
+import { originOf } from '../domain/origin';
+import { useSignedUrl } from '../lib/photos';
+import { machine, useMachine } from '../machine/store';
+import { toRate, pendingMine } from '../lib/homeTasks';
+import type { Brew, Coffee } from '../lib/supabase';
+import { hideRating } from '../lib/rateHide';
 
 const PUSH_SNOOZE = 'xbl-push-snooze';
 
@@ -44,130 +46,134 @@ function PushPrompt() {
     <button className="row-x" aria-label="لاحقًا" onClick={snooze}><I.Close size={16} /></button></div>;
 }
 
+/** the recipe «حضّرها» goes to for this coffee and way (hot / iced): my best saved one of that way, or none (then the lab) */
+function targetFor(d: ReturnType<typeof useStore>, uid: string, cid: string, mode: 'hot' | 'iced') {
+  return rankRecipesForCoffee(d, uid, cid, mode).find(x => x.recipe.current_version_id && (x.recipe.mode ?? 'hot') === mode)?.recipe ?? null;
+}
+const afterDash = (t: string) => { const p = t.split(/\s+[—–-]\s+/); return p.length > 1 ? p.slice(1).join(' — ') : t; };
+/** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
+function dayTime(iso: string) {
+  const t = new Date(iso), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
+  const hm = t.toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
+  if (t.toDateString() === n.toDateString()) return `اليوم ${hm}`;
+  if (t.toDateString() === y.toDateString()) return `أمس ${hm}`;
+  const days = Math.max(2, Math.round((n.getTime() - t.getTime()) / 86400000));
+  return days <= 10 ? `قبل ${days} ${days <= 10 ? 'أيام' : 'يوم'}` : t.toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long' });
+}
+const Stars = ({ n, size = 14 }: { n: number; size?: number }) => <span className="hs-st" aria-label={`${n} من 3`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
+const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
+const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
+
+/** «قهوة اليوم»: the bag photo whole (its own blurred copy fills the card), the way (last one I used for this coffee) and «حضّرها» */
+function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
+  const d = useStore();
+  const uid = d.uid!;
+  const url = useSignedUrl(c.photo_paths?.[0]);
+  const o = originOf(c);
+  const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
+  useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const t = targetFor(d, uid, c.id, mode);
+  const v = t ? d.versions.find(x => x.id === t.current_version_id) : undefined;
+  const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
+  const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
+  return <div className="tc">
+    <div className={`tc-top${url ? '' : ' plain'}`}>
+      {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
+      <span className="tc-tag">قهوة اليوم</span>
+      <button type="button" className="tc-bag" aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" /> : <I.BagArt seed={c.id} size={64} />}</button>
+      <div className="tc-info">
+        <small>{o && <span className="tc-fl"><Flag code={o.code} size={26} /></span>}{c.process?.trim() || o?.ar || c.country?.trim() || ''}</small>
+        <b dir="auto">{baseName(c.name)}</b>
+        {c.roaster?.trim() && <em dir="auto">{c.roaster.trim()}</em>}
+        {why && <span className="tc-why"><I.Check size={13} strokeWidth={2.6} />{why}</span>}
+      </div>
+    </div>
+    <div className="tc-go">
+      <div className="tc-to">{t ? <>الوصفة: <b dir="auto">{afterDash(t.title)}</b>{v && <> · <bdi dir="ltr">{v.params.doseG} g</bdi></>}</> : <>ما عندك وصفة {mode === 'iced' ? 'باردة' : 'حارة'} له · نبتكر لك وحدة</>}</div>
+      <div className="tc-row">
+        <div className="tc-seg" role="radiogroup" aria-label="حار أو بارد">
+          <button type="button" role="radio" aria-checked={mode === 'hot'} className={mode === 'hot' ? 'on h' : ''} onClick={() => setMode('hot')}>حار</button>
+          <button type="button" role="radio" aria-checked={mode === 'iced'} className={mode === 'iced' ? 'on c' : ''} onClick={() => setMode('iced')}>بارد</button>
+        </div>
+        <button type="button" className="tc-brew" onClick={go2}>حضّرها</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/** «يوميات البيت»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
+function Journal() {
+  const d = useStore();
+  const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
+    const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
+    const c = r.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
+    const v = d.versions.find(x => x.id === b.recipe_version_id);
+    const t = d.tastings.find(x => x.brew_session_id === b.id && x.user_id === b.created_by);
+    return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, t }];
+  }), [d.brews, d.recipes, d.coffees, d.versions, d.tastings]);
+  const rail = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  if (!items.length) return null;
+  const onScroll = () => { const el = rail.current; if (!el) return; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setAt(Math.min(items.length - 1, Math.round(Math.abs(el.scrollLeft) / (w + 12)))); };
+  return <>
+    <div className="h-lbl">يوميات البيت</div>
+    <div className="jr" ref={rail} onScroll={onScroll} data-noswipe>
+      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
+        return <div key={b.id} className="jc">
+          <div className="jc-top"><Avatar p={p} lg /><div><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{dayTime(b.created_at)}</small></div></div>
+          <div className="jc-cof">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<b dir="auto">{c ? `${baseName(c.name)} · ${afterDash(r.title)}` : r.title}</b></div>
+          <div className="jc-meta"><span className={`ph-mode ${mode === 'iced' ? 'cold' : 'hot'}`}>{mode === 'iced' ? 'بارد' : 'حار'}</span><bdi dir="ltr">{b.dose_g} g</bdi></div>
+          {t?.note?.trim() && <p dir="auto">«{t.note.trim()}»</p>}
+          <div className="jc-foot">{t ? <Stars n={STARS[t.verdict]} /> : <span className="jc-wait">ما قيّمها بعد</span>}
+            <button type="button" className="jc-again" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg>حضّرها</button></div>
+        </div>; })}
+    </div>
+    {items.length > 1 && <div className="jr-dots" aria-hidden>{items.map((x, i) => <i key={x.b.id} className={i === at ? 'on' : ''} />)}</div>}
+  </>;
+}
+
 export function HomeScreen() {
   const d = useStore();
-  const [rate, setRate] = useState<Brew | null>(null);
+  const [rate, setRate] = useState<{ b: Brew; v?: 'great' | 'ok' | 'needs_work' } | null>(null);
   const [, bump] = useState(0);
   const uid = d.uid!;
-
-  const pending = d.brews.filter(b => b.status === 'pending' && Date.now() - new Date(b.created_at).getTime() < 3 * 86400000);
-  // the rating reminder shows 18 minutes after the brew (time to taste it), never right at the end of the brew
-  const REMIND_MIN = 18;
-  const toRate = d.brews.filter(b => b.status === 'brewed' && b.created_by === uid && Date.now() - new Date(b.confirmed_at ?? b.created_at).getTime() < 3 * 86400000
-    && Date.now() - new Date(b.created_at).getTime() >= REMIND_MIN * 60000
-    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid) && !hiddenRatings().includes(b.id)).slice(0, 3);
+  const m = useMachine();
   useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
+  const rateList = toRate(d, uid).slice(0, 1);
+  const pending = pendingMine(d, uid);
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
-  const last = useMemo(() => lastSuccess(d, uid), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
-  const recentCoffees = useMemo(() => coffeesByRecentUse(d), [d.brews, d.recipes, d.coffees]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const recent = d.recipes.filter(r => !r.archived_at && r.in_library !== false && r.id !== last?.recipe.id).slice(0, 3);
-  // every brew goes through «حضّر»: a suggested quick recipe opens there ready to look at; the last good brew opens straight to confirm
-  const brewCoffee = (cid: string) => { const t = brewTarget(d, uid, cid, d.prefs.mode); go(t ? `brew?recipe=${t.recipe.id}` : `brew?coffee=${cid}`); };
-  // patterns from each person's tastings (moved from the old Lab page; shown only when there is one)
-  const findings = useMemo(() => {
-    const out: { uid: string; text: string }[] = [];
-    for (const m of d.members) {
-      const mine = d.tastings.filter(t => t.user_id === m.user_id);
-      if (mine.length < 3) continue;
-      const counts = Object.fromEntries(DESCRIPTORS.map(x => [x, mine.filter(t => t.descriptors.includes(x)).length]));
-      const top = Object.entries(counts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
-      if (top) out.push({ uid: m.user_id, text: `يتكرر وصف «${top[0]}» في ${top[1]} من ${mine.length} تقييمات.` });
-      const ratios: number[] = [];
-      for (const t of mine.filter(t => t.verdict === 'great')) {
-        const b = d.brews.find(x => x.id === t.brew_session_id); const v = b && d.versions.find(x => x.id === b.recipe_version_id);
-        if (v) ratios.push(v.params.brewWaterMl / v.params.doseG);
-      }
-      if (ratios.length >= 2) out.push({ uid: m.user_id, text: `الممتازة عنده بنسبة بين 1:${Math.min(...ratios).toFixed(1)} و1:${Math.max(...ratios).toFixed(1)}.` });
-      const avg = mine.reduce((s, t) => s + VERDICT_SCORE[t.verdict], 0) / mine.length;
-      if (avg >= 2.5 && !top) out.push({ uid: m.user_id, text: `أغلب تجاربه ناجحة (${mine.filter(t => t.verdict === 'great').length} ممتازة من ${mine.length}).` });
-    }
-    return out.slice(0, 3);
-  }, [d]);
+  const hr = new Date().getHours(), morning = hr >= 4 && hr < 12;
+  const day = new Date().toLocaleDateString('ar', { weekday: 'long' });
+  const btOn = m.supported && m.status === 'connected';
 
   return (<>
-    <div className="topbar">
-      <div className="brand">
-        <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
-        <div className="t"><b>xBloom Lab</b><span className="ellipsis">أهلًا {d.me?.display_name}</span></div>
-      </div>
-      <div className="row" style={{ gap: 2 }}>
-        {(() => { const c = activeConnection(d, uid);
-          if (!c && 'bluetooth' in navigator) return null;   // direct Bluetooth is the main path there: «not linked» is noise
-          return <button className={`tag ${c?.status === 'connected' ? 'ok' : c?.status === 'expired' ? 'warn' : ''}`} style={{ cursor: 'pointer' }} onClick={() => go('settings')} title="حالة الربط مع xBloom">
-            <I.Machine size={13} />{c?.status === 'connected' ? 'xBloom متصل' : c?.status === 'expired' ? 'أعد ربط xBloom' : 'xBloom غير مربوط'}</button>; })()}
-        <button className="icon-btn" aria-label="الإعدادات" onClick={() => go('settings')}><I.Gear /></button>
-      </div>
+    <div className="hh">
+      <div className="hh-g"><small>{morning ? <I.Sun size={20} /> : <I.Moon size={18} />}{morning ? 'صباح الخير' : 'مساء الخير'} · {day}</small><h1>{d.me?.display_name}</h1></div>
+      {m.supported && <button type="button" className={`hh-b${btOn ? ' on' : ''}`} aria-label={btOn ? 'الجهاز متصل' : 'اتصل بالجهاز'} onClick={() => { if (!btOn) void machine.connect(false); }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></button>}
+      <button type="button" className="hh-b" aria-label="الإعدادات" onClick={() => go('settings')}><I.Gear size={21} /></button>
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
-    {toRate.slice(0, 1).map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); return (
-      <div key={b.id} className="rate-card"><span className="rc-ic"><I.Star size={22} filled /></span>
-        <div className="grow"><b dir="auto">كيف طلعت «{r?.title}»؟</b><small>تذوّقتها؟ قيّمها الآن</small></div>
-        <button className="btn primary sm" onClick={() => setRate(b)}>قيّم</button>
-        <button className="btn ghost sm" onClick={() => { hideRating(b.id); bump(x => x + 1); }}>لاحقًا</button></div>); })}
-    {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={setRate} />)}
+    {(rateList.length > 0 || pending.length > 0) && <div className="h-lbl">ينتظرك</div>}
+    {rateList.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); const c = r?.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
+      return <div key={b.id} className="ht">
+        <span className="ht-ic"><I.Star size={22} filled /></span>
+        <div className="grow"><b dir="auto">كيف طلعت {c ? `${baseName(c.name)} · ${afterDash(r!.title)}` : r?.title ?? 'قهوتك'}؟</b>
+          <div className="ht-stars" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => setRate({ b, v: VERDICT_OF[i] })}><I.Star size={26} /></button>)}</div></div>
+        <button type="button" className="ht-x" aria-label="ألغِ التذكير" onClick={() => { hideRating(b.id); bump(x => x + 1); }}><I.Close size={16} /></button>
+      </div>; })}
+    {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={x => setRate({ b: x })} />)}
 
-    <div className="hero">
-      <h2>وش نشرب اليوم؟</h2>
-      {suggestion
-        ? <button className="pick" onClick={() => go(`coffee/${suggestion.coffee.id}`)}>
-            <Thumb c={suggestion.coffee} size="xs" />
-            <div className="grow"><OriginLine c={suggestion.coffee} size={18} /><span className="cname ellipsis">{suggestion.coffee.name}</span><div className="sub ellipsis">{[suggestion.coffee.roaster, suggestion.reason].filter(Boolean).join(' · ')}</div></div>
-            <I.Chevron size={18} />
-          </button>
-        : <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>{available.length ? 'ما فيه محاصيل بعد.' : 'أضف أول محصول عشان نقترح عليك.'}</p>}
-      {available.length
-        ? suggestion
-          ? <>
-              <button className="btn big block" onClick={() => brewCoffee(suggestion.coffee.id)}><I.Dripper size={22} />{d.prefs.mode === 'iced' ? 'حضّرها باردة' : 'حضّرها'}</button>
-            </>
-          : <button className="btn big block" onClick={() => go('brew')}><I.Dripper size={22} />حضّر قهوة</button>
-        : <button className="btn big block" onClick={() => go('coffees?add=1')}><I.Plus size={22} />أضف أول محصول</button>}
-    </div>
+    {suggestion ? <>
+        {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
+        <TodayCard c={suggestion.coffee} reason={suggestion.reason} />
+      </>
+      : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
+        <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
 
-    {available.length === 0 && d.recipes.length === 0 && <div className="card stack">
-      <h3 style={{ margin: 0 }}>نبدأ؟</h3>
-      <div className="steps">
-        <div className="step"><div className="grow"><b>أضف محصول</b><div className="small muted">صوّر الكيس، أو الصق بياناته من مساعدك، أو اكتبها.</div></div></div>
-        <div className="step"><div className="grow"><b>جهّز وصفة</b><div className="small muted">نقترح لك وحدة من بيانات المحصول، أو الصق رابط xBloom أو رد مساعدك.</div></div></div>
-        <div className="step"><div className="grow"><b>حضّر وقيّم</b><div className="small muted">كل واحد يقيّم بذائقته، والتطبيق يتعلّم منكم.</div></div></div>
-      </div>
-      <button className="btn block" onClick={() => go('brew')}><I.Dripper size={18} />جهّز أول وصفة</button>
-    </div>}
+    <Journal />
 
-    {d.isOwner && d.members.length < 2 && <button className="list-item" onClick={() => go('settings')}>
-      <span className="avatar lg"><I.Users size={20} /></span>
-      <div className="grow"><b style={{ display: 'block' }}>ادعُ الطرف الثاني</b><div className="small muted">أرسل رابط دعوة من الإعدادات عشان تشاركون المحاصيل والوصفات.</div></div>
-      <I.Chevron size={18} className="go" /></button>}
-
-    {last && <div className="list-card">
-      {last && <div className="row-item">
-        <span className="ri-ic ok"><I.Check size={18} /></span>
-        <span className="grow"><b className="ellipsis">{last.recipe.title}</b><small>آخر وصفة نجحت معك · {VERDICT_AR[last.tasting.verdict]} · {relTime(last.tasting.created_at)}</small></span>
-        <button className="btn primary sm" onClick={() => go(`brew?rebrew=${last.brew.id}&go=1`)}><I.Undo size={16} />أعدها</button></div>}
-    </div>}
-
-    {available.length > 0 && <>
-      <div className="section-t">آخر المحاصيل <button className="link-btn" onClick={() => go('coffees')}>الكل<I.Chevron size={16} /></button></div>
-      <div className="hscroll">
-        {recentCoffees.slice(0, 10).map(c => <CoffeeTile key={c.id} c={c} />)}
-        <button className="coffee-tile" style={{ boxShadow: 'none', border: '1.5px dashed var(--sand)', background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--primary)', fontWeight: 600 }} onClick={() => go('coffees?add=1')}>
-          <I.Plus size={26} />محصول</button>
-      </div>
-    </>}
-
-    {(recent.length > 0 || available.length > 0) && <>
-      <div className="section-t">آخر الوصفات <button className="link-btn" onClick={() => go(recent.length ? 'recipes' : 'recipes/new')}>{recent.length ? <>الكل<I.Chevron size={16} /></> : <><I.Plus size={16} />وصفة</>}</button></div>
-      {recent.length ? recent.map(r => <RecipeCard key={r.id} r={r} />)
-        : <div className="card flat muted small">ما فيه وصفات بعد. اطلب وصفة من مساعدك والصقها، أو احفظ رابط.</div>}
-    </>}
-
-    {findings.length > 0 && <>
-      <div className="section-t">اكتشافاتنا</div>
-      {findings.map((f, k) => <div key={k} className="card flat row" style={{ gap: 10, marginBottom: 8 }}><Avatar p={d.profileOf(f.uid)} /><span className="small grow">{f.text}</span></div>)}
-    </>}
-
-    {rate && <TastingSheet brew={rate} onClose={() => setRate(null)} />}
+    {rate && <TastingSheet brew={rate.b} initialVerdict={rate.v} onClose={() => setRate(null)} />}
   </>);
 }

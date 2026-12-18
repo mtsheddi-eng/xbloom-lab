@@ -77,7 +77,7 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   </button>;
 }
 
-export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, autoConfirm }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; autoConfirm?: boolean }) {
+export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, autoConfirm, initialWay }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; autoConfirm?: boolean; initialWay?: 'lab' }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
@@ -139,8 +139,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
-  const [way, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(null);   // the method card shown big (null: the natural one)
-  useEffect(() => { setWay(null); }, [coffee]);   // another coffee starts again from its natural way
+  const [way, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(initialWay ?? null);   // the method card shown big (null: the natural one); «قهوة اليوم» without a recipe of that way opens on «ابتكر لي»
+  const wayFor = useRef(coffee);
+  useEffect(() => { if (wayFor.current !== coffee) { wayFor.current = coffee; setWay(null); } }, [coffee]);   // another coffee starts again from its natural way
   const [coffeeQ, setCoffeeQ] = useState('');
   const [, setGoTick] = useState(0);
   const wantGo = useRef<{ kind: 'ours'; id: string } | { kind: 'created' } | null>(null);

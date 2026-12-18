@@ -9,6 +9,7 @@ import { supabase } from './lib/supabase';
 import { CoffeeDetail, CoffeeForm, CoffeesScreen } from './screens/Coffees';
 import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import { BrewScreen } from './screens/BrewPage';
+import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
@@ -88,6 +89,14 @@ function Shell() {
   useLayoutEffect(placeNav, [route.join("/"), d.ready, d.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const r = requestAnimationFrame(() => setNavAnim(true)); window.addEventListener('resize', placeNav); return () => { cancelAnimationFrame(r); window.removeEventListener('resize', placeNav); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
+  // smart opening: a launch on the home screen with nothing waiting (no rating, no unconfirmed brew) goes straight to «حضّر»
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !d.loaded || !d.household || !d.uid) return;
+    opened.current = true;
+    const h = location.hash.replace(/^#\/?/, '');
+    if ((h === '' || h === 'home') && !somethingWaits(d, d.uid)) location.replace(`${location.pathname}${location.search}#/brew`);
+  }, [d.loaded, d.household, d.uid]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!d.ready) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
   if (!d.session) return <AuthScreen />;
@@ -107,7 +116,7 @@ function Shell() {
   const sub = rest[0]?.split('?')[0];
   const brewProps = { coffeeId: params.get('coffee') ?? undefined, initialMode: params.get('src') ?? params.get('mode') ?? undefined, initialGoal: params.get('goal') ?? undefined,
     initialDose: params.get('dose') ? Number(params.get('dose')) : undefined, initialBrew: params.get('brew') ?? undefined, initialStrength: params.get('str') ? Number(params.get('str')) : undefined,
-    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? undefined, autoConfirm: params.get('go') === '1' };
+    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? undefined, autoConfirm: params.get('go') === '1', initialWay: (params.get('way') as 'lab' | null) ?? undefined };
   let screen: JSX.Element; let tab = page;
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
@@ -135,11 +144,11 @@ function Shell() {
       {/* the order puts «حضّر» in the middle (most used) and «محاصيلنا» at the end (least used; coffees are also added by «صوّر») */}
       {([['home', I.House, 'الرئيسية'], ['snap', I.ScanBean, 'صوّر'], ['brew', I.Dripper, 'حضّر'], ['recipes', I.Lab, 'وصفاتنا'], ['coffees', I.BeanBag, 'محاصيلنا']] as const).map(([k, Ic, l]) =>
         k === 'snap'
-          ? <label key={k} className="tab" aria-label="صوّر كيس البن"><span className="pill"><Ic size={22} strokeWidth={1.75} /></span>{l}
+          ? <label key={k} className="tab" aria-label="صوّر كيس البن"><span className="pill"><Ic size={22} strokeWidth={1.75} /></span><em>{l}</em>
               <input type="file" accept="image/*" onChange={e => { const f = [...(e.target.files ?? [])].filter(x => x.type.startsWith('image/')); e.target.value = ''; if (f.length) setBag(f); }} /></label>
           : k === 'brew'
-            ? <button key={k} className="snap" aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span><span>{l}</span></button>
-            : <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span>{l}</button>)}
+            ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={26} strokeWidth={2} /></span></button>
+            : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
     <CoffeeForm open={!!bag} onClose={() => setBag(null)} initialPhotos={bag ?? undefined} saveLabel="احفظ واقترح وصفة"
       onCreated={id => { setBag(null); go(`brew?coffee=${id}&src=ref`); }} />

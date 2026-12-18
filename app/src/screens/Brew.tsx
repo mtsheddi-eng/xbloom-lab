@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
 import { useMachine } from '../machine/store';
-import { activeLot, fmtG, relTime, VERDICT_AR } from '../lib/insights';
+import { activeLot, fmtG, VERDICT_AR } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
 import { Avatar, Sheet, copyText, go, useToast } from '../ui/kit';
@@ -189,8 +189,6 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   const r = d.recipes.find(x => x.id === brew.recipe_id);
   const [busy, setBusy] = useState(false);
   const [shortfall, setShortfall] = useState<number | null>(null);
-  const [hidden, setHidden] = useState(false);
-  if (hidden) return null;
 
   const confirmBrew = async (allow = false) => {
     if (!navigator.onLine) { toast('لا يوجد اتصال. لم يتم التأكيد.', 'err'); return; }
@@ -211,20 +209,15 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
     catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
-  return (<>
-    {<div className="card accent-bar">
-      <div className="row between"><span className="row"><I.Clock size={18} style={{ color: 'var(--accent)' }} /><b>حضّرت؟</b></span><span className="small muted">{relTime(brew.created_at)}</span></div>
-      <div className="small muted" style={{ margin: '4px 0 10px' }}>{r?.title ?? 'وصفة'} · <bdi dir="ltr"><span className="num">{brew.dose_g}</span> g</bdi>{brew.created_by !== d.uid ? ` · بدأها ${d.profileOf(brew.created_by)?.display_name ?? ''}` : ''}</div>
-      {shortfall !== null ? <div className="stack">
-        <div className="issue warning"><I.Alert size={18} /><span>المخزون المسجل <bdi dir="ltr"><span className="num">{fmtG(shortfall)}</span> g</bdi> فقط. نكمل ونصفّر العبوة؟</span></div>
-        <div className="row"><button className="btn primary grow" disabled={busy} onClick={() => confirmBrew(true)}>نعم، صفّرها</button><button className="btn grow" onClick={() => setShortfall(null)}>رجوع</button></div>
-      </div> : <div className="stack" style={{ gap: 8 }}><span className="small muted">يتثبّت تلقائيًا بعد ربع ساعة من البدء.</span><div className="row">
-        <button className="btn primary grow" disabled={busy} onClick={() => confirmBrew()}>تم التحضير</button>
-        <button className="btn grow" disabled={busy} onClick={cancel}>إلغاء</button>
-        <button className="btn ghost" onClick={() => setHidden(true)}>لاحقًا</button>
-      </div></div>}
-    </div>}
-  </>);
+  const left = Math.max(1, 15 - Math.floor((Date.now() - new Date(brew.created_at).getTime()) / 60000));
+  return <div className="ht">
+    <span className="ht-ic" style={{ background: '#F1ECE3', color: '#8C6A2A' }}><I.Clock size={22} /></span>
+    <div className="grow" style={{ minWidth: 0 }}><b>حضّرت؟</b>
+      <small className="ht-s ellipsis" dir="auto">{(r?.title ?? 'وصفة').split(/\s+[—–-]\s+/)[0]} · <bdi dir="ltr">{brew.dose_g} g</bdi> · يتثبّت بعد {left} د</small></div>
+    {shortfall !== null
+      ? <button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew(true)}>تم</button>
+      : <><button className="ht-btn" disabled={busy} onClick={cancel}>إلغاء</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>تم</button></>}
+  </div>;
 }
 
 /** What the suggested adjustment is, in two or three words (first thing the person said was off). */
@@ -235,12 +228,12 @@ const LOW_CHIPS = ['حامضة بزيادة', 'مرّة', 'خفيفة', 'ثقي�
 const HIGH_CHIPS = ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'];
 
 /** Personal tasting for a brew: 3 stars = 3 verdicts. One per person per brew; editing changes only my own. */
-export function TastingSheet({ brew, onClose }: { brew: Brew; onClose: () => void }) {
+export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; onClose: () => void; initialVerdict?: 'great' | 'ok' | 'needs_work' }) {
   const d = useStore();
   const toast = useToast();
   const mine = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id === d.uid);
   const other = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id !== d.uid);
-  const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? null);
+  const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? initialVerdict ?? null);
   const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
   const stars = mine?.stars ?? null; // legacy column, left as it was
   const [note, setNote] = useState(mine?.note ?? '');
