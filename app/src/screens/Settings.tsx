@@ -72,7 +72,7 @@ export function SettingsScreen() {
     const same = dose === d.prefs.doseG && water === d.prefs.brewWaterMl && mode === d.prefs.mode && mug === (d.prefs.mugMl ?? 380) && iDose === ic.doseG && iCup === ic.cupMl && Math.abs(iShare - ic.iceShare) < 1e-6;
     if (same) return;
     const ok = [dose, iDose].every(g => g >= SAFE.doseG.min && g <= SAFE.doseG.max) && water > 0 && iCup > 0 && mug > 0;
-    if (!ok) { setPrefSt('bad'); return; }
+    if (!ok) { const tb = window.setTimeout(() => setPrefSt('bad'), 1600); setPrefSt('idle'); return () => window.clearTimeout(tb); }
     const t = window.setTimeout(async () => {
       setPrefSt('saving');
       try { await d.savePrefs({ doseG: dose, brewWaterMl: water, ratio: Math.round(water / dose * 10) / 10, mode, mugMl: mug, iced: { doseG: iDose, cupMl: iCup, iceShare: iShare } }); setPrefSt('saved'); }

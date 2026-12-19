@@ -1974,3 +1974,5 @@ body::after { content: ''; position: fixed; inset-inline: 0; bottom: 0; height: 
 body.wz-pre::after { display: none; }
 .h-gap { height: 16px; }
 .ht + .ht, .ht + .card, .card + .ht { margin-top: 12px; }
+.card.more:not([open]) { padding-block: 4px; }
+.avatar > .avatar-art { width: 100%; height: 100%; object-fit: cover; }
