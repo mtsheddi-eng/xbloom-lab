@@ -64,8 +64,11 @@ const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
 const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
 
 /** «قهوة اليوم»: the bag photo whole (its own blurred copy fills the card), the way (last one I used for this coffee) and «حضّرها» */
+let todayShown = false;   // the card blooms in once, the first time you reach home; moving between tabs after that it just stays
 function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const d = useStore();
+  const first = useRef(!todayShown);
+  useEffect(() => { todayShown = true; }, []);
   const uid = d.uid!;
   const url = useSignedUrl(c.photo_paths?.[0]);
   const has = !!c.photo_paths?.length;
@@ -79,7 +82,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const v = t ? d.versions.find(x => x.id === t.current_version_id) : undefined;
   const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
-  return <div className="tc">
+  return <div className={`tc${first.current ? ' first' : ''}`}>
     <div className="tc-top plain lite">
       {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
       <button type="button" className="tc-bag" style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight); }} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>

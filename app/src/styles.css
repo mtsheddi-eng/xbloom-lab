@@ -1948,3 +1948,8 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 .lv-sg.full .fl { animation: lv-glow .9s var(--ease-soft); }
 @keyframes lv-glow { 0% { stroke-width: 16; } 40% { stroke-width: 20; } 100% { stroke-width: 16; } }
 .lv-in.sw { display: grid; }
+
+/* «قهوة اليوم»: blooms in place (no travel) the first time home is reached; after that it is simply there */
+.tc { animation: none; }
+.tc.first { animation: tc-in .6s var(--ease-soft) both; transform-origin: 50% 40%; }
+@keyframes tc-in { from { opacity: 0; transform: scale(.96); } }
