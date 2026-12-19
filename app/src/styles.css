@@ -1949,7 +1949,11 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 @keyframes lv-glow { 0% { stroke-width: 16; } 40% { stroke-width: 20; } 100% { stroke-width: 16; } }
 .lv-in.sw { display: grid; }
 
-/* «قهوة اليوم»: blooms in place (no travel) the first time home is reached; after that it is simply there */
+/* «قهوة اليوم»: the card is simply there; the bag photo waits (invisible) until its shape is known, then blooms in place —
+   no resizing frame, no drop. Back on home later in the visit it is already there, still. */
 .tc { animation: none; }
-.tc.first { animation: tc-in .6s var(--ease-soft) both; transform-origin: 50% 40%; }
-@keyframes tc-in { from { opacity: 0; transform: scale(.96); } }
+.tc-bag { transition: none !important; }
+.tc-bag img { animation: none !important; }
+.tc-bag.wait { opacity: 0; }
+.tc-bag.bloom { animation: bag-in .6s var(--ease-soft) both; }
+@keyframes bag-in { from { opacity: 0; scale: .92; } }
