@@ -17,6 +17,9 @@ type TabIc = (p: { size?: number; strokeWidth?: number }) => JSX.Element;
 const TBook: TabIc = () => <NavBook />;
 const TCup: TabIc = () => <NavCup />;
 const TSack: TabIc = () => <NavSack />;
+// house/gear glyphs have built-in margins: sized so all four tab icons read the same visual size
+const THouse: TabIc = p => <I.House size={30} strokeWidth={(p.strokeWidth ?? 1.75) * 22 / 30} />;
+const TGear: TabIc = p => <I.Gear size={28} strokeWidth={(p.strokeWidth ?? 1.75) * 22 / 28} />;
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
 // capture invite links before auth: #/join/<token>
@@ -150,7 +153,7 @@ function Shell() {
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
       {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
-      {([['home', I.House, 'الرئيسية'], ['recipes', TBook, 'وصفاتنا'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
+      {([['home', THouse, 'الرئيسية'], ['recipes', TBook, 'وصفاتنا'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'محاصيلنا'], ['settings', TGear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
         k === 'brew'
           ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => requestAnimationFrame(() => requestAnimationFrame(() => go(k)))}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
