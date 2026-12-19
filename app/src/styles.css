@@ -1976,3 +1976,8 @@ body.wz-pre::after { display: none; }
 .ht + .ht, .ht + .card, .card + .ht { margin-top: 12px; }
 .card.more:not([open]) { padding-block: 4px; }
 .avatar > .avatar-art { width: 100%; height: 100%; object-fit: cover; }
+/* unified headings: list pages 24/700 · detail pages 26/900 · section labels 14.5/800 */
+.hh-g h1, .wz-ttl.e h1 { font-size: 24px; font-weight: 700; line-height: 1.3; letter-spacing: -.2px; }
+.ph-n h2, .mh .ph-n h2 { font-size: 26px; font-weight: 900; }
+.xl-h { font-size: 14.5px; font-weight: 800; color: #8a7a6c; }
+.h-lbl { font-size: 14.5px; font-weight: 800; color: #8a7a6c; }
