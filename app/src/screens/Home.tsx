@@ -64,7 +64,7 @@ const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
 const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
 
 /** «قهوة اليوم»: the bag photo whole (its own blurred copy fills the card), the way (last one I used for this coffee) and «حضّرها» */
-// the bag photo's shape, kept for the session: coming back to home the frame is already right (no resize, no motion)
+// the bag photo's shape, kept for the session: coming back to home the frame is already right (no resize); it blooms in each time
 const bagRatio = new Map<string, number>();
 function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const d = useStore();
@@ -74,7 +74,6 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   // the frame takes the photo's own shape (portrait bag, square shot, landscape) inside a 124×138 box: the whole photo, no bands, no crop
   const key = c.photo_paths?.[0] ?? '';
   const [ratio, setRatio] = useState<number | null>(() => bagRatio.get(key) ?? null);
-  const fresh = useRef(!bagRatio.has(key));   // first time this photo shows in this visit: it blooms in once its shape is known
   const frame = url && ratio ? (ratio >= 124 / 138 ? { width: 124, height: Math.round(124 / ratio) } : { width: Math.round(138 * ratio), height: 138 }) : undefined;   // a coffee with a photo keeps the photo layout while it loads (no flip from the light card to the photo)
   const o = originOf(c);
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
@@ -86,7 +85,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   return <div className="tc">
     <div className="tc-top plain lite">
       {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
-      <button type="button" className={`tc-bag${url && !ratio ? ' wait' : ''}${url && ratio && fresh.current ? ' bloom' : ''}`} style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) { const r = im.naturalWidth / im.naturalHeight; bagRatio.set(key, r); setRatio(r); } }} onError={() => setRatio(r => r ?? 124 / 138)} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
+      <button type="button" className={`tc-bag${url && !ratio ? ' wait' : ''}${url && ratio ? ' bloom' : ''}`} style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) { const r = im.naturalWidth / im.naturalHeight; bagRatio.set(key, r); setRatio(r); } }} onError={() => setRatio(r => r ?? 124 / 138)} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
       <div className="tc-info">
         <span className="tc-eb">قهوة اليوم</span>
         <b dir="auto">{baseName(c.name)}</b>
