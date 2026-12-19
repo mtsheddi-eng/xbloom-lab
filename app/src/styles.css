@@ -1985,3 +1985,6 @@ body.wz-pre::after { display: none; }
 .nav .snap[aria-current="page"] svg { animation: none; }
 .nav .snap .fab { transition: background-color .35s var(--ease-soft), box-shadow .35s var(--ease-soft); will-change: auto; }
 .nav .snap:active .fab { transform: none; background: #E9ECE1; }
+/* wizard dock enters together with the page content (same curve/duration, right after the first item), not late */
+@keyframes dock-in { from { opacity: 0; transform: translateY(10px) translateZ(0); } }
+.wz-dock { animation: dock-in .5s var(--ease) .05s backwards; }
