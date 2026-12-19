@@ -1988,3 +1988,21 @@ body.wz-pre::after { display: none; }
 /* wizard dock enters together with the page content (same curve/duration, right after the first item), not late */
 @keyframes dock-in { from { opacity: 0; transform: translateY(10px) translateZ(0); } }
 .wz-dock { animation: dock-in .5s var(--ease) .05s backwards; }
+/* ── motion system (2026-12-20): 3 durations — .2 small · .4 medium · .6 important; one curve (--ease) ── */
+:root { --d1: .2s; --d2: .4s; --d3: .6s; }
+.page { animation: fade var(--d1) var(--ease); }
+/* every plain page: first items enter in sequence (list pages, detail pages, forms); wizard, home and settings keep their own */
+.page:not(:has(.wz-pg, .hh, .split)) > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner):not(.topbar)) { animation: rise var(--d2) var(--ease) backwards; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(2)) { animation-delay: .04s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(3)) { animation-delay: .08s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(4)) { animation-delay: .12s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(5)) { animation-delay: .16s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(n+6)) { animation-delay: .2s; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.wz-pg > *, .split .part { animation-duration: var(--d2); }
+.wz-hd h1, .wz-ttl, .wz-ttl b { animation-duration: var(--d1); }
+.wz-dock { animation-duration: var(--d2); }
+/* bottom bar: only the sliding indicator moves (no icon pulse, soft landing), colour change same length */
+.nav button[aria-current="page"] svg { animation: none; }
+.nav-in.anim .nav-ind { transition: transform var(--d2) cubic-bezier(.25, 1.08, .4, 1); }
+.nav button, .nav .tab { transition-duration: var(--d1); }
