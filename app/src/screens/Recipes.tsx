@@ -178,8 +178,8 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
   return (
     <div className="lc" role="link" tabIndex={0} onClick={() => open()} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
-        <span className="lc-n"><b dir="auto">{big}</b><small dir="auto">{coffee ? [cn !== big ? cn : null, coffee.roaster].filter(Boolean).join(' · ') || cn : 'بدون محصول'}</small></span>
-        {isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}{fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
+        <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? [cn !== big ? cn : null, coffee.roaster].filter(Boolean).join(' · ') || cn : 'بدون محصول'}</small></span>
+        {fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
       <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>}
         {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}{sw && <span className="rk-src"> · {sw}</span>}</div>
       <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.id === d.uid ? 'أنت' : pp.display_name} <b className={`v-${by[pp.id]!.verdict}`}>{VERDICT_AR[by[pp.id]!.verdict]}</b></span>) : <span className="muted">ما جربتوها بعد</span>}</div>

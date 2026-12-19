@@ -61,7 +61,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
         {!showArchived && <button className="btn soft sm" onClick={() => setAdding(true)}><I.Plus size={18} />محصول</button>}
       </div>
     </div>
-    {d.coffees.length > 0 && <div className="search" style={{ marginBottom: 12 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
+    {d.coffees.length > 0 && <div className="search" style={{ marginBottom: 16 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
     {list.length === 0
       ? (q ? <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب كلمة ثانية." />
         : showArchived ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" />

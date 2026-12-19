@@ -1957,3 +1957,20 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 .tc-bag.wait { opacity: 0; }
 .tc-bag.bloom { animation: bag-in .6s var(--ease-soft) both; }
 @keyframes bag-in { from { opacity: 0; scale: .92; } }
+
+/* ── spacing rhythm (2026-12-19): 8 inside a group (tabs · search · filters), 16 between groups, 12 between cards ── */
+.topbar + .rc-tabs, .topbar + .search { margin-top: 16px; }
+.rc-tabs { margin-bottom: 8px; }
+.rc-tabs + .search { margin-bottom: 0; }
+.search + .chips.filters { margin-top: 8px; margin-bottom: 16px; }
+.search + .xl { margin-top: 12px; }
+.lc, .cl { margin-bottom: 12px; }
+.card.set + .card.set { margin-top: 12px; }
+.lc-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lc-t b { font-size: 17px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lc-t .rk-orig { flex: none; }
+/* the floating nav: nothing shows through the strip under it */
+body::after { content: ''; position: fixed; inset-inline: 0; bottom: 0; height: calc(env(safe-area-inset-bottom) + 30px); background: linear-gradient(to bottom, transparent, var(--bg) 55%); pointer-events: none; z-index: 19; }
+body.wz-pre::after { display: none; }
+.h-gap { height: 16px; }
+.ht + .ht, .ht + .card, .card + .ht { margin-top: 12px; }
