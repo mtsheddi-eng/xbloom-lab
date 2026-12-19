@@ -789,7 +789,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
               {big === 'ours' && <>
                 {ours.length > 0 && <div className="mw-rows">{ours.slice(0, 2).map(({ recipe: r }) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined, n = t ? STARS[t.verdict] : 0;
                   return <button key={r.id} type="button" className="mw-row" onClick={() => { choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); }}>
-                    <span className="grow ellipsis" dir="auto">{shortTitle(r.title)}</span>
+                    <span className="grow mw-nm"><span className="ellipsis" dir="auto">{shortTitle(r.title)}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
                     <span className={`ph-mode ${r.mode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(r.mode ?? 'hot')}</span>
                     {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={15} filled={i < n} /></i>)}</span>}
                   </button>; })}</div>}

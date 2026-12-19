@@ -1926,3 +1926,5 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 .autosave.saved { color: var(--primary); }
 .autosave.bad { color: var(--hot); }
 .autosave .spinner { width: 14px; height: 14px; }
+.mw-nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mw-nm .ellipsis { min-width: 0; }
