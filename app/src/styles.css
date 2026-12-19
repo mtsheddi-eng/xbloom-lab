@@ -1981,3 +1981,7 @@ body.wz-pre::after { display: none; }
 .ph-n h2, .mh .ph-n h2 { font-size: 26px; font-weight: 900; }
 .xl-h { font-size: 14.5px; font-weight: 800; color: #8a7a6c; }
 .h-lbl { font-size: 14.5px; font-weight: 800; color: #8a7a6c; }
+/* «حضّر» button: no pop/scale on the cup (it jittered while the page was building), one soft colour change */
+.nav .snap[aria-current="page"] svg { animation: none; }
+.nav .snap .fab { transition: background-color .35s var(--ease-soft), box-shadow .35s var(--ease-soft); will-change: auto; }
+.nav .snap:active .fab { transform: none; background: #E9ECE1; }

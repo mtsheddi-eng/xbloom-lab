@@ -146,7 +146,7 @@ function Shell() {
       {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
       {([['home', I.House, 'الرئيسية'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Cup, 'حضّر'], ['coffees', I.BeanBag, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
         k === 'brew'
-          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
+          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => requestAnimationFrame(() => requestAnimationFrame(() => go(k)))}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
   </>);
