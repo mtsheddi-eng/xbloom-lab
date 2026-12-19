@@ -1932,10 +1932,11 @@ img.flag { aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover;
 /* ── live brew: calm changes (2026-12-19) ── */
 .sw { display: grid; }
 .sw > .sw-i { grid-area: 1 / 1; min-width: 0; }
-.sw-i.in { animation: sw-in .48s var(--ease-soft) both; }
-.sw-i.out { animation: sw-out .32s cubic-bezier(.4, 0, .7, .2) both; pointer-events: none; }
-@keyframes sw-in { from { opacity: 0; transform: translateY(12px); filter: blur(2px); } }
-@keyframes sw-out { to { opacity: 0; transform: translateY(-10px); filter: blur(2px); } }
+/* fade out in place, a short empty beat, then the new one fades in in the same place (no sliding, never two texts on top of each other) */
+.sw-i.in { animation: sw-in .3s ease-out .26s both; }
+.sw-i.out { animation: sw-out .2s ease-in both; pointer-events: none; }
+@keyframes sw-in { from { opacity: 0; } }
+@keyframes sw-out { to { opacity: 0; } }
 .lv-ttl .lv-h1 h1 { animation: none; }
 .lv-in.sw { position: absolute; inset: 0; }
 .lv-in > .sw-i { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
