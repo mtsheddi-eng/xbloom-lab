@@ -59,7 +59,7 @@ function dayTime(iso: string) {
   const days = Math.max(2, Math.round((n.getTime() - t.getTime()) / 86400000));
   return days <= 10 ? `قبل ${days} ${days <= 10 ? 'أيام' : 'يوم'}` : t.toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long' });
 }
-const Stars = ({ n, size = 14 }: { n: number; size?: number }) => <span className="hs-st" aria-label={`${n} من 3`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
+const Stars = ({ n, size = 14 }: { n: number; size?: number }) => <span className={`hs-st s${n}`} aria-label={`${n} من 3`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
 const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
 const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
 

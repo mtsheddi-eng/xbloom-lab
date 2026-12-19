@@ -9,6 +9,7 @@
 //   6. learn from the user's own ratings    7. general rules only when nothing matches
 //   8. say briefly what it is based on — only what the saved data actually says.
 
+import { arCount, RECIPES } from '../lib/ar';
 import { ICE, cupMl, iceShareOf, rewater, scale, toHot, toIced } from './brew';
 import { tune, type Learned, type TuneNote } from './tune';
 import { norm, originOf } from './origin';
@@ -318,7 +319,7 @@ export function labIceShare(ranked: RankedRef[]): { share: number; why: string; 
   const half = pts.reduce((a, x) => a + x.w, 0) / 2; let acc = 0, m = pts[0];
   for (const x of pts) { acc += x.w; m = x; if (acc >= half) break; }
   const share = clamp(Math.round(m.share * 20) / 20, ICE.min, ICE.max);
-  return { share, why: `من ${pts.length > 1 ? `${pts.length} وصفات باردة منشورة` : `«${m.t}»`}`, from: 'refs' };
+  return { share, why: `من ${pts.length > 1 ? `${arCount(pts.length, { ...RECIPES, many: "وصفة" })} باردة منشورة` : `«${m.t}»`}`, from: 'refs' };
 }
 
 /** Step 1 of every suggestion: the starting recipe at this dose, before hot/iced, strength and taste. */
@@ -379,7 +380,7 @@ export function baseFor(input: BaseInput): Base {
     params = resize({ ...hotBase, grindSize: grind, grindRpm: rpm, pours: hotBase.pours.map(x => ({ ...x, temperatureC: x.temperatureC + shift })) }, doseG, ratio);
     const traits = describeShared(top, tp);
     label = used.length > 1
-      ? `مبنية على ${used.length} وصفات لمحاصيل مشابهة${traits ? ` (${traits})` : ''}`
+      ? `مبنية على ${arCount(used.length, RECIPES)} لمحاصيل مشابهة${traits ? ` (${traits})` : ''}`
       : `مبنية على ${KIND_AR[top.kind]} لمحصول ${top.level === 'close' ? 'مشابه جدًا' : 'مشابه'}${traits ? ` (${traits})` : ''}`;
   } else {
     basis = 'general';

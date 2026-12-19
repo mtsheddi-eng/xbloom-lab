@@ -11,6 +11,12 @@ import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
+import { NavBook, NavCup, NavSack } from './ui/navIcons';
+// tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
+type TabIc = (p: { size?: number; strokeWidth?: number }) => JSX.Element;
+const TBook: TabIc = () => <NavBook />;
+const TCup: TabIc = () => <NavCup />;
+const TSack: TabIc = () => <NavSack />;
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
 // capture invite links before auth: #/join/<token>
@@ -144,7 +150,7 @@ function Shell() {
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
       {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
-      {([['home', I.House, 'الرئيسية'], ['recipes', I.Book, 'وصفاتنا'], ['brew', I.Cup, 'حضّر'], ['coffees', I.BeanBag, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
+      {([['home', I.House, 'الرئيسية'], ['recipes', TBook, 'وصفاتنا'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'محاصيلنا'], ['settings', I.Gear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
         k === 'brew'
           ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => requestAnimationFrame(() => requestAnimationFrame(() => go(k)))}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
@@ -153,5 +159,7 @@ function Shell() {
 }
 
 export default function App() {
+  // warm the Settings chunk once the app is idle so opening it never shows a spinner
+  useEffect(() => { const t = window.setTimeout(() => { void import('./screens/Settings'); }, 1500); return () => window.clearTimeout(t); }, []);
   return <ToastProvider><StoreProvider><Shell /></StoreProvider></ToastProvider>;
 }

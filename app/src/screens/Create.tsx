@@ -1,6 +1,7 @@
 // «ابتكر لي وصفة»: the candidates the engine builds for the choices on the «حضّر» page. Nothing here computes a recipe —
 // it only shows what createRecipes() returned and hands the chosen one back to the page.
 // The choices on this page are a draft: the brew changes only when a candidate is picked.
+import { arCount, POURS } from '../lib/ar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as I from '../ui/icons';
 import { useStore } from '../lib/store';
@@ -42,7 +43,7 @@ export function tagVs(p: RecipeParams, base: RecipeParams | undefined): TagK | n
   if (r / rb - 1 >= .05) return 'light';
   return null;
 }
-const poursWord = (n: number) => n === 1 ? 'صبة وحدة' : n === 2 ? 'صبتين' : `${n} صبات`;
+const poursWord = (n: number) => arCount(n, POURS);
 
 /** one recipe card, the same on «وصفاتنا» and «ابتكر لي»: name (+ ✓ when chosen) and hot/cold, a small word on the corner, why, and the numbers with ⓘ */
 export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, onPick, onInfo, infoOpen, i = 0, children }: {

@@ -2006,3 +2006,23 @@ body.wz-pre::after { display: none; }
 .nav button[aria-current="page"] svg { animation: none; }
 .nav-in.anim .nav-ind { transition: transform var(--d2) cubic-bezier(.25, 1.08, .4, 1); }
 .nav button, .nav .tab { transition-duration: var(--d1); }
+/* ratings (3 stars): 3 gold · 2 amber · 1 earth-brown — no red (red is for «حار») */
+.hs-st.s3 i.on, .rt-stars.s3 button.on { color: #D9A53A; }
+.hs-st.s2 i.on, .rt-stars.s2 button.on { color: #C98A3E; }
+.hs-st.s1 i.on, .rt-stars.s1 button.on { color: #9A6B4F; }
+.rt-stars.s3 button.on svg { stroke: #B9851F; } .rt-stars.s2 button.on svg { stroke: #A06C2A; } .rt-stars.s1 button.on svg { stroke: #7A5039; }
+/* motion: a little slower, still 3 steps */
+:root { --d1: .25s; --d2: .5s; --d3: .7s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(2)) { animation-delay: .06s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(3)) { animation-delay: .12s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(4)) { animation-delay: .18s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(5)) { animation-delay: .24s; }
+.page:not(:has(.wz-pg, .hh, .split)) > :where(:nth-child(n+6)) { animation-delay: .3s; }
+.hs-st.s0 i { color: #E6DCCB; }
+/* «حضّر»: gold hairline ring always; the cup fills the circle */
+.nav .snap .fab { box-shadow: 0 0 0 1.5px #C9A96A, 0 12px 20px -10px rgba(64,49,40,.45); }
+.nav button.snap[aria-current="page"] .fab, .nav .snap[aria-current="page"] .fab { box-shadow: 0 0 0 1.5px #C9A96A, 0 12px 20px -10px rgba(64,49,40,.35); }
+.nav .snap .fab svg { display: block; }
+.nav .snap[aria-current="page"] svg, .nav button[aria-current="page"] svg { animation: none; }
+.nav .pill svg { display: block; }
+.tc-bag.bloom { animation-duration: var(--d3); }

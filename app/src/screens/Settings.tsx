@@ -207,6 +207,6 @@ export function SettingsScreen() {
       </div>
     </details>
 
-    <p className="center muted small">xBloom Lab — تطبيق شخصي غير رسمي، غير تابع لشركة xBloom.</p>
+    <p className="center muted small">صُنع بحب <span style={{ color: '#C0392B' }} aria-label="حب">❤️</span> بواسطة أبو تركي</p>
   </>);
 }

@@ -1,3 +1,4 @@
+import { arCount, RECIPES } from '../lib/ar';
 import { useState } from 'react';
 import { useStore } from '../lib/store';
 import { relTime } from '../lib/insights';
@@ -24,7 +25,7 @@ export function XbloomCard() {
   const doCheck = () => run('check', async () => {
     const r = await xb<{ connected: boolean; checked?: boolean; recipes?: number; expired?: boolean; reachable?: boolean }>({ action: 'status', check: true });
     if (r.expired) setCheck('انتهت جلسة xBloom — أعد الربط.');
-    else if (r.checked) setCheck(`الاتصال يعمل — قرأنا ${r.recipes} وصفة من حسابك (${relTime(new Date().toISOString())}).`);
+    else if (r.checked) setCheck(`الاتصال يعمل — قرأنا ${arCount(r.recipes ?? 0, RECIPES)} من حسابك (${relTime(new Date().toISOString())}).`);
     else setCheck('تعذر الوصول لخوادم xBloom الآن.');
   });
   const disconnect = (scope: 'household' | 'personal') => {
@@ -87,7 +88,7 @@ function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void })
       const r = await xb<{ recipes: number }>({ action: 'connect', email: email.trim(), password, scope });
       setPassword(''); // never kept in memory longer than needed
       await d.reload(['xbloomConnections', 'xbloomMappings', 'xbloomJobs']);
-      toast(`تم الربط والتحقق — قرأنا ${r.recipes} وصفة من حسابك`);
+      toast(`تم الربط والتحقق — قرأنا ${arCount(r.recipes ?? 0, RECIPES)} من حسابك`);
       onClose();
     } catch (e) { setErr(xbMessage(e)); setPassword(''); } finally { setBusy(false); }
   };
@@ -136,7 +137,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
         <p className="muted small" style={{ margin: 0 }}>ننشئ وصفة اختبار باسم «xBloom Lab اختبار» (&lrm;18 g / 288 ml، 4 صبات) في حسابك، نقرأها من xBloom ونقارن كل قيمة، ونتأكد إن رابطها يفتح الوصفة. ما يشتغل الجهاز.</p>
         {report && <>
           <div className={`issue ${report.ok ? 'okay' : 'warning'}`}>{report.ok ? <I.Check size={18} /> : <I.Alert size={18} />}<span>{report.ok ? 'نجح الاختبار: الإرسال والقراءة والرابط كلها مطابقة.' : 'الاختبار ما اكتمل بالكامل — التفاصيل تحت.'} <span className="muted">({relTime(report.at)})</span></span></div>
-          {step(s?.list?.ok, 'قراءة وصفاتك', s?.list ? `${s.list.count} وصفة` : undefined)}
+          {step(s?.list?.ok, 'قراءة وصفاتك', s?.list ? arCount(s.list.count, RECIPES) : undefined)}
           {step(s?.create?.ok, 'إنشاء وصفة الاختبار', s?.create?.reason)}
           {step(s?.readback?.allMatch, 'مطابقة كل الإعدادات بعد الإرسال', s?.readback ? `${s.readback.rows.filter(r => r.ok).length} من ${s.readback.rows.length} حقل مطابق` : undefined)}
           {step(s?.share?.ok, 'رابط الوصفة يعمل', s?.share ? (s.share.official ? 'رابط مشاركة رسمي من xBloom' : 'رابط مشاركة مبني من رقم الوصفة') : undefined)}
