@@ -2043,3 +2043,11 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 .bp-src .src-opts button { min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; }
 /* tab bar: a faint gold hairline (the «حضّر» ring stays the strongest gold) */
 .nav { box-shadow: 0 0 0 1px rgba(201, 169, 106, .5), 0 18px 34px -16px rgba(58, 44, 34, .45); }
+/* pages enter as one piece: every block fades in together with a very small rise — no top-to-bottom waterfall */
+@keyframes rise-soft { from { opacity: 0; transform: translateY(6px); } }
+.page[data-enter] > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)),
+.page:not(:has(.wz-pg, .hh, .split)) > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner):not(.topbar)),
+.wz-pg > *, .rcard, .coffee-tile { animation-name: rise-soft; animation-duration: var(--d2); animation-timing-function: var(--ease); animation-fill-mode: backwards; }
+.page[data-enter] > *:nth-child(n), .page:not(:has(.wz-pg, .hh, .split)) > :where(*), .wz-pg > *:nth-child(n),
+.rcard:nth-child(n), .coffee-tile:nth-child(n), .mw-tiles .mw-t:nth-child(n) { animation-delay: 0s; }
+.wz-dock { animation-delay: 0s; }
