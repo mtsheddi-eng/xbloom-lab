@@ -2250,3 +2250,13 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .jc-who2 small { font-weight: 400; }
 .jc.jc2 .jc-wn b { font-weight: 600; }
 .jc.jc2 .jc-wn small { font-weight: 400; }
+
+/* lighter weights: journal names + «حضّر» recent rows */
+.jc-who2 b { font-weight: 500; }
+.jc-who2 small { font-weight: 400; color: var(--text-2); }
+.jc.jc2 .jc-wn b { font-weight: 500; }
+.jc.jc2 .jc-wn small { font-weight: 400; }
+.jc.jc2 .jc-wn em { font-weight: 600; }
+.rr-g b { font-weight: 500; }
+.rr-g small { font-weight: 400; }
+.rr-g small .ph-mode { font-weight: 700; }
