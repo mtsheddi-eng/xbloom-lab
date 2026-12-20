@@ -2041,3 +2041,5 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 .bp-src > small { font-size: 12.5px; font-weight: 700; color: #8a7a6c; }
 .bp-src .src-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .bp-src .src-opts button { min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; }
+/* tab bar: a faint gold hairline (the «حضّر» ring stays the strongest gold) */
+.nav { box-shadow: 0 0 0 1px rgba(201, 169, 106, .5), 0 18px 34px -16px rgba(58, 44, 34, .45); }
