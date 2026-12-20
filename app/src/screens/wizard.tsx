@@ -67,7 +67,7 @@ export function centerIn(box: HTMLElement | null | undefined, el: HTMLElement | 
 
 export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; value: string; onChange: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const openedAt = useRef(Date.now()), raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0);
+  const openedAt = useRef(Date.now()), raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0), rest = useRef(value);
   const paint = useCallback(() => {
     const el = box.current; if (!el) return;
     const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, still = reducedMotion();
@@ -78,6 +78,14 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
       const inner = c.firstElementChild as HTMLElement | null; if (!inner) return;
       inner.style.transform = still ? '' : `perspective(700px) rotateY(${(-a * 26).toFixed(1)}deg) scale(${(1 - k * .2).toFixed(3)})`;
       inner.style.opacity = String((1 - k * .5).toFixed(2));
+      if (Math.abs(a) < .12) rest.current = c.dataset.id ?? rest.current;
+    });
+    // the frame leaves WITH the choice, not with the card: the card that was resting in the middle loses its frame the moment it starts to move away
+    // (the new one gets it as soon as it crosses the middle, as before)
+    cards.forEach((c, i) => {
+      const inner = c.firstElementChild as HTMLElement | null; if (!inner) return;
+      const a = (rects[i].left + rects[i].width / 2 - cx) / Math.max(1, rects[i].width * .95);
+      if (c.getAttribute('aria-checked') === 'true' && c.dataset.id === rest.current && Math.abs(a) > .12) inner.setAttribute('data-nf', ''); else inner.removeAttribute('data-nf');
     });
   }, []);
   const center = useCallback((id: string, smooth: boolean) => {
@@ -105,6 +113,7 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
     settle.current = window.setTimeout(commit, 110);   // safety net
   };
   useEffect(() => () => { cancelAnimationFrame(raf.current); window.clearTimeout(settle.current); }, []);
+  useEffect(() => { paint(); }, [value, paint]);
   const idx = Math.max(0, coffees.findIndex(c => c.id === value));
   return <div className="wz-flow">
     <div className="wz-cfs" ref={box} onScroll={onScroll} role="radiogroup" aria-label="المحصول">
