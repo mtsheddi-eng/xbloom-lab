@@ -149,7 +149,7 @@ function ExpCard({ b }: { b: Brew }) {
   return (
     <div className="lc xc" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
-        <span className="lc-n"><b dir="auto">{big}</b><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}</small></span>
+        <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}</small></span>
         <span className="xc-t">{relTime(b.confirmed_at ?? b.created_at)}</span></div>
       <div className="lc-2"><em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>
         {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi> · طحنة <span className="num">{P.grindSize}</span></>}</div>
@@ -312,7 +312,7 @@ export function ExperimentDetail({ id }: { id: string }) {
         return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
           {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
           <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
-            <h2 dir="auto">{big}</h2></div></div></div>; })()}
+            <h2 dir="auto">{big}{isOriginal(r) && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div></div></div>; })()}
       <div className="xd-when">حضّرها {d.profileOf(b.created_by)?.display_name ?? '—'} · {relTime(b.confirmed_at ?? b.created_at)}{b.status === 'pending' ? ' · ما تأكد التحضير' : ''}</div>
     </div>
     <div className="card stack">
@@ -484,7 +484,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
           {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
           <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
-            <h2 dir="auto">{rn && rn !== cn ? rn : r.title}</h2></div></div></div>; })()}
+            <h2 dir="auto">{rn && rn !== cn ? rn : r.title}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div></div></div>; })()}
       <button type="button" className="rsrc" onClick={() => { setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setSrcOpen(true); }}>
         {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
         {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>الرابط</a>}<I.Chevron size={15} className="go" /></button>

@@ -1,3 +1,4 @@
+import { isOriginal } from '../domain/source';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
@@ -144,7 +145,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <PrepHead P={P} title={recipe.title} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+        {page && <PrepHead P={P} title={recipe.title} orig={isOriginal(recipe)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
           <b>{connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
@@ -170,7 +171,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} orig={isOriginal(recipe)} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
           : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
@@ -295,7 +296,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   return (
     <Sheet open onClose={onClose} title="كيف طلعت القهوة؟">
       <div className="stack">
-        <div className="muted small">{r ? (() => { const c = d.coffees.find(x => x.id === r.coffee_id); const [a, b] = brewName(r.title, c); return b ? `${a} · ${b}` : a; })() : null}</div>
+        <div className="muted small">{r ? (() => { const c = d.coffees.find(x => x.id === r.coffee_id); const [a, b] = brewName(r.title, c); return b ? `${a} · ${b}` : a; })() : null}{r && isOriginal(r) && <> {<span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</>}</div>
         <div className={`rt-stars s${n}`} role="radiogroup" aria-label="التقييم">
           {[0, 1, 2].map(i => <button key={i} role="radio" aria-checked={n === i + 1} aria-label={VERDICT_AR[STAR_V[i]]} className={i < n ? 'on' : ''} onClick={() => pick(i)}><I.Star size={52} filled={i < n} /></button>)}
         </div>
@@ -330,7 +331,7 @@ function brewName(title: string, coffee?: Coffee): [string, string | null] {
 }
 
 /** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
-function PrepHead({ P, title, coffee, w, redo }: { P: RecipeParams; title: string; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
+function PrepHead({ P, title, orig, coffee, w, redo }: { P: RecipeParams; title: string; orig?: boolean; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
   const [main, sub] = brewName(title, coffee);
   const iced = P.mode === 'iced';
@@ -343,7 +344,7 @@ function PrepHead({ P, title, coffee, w, redo }: { P: RecipeParams; title: strin
   return <div className="ph">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
-      <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}</h2></div>
+      <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div>
     </div>
     <div className="ph-tags">
       {tag('beans', 'البن', P.doseG)}

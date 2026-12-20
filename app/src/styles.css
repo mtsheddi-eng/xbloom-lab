@@ -2026,3 +2026,11 @@ body.wz-pre::after { display: none; }
 .nav .snap[aria-current="page"] svg, .nav button[aria-current="page"] svg { animation: none; }
 .nav .pill svg { display: block; }
 .tc-bag.bloom { animation-duration: var(--d3); }
+/* «الأصلية» stays with the recipe name wherever the name appears */
+.lv-nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lv-nm b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jc-t { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.jc-t b { min-width: 0; }
+.jc-t .rk-orig { flex: none; font-size: 11.5px; }
+h2 .rk-orig.h2s { margin-inline-start: 10px; vertical-align: middle; font-size: 12.5px; font-weight: 700; }
+h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }

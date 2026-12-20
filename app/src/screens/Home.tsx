@@ -1,3 +1,4 @@
+import { isOriginal } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { launchRot, rankRecipesForCoffee, suggestCoffee, VERDICT_AR } from '../lib/insights';
@@ -134,7 +135,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
             : <div className="jc-q none wait">بانتظار رأي {p?.display_name ?? 'الثاني'}</div>}
           <div className="jc-who"><Avatar p={p} /><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><span>· {dayTime(b.created_at)}</span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={13} /></span>}</div>
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
-            <span className="jc-wn"><b dir="auto">{big}</b><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
