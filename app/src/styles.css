@@ -537,7 +537,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .bp-step { display: flex; align-items: center; justify-content: space-between; gap: 4px; background: var(--surface); border: 1px solid var(--sand); border-radius: 14px; padding: 4px 6px; min-height: 52px; }
 .bp-step-b { width: 38px; height: 38px; border-radius: 10px; border: 0; background: var(--sand-2); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .bp-step-v { display: flex; align-items: baseline; justify-content: center; gap: 4px; min-width: 0; }
-.bp-step-v input { width: 3.2ch; min-width: 0; border: 0; background: transparent; text-align: center; font: inherit; font-size: 21px; font-weight: 700; color: var(--text); padding: 0; field-sizing: content; }
+.bp-step-v input { width: 4ch; min-width: 0; border: 0; background: transparent; text-align: center; font: inherit; font-size: 21px; font-weight: 700; color: var(--text); padding: 0; field-sizing: content; }
 .bp-step-v small { font-size: 12px; color: var(--text-2); }
 .bp-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bp-split > div { border-radius: 12px; padding: 7px 11px; line-height: 1.4; }
@@ -2120,3 +2120,8 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 13px; font-weight: 700; }
 .wz-cf-pick { display: block; margin-top: 12px; height: 16px; line-height: 16px; font-size: 13px; font-weight: 600; color: var(--text-2); opacity: 0; transition: opacity .25s var(--ease); }
 .wz-cf[aria-checked="true"] .wz-cf-pick { opacity: .85; }
 .wz-pg[data-step="cof"] .wz-rec { margin-top: 12px; }
+
+/* the bottom button and the tab bar sit on a soft veil: content dissolves into the page colour (48px fade) instead of being sliced by the button, and nothing shows through the gap beside / under the floating tab bar */
+.wz-dock, .sticky-cta { --dock-b: calc(var(--nav-h) + env(safe-area-inset-bottom) + 34px); bottom: var(--dock-b); }
+body.wz-pre .wz-dock { --dock-b: calc(env(safe-area-inset-bottom) + 18px); bottom: var(--dock-b); }
+.wz-dock::before, .sticky-cta::before { inset: -52px -18px calc(-1 * var(--dock-b)) -18px; background: linear-gradient(to bottom, rgba(248, 245, 239, 0), var(--bg) 46px); }
