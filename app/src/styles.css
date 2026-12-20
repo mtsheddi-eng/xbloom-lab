@@ -2051,3 +2051,10 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 .page[data-enter] > *:nth-child(n), .page:not(:has(.wz-pg, .hh, .split)) > :where(*), .wz-pg > *:nth-child(n),
 .rcard:nth-child(n), .coffee-tile:nth-child(n), .mw-tiles .mw-t:nth-child(n) { animation-delay: 0s; }
 .wz-dock { animation-delay: 0s; }
+/* the «حضّر» wizard: header, title, content and the bottom button all arrive together, same curve and length */
+.wz-hd h1, .wz-ttl, .wz-bars small b, .wz-dock { animation: rise-soft var(--d2) var(--ease) backwards; animation-delay: 0s; }
+/* arriving at «حضّر» from a tab: the content block rises exactly like its header and bottom button (it used to fade in faster than both) */
+.page[data-enter] > .wz-pg { animation: rise-soft var(--d2) var(--ease) both; }
+/* first arrival at «حضّر» (data-dir="n"): the content used to appear instantly while the header and button animated, so it looked late — now it rises with them as one piece */
+.wz-pg[data-dir="n"] { animation: rise-soft var(--d2) var(--ease) both; }
+.wz-pg[data-dir="n"] > * { animation: none; }
