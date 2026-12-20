@@ -748,7 +748,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab' || ((step === 'own' || step === 'imp') && !!coffeeObj))} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
+    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab' || ((step === 'own' || step === 'imp') && !!coffeeObj))} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="btn soft sm hd-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 

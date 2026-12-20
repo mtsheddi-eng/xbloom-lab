@@ -2159,3 +2159,29 @@ body.wz-pre .wz-dock { --dock-b: calc(env(safe-area-inset-bottom) + 18px); botto
 .bp-mode.wide .m-cold[aria-checked="true"]{color:#2C5272}
 .seg button{min-height:44px}
 dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12px}
+
+/* ═════ one radius family: radius ≈ ⅓ of the control's height (nav 24 · big buttons 18 · medium 14 · small 12 · cards 20); circles (icon-only) and tag-chips stay round ═════ */
+:root { --r-nav: 24px; --r-lg: 18px; --r-md: 14px; --r-sm: 12px; --r-card: 20px; }
+.nav { border-radius: var(--r-nav); }
+.nav-ind, .nav .pill { border-radius: var(--r-sm); }
+.sheet { border-radius: var(--r-nav) var(--r-nav) 0 0; }
+/* big buttons */
+.btn.big, .btn.primary.block, .mw-go, .dk-go, .pg-go, .tc-brew, .dk-body .dx-scale .btn, .pc-go, .wz-cta { border-radius: var(--r-lg); }
+.tc-seg, .tc-brew { border-radius: var(--r-lg); }
+.wz-cta i { border-radius: var(--r-sm); }
+.pg-go-c { border-radius: var(--r-sm); }
+/* medium */
+.btn, .src-opts button, .bp-src .src-opts button, .bp-two > button, .bp-mode.wide button, .ht-btn, .bp-tastes button, .pill-verdict button, .bp-import, .wz-more, .wz-search, .rt-lib { border-radius: var(--r-md); }
+.tc-seg button, .seg, .wz-seg, .bp-seg3, .bp-mode { border-radius: var(--r-md); }
+.seg button, .seg-ind, .wz-seg i, .bp-seg3 button, .bp-mode:not(.wide) button { border-radius: 11px; }
+.tc-seg button { border-radius: 14px; }
+/* small */
+.btn.sm, .wz-add, .jc-again, .bp-step-b, .bp-mini, .bp-reset button, .sbox-r button, .bp-chips button, .wz-steps span { border-radius: var(--r-sm); }
+/* cards */
+.rk, .wz-rc, .wz-mc, .mw-t, .rr-list, .cl, .rk-box, .wz-got { border-radius: var(--r-card); }
+.sd-z, .sd-ok, .lv-stop, .lv-done-b { border-radius: var(--r-lg); }
+.dk-card, .tc, .jc { border-radius: var(--r-nav); }
+.lb-sh { border-radius: var(--r-nav) var(--r-nav) 0 0; }
+/* the «+ وصفة / + محصول» header button: one look on every page (soft green, no border, a notch smaller) */
+.hd-add { min-height: 34px; height: 34px; padding: 0 12px 0 14px; gap: 4px; font-size: 14px; font-weight: 700; border: 0; border-radius: var(--r-sm); background: #E9ECE1; color: var(--primary); margin-bottom: 0; --hy: 5px; }
+.hd-add svg { width: 16px; height: 16px; }

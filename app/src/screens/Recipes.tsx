@@ -237,7 +237,7 @@ export function RecipesScreen() {
       <h1>{archived ? 'الوصفات المؤرشفة' : 'وصفاتنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || archived) && <button className="icon-btn" aria-pressed={archived} aria-label={archived ? 'الوصفات الحالية' : 'المؤرشفة'} onClick={() => setArchived(a => !a)}><I.Archive /></button>}
-        {!archived && <button className="btn soft sm" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
+        {!archived && <button className="btn soft sm hd-add" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
       </div>
     </div>
     {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}

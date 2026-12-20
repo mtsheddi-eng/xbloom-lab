@@ -58,7 +58,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
       <h1>{showArchived ? 'المحاصيل المؤرشفة' : 'محاصيلنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || showArchived) && <button className="icon-btn" aria-pressed={showArchived} aria-label={showArchived ? 'المحاصيل الحالية' : 'المؤرشفة'} onClick={() => setShowArchived(s => !s)}><I.Archive /></button>}
-        {!showArchived && <button className="btn soft sm" onClick={() => setAdding(true)}><I.Plus size={18} />محصول</button>}
+        {!showArchived && <button className="btn soft sm hd-add" onClick={() => setAdding(true)}><I.Plus size={18} />محصول</button>}
       </div>
     </div>
     {d.coffees.length > 0 && <div className="search" style={{ marginBottom: 16 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
