@@ -2073,3 +2073,13 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 #splash.splash-out { position: fixed; inset: 0; z-index: 300; background: var(--bg); pointer-events: none; animation: splash-out .4s var(--ease) .14s forwards; }
 #splash.splash-out > * { opacity: 1; animation: splash-out .16s var(--ease) forwards; }   /* the logo goes first, then the veil: the logo never sits on top of the page */
 @keyframes splash-out { to { opacity: 0; } }
+
+/* page entry, one feel everywhere: a softer curve (the old one did 80% of its work in the first 0.15 s, so things seemed to «flash» in) and a little longer.
+   The home and the other header pages used to get only a 0.25 s fade while the rest rose — now they rise like the rest. */
+:root { --ease-enter: cubic-bezier(.33, 0, .2, 1); --d-enter: .6s; }
+.page[data-enter] > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner)),
+.page:not(:has(.wz-pg, .hh, .split)) > :where(*:not(.sticky-cta):not([aria-hidden]):not(.banner):not(.topbar)),
+.wz-pg > *, .rcard, .coffee-tile { animation-duration: var(--d-enter); animation-timing-function: var(--ease-enter); }
+.wz-hd h1, .wz-ttl, .wz-bars small b, .wz-dock { animation: rise-soft var(--d-enter) var(--ease-enter) backwards; animation-delay: 0s; }
+.page[data-enter] > .wz-pg, .wz-pg[data-dir="n"] { animation: rise-soft var(--d-enter) var(--ease-enter) both; }
+.page:has(.hh, .split):not(:has(.wz-pg)) { animation: rise-soft var(--d-enter) var(--ease-enter) backwards; }
