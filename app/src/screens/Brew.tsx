@@ -316,7 +316,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
           </div>
         </div>}
         {verdict && <label className="rt-say">
-          <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات البيت</small></span>
+          <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات قهوتنا</small></span>
           <textarea className="rt-note" dir="auto" rows={2} value={note} maxLength={1000} placeholder={high ? 'وش عجبك فيها؟ كلمتين تكفي' : 'وش ودك يتغيّر المرة الجاية؟'} onChange={e => setNote(e.target.value)} />
         </label>}
         {addsToLib && r && <button type="button" className="rt-lib" onClick={() => setLibOpen(true)}><span className="grow"><small>تنضاف لوصفاتنا باسم</small><b dir="auto">{libName.trim() || r.title}</b></span><span className="rt-lib-s">المصدر: {SRC_LABEL[libSrc]}{libOrig ? ' · الأصلية' : ''}</span><I.Chevron size={16} /></button>}

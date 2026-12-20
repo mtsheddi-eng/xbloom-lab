@@ -2185,3 +2185,4 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 /* the «+ وصفة / + محصول» header button: one look on every page (soft green, no border, a notch smaller) */
 .hd-add { min-height: 34px; height: 34px; padding: 0 12px 0 14px; gap: 4px; font-size: 14px; font-weight: 700; border: 0; border-radius: var(--r-sm); background: #E9ECE1; color: var(--primary); margin-bottom: 0; --hy: 5px; }
 .hd-add svg { width: 16px; height: 16px; }
+.hh-g h1 { letter-spacing: 0; }

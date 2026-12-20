@@ -1,3 +1,4 @@
+import { kashida } from '../ui/kashida';
 import { isOriginal } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
@@ -106,7 +107,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   </div>;
 }
 
-/** «يوميات البيت»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
+/** «يوميات قهوتنا»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
 function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work') => void }) {
   const d = useStore();
   const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
@@ -122,7 +123,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
   if (!items.length) return null;
   const onScroll = () => { const el = rail.current; if (!el) return; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setAt(Math.min(items.length - 1, Math.round(Math.abs(el.scrollLeft) / (w + 12)))); };
   return <>
-    <div className="h-lbl">يوميات البيت</div>
+    <div className="h-lbl">يوميات قهوتنا</div>
     <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
       {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
         const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
@@ -159,7 +160,7 @@ export function HomeScreen() {
 
   return (<>
     <div className="hh">
-      <div className="hh-g"><small>{morning ? <I.Sun size={20} /> : <I.Moon size={18} />}{morning ? 'صباح الخير' : 'مساء الخير'} · {day}</small><h1>{d.me?.display_name}</h1></div>
+      <div className="hh-g"><small>{morning ? 'صباح الخير' : 'مساء الخير'} · {day}{morning ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1></div>
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
