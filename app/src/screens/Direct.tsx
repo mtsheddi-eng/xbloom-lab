@@ -43,7 +43,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   const toast = useToast();
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [ask, setAsk] = useState(false);
+  const readyAt = useRef(0);   // when the last step was done: a tap in the first 0.6 s is ignored (a weight confirms by itself; a finger already on the screen must not start the brew)
   const [show, setShow] = useState(false);
   const [extra, setExtra] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -124,8 +124,8 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
     } catch (e) { setNote('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر إرسال أمر البدء', 'err'); }
     finally { setStarting(false); }
   };
-  /** «موافق»: send + start in one go (this answer is the explicit confirmation) */
-  const begin = async () => { setAsk(false); if (await send()) await startNow(true); };
+  /** «ابدأ التحضير»: send + start in one go (the tap on the ready button is the explicit confirmation) */
+  const begin = async () => { if (await send()) await startNow(true); };
   const stopNow = async () => {
     try { stopped.current = true; const ok = await getSession().cancelBrew(); if (!ok) { stopped.current = false; setNote('لا يوجد تحضير جارٍ لإيقافه.'); } else setNote('أُرسل أمر الإيقاف. ننتظر الجهاز…'); }
     catch { stopped.current = false; setNote('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); }
@@ -135,6 +135,8 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   const order: W[] = needIce ? ['beans', 'ice', 'rinse'] : ['beans', 'rinse'];
   const isDone = (k: W) => k === 'rinse' ? rinsed || rinseSkip : wt[k] !== undefined;
   const active: W | null = order.find(k => !isDone(k)) ?? null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { readyAt.current = active === null ? Date.now() : 0; }, [active]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { onWeights?.(wt, k => setWt(x => { const n = { ...x }; delete n[k]; return n; })); }, [wt.beans, wt.ice]);
 
@@ -150,22 +152,15 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   const left = order.filter(k => !isDone(k)).length;
   const actions = connected && check.ok ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
-      {phase === 'idle' && (ask
-        ? <div className="dx-ask">
-          <b>سيبدأ التحضير الآن</b>
-          <div className="row" style={{ gap: 10 }}>
-            <button className="btn primary big grow" onClick={() => void begin()}>موافق</button>
-            <button className="btn big grow" onClick={() => setAsk(false)}>غير موافق</button>
-          </div>
-        </div>
-        : <button className={`pg-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing || !allDone} onClick={() => { setMsg(null); setAsk(true); }}>
+      {phase === 'idle' && (
+        <button className={`pg-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing || !allDone} onClick={() => { if (Date.now() - readyAt.current < 600) return; setMsg(null); void begin(); }}>
           <b>ابدأ التحضير</b>{!allDone && <small>{left === 1 ? 'باقي خطوة وحدة' : left === 2 ? 'باقي خطوتين' : `باقي ${left} خطوات`}</small>}
           <span className="pg-go-c" aria-hidden>{allDone ? <I.Play size={20} /> : <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>}</span>
         </button>)}
       {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
       {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
       {phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
-      {!ask && alt}
+      {alt}
     </div>) : null;
 
   return (<>

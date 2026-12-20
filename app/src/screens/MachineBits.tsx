@@ -151,13 +151,13 @@ const PATTERN_AR = { spiral: 'حلزوني', ring: 'دائري', center: 'مرك
 export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بلا طحن`;
 
 /**
- * «ترطيب الفلتر»: the service recipe (water only, grinder off) through the normal load path. One explicit confirmation covers load + start.
+ * «ترطيب الفلتر»: the service recipe (water only, grinder off) through the normal load path. The tap that opens this panel is the confirmation (load + start at once).
  * It is never logged as a brew, never touches stock/ratings/learning. When it finishes: reminder to empty the rinse water and add the beans.
  */
 export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFinished: () => void; onCancel: () => void }) {
   useTick(400, true);
   const toast = useToast();
-  const [ph, setPh] = useState<'ask' | 'sending' | 'running' | 'done' | 'stopped'>('ask');
+  const [ph, setPh] = useState<'fail' | 'sending' | 'running' | 'done' | 'stopped'>('sending');   // opened by the person's own tap on «رطّب الفلتر»: it starts at once, no second question
   const [msg, setMsg] = useState<string | null>(null);
   const busy = useRef(false);
   const c = sanitizeRinse(cfg);
@@ -176,31 +176,34 @@ export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFin
     if (busy.current) return; busy.current = true; setMsg(null); setPh('sending'); machine.setBusyBrew(true);
     try {
       const why = sendBlock(await s.knownState());
-      if (why) { setPh('ask'); machine.setBusyBrew(false); setMsg(why); return; }
+      if (why) { setPh('fail'); machine.setBusyBrew(false); setMsg(why); return; }
       const res = await s.loadRecipe(rinseRecipe(c), { kind: 'rinse' });
       if (!res.armed) {
-        setPh('ask'); machine.setBusyBrew(false);
+        setPh('fail'); machine.setBusyBrew(false);
         setMsg(res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : 'لم يقبل الجهاز وصفة الترطيب. لم نشغّل شيئًا. ' + (classifyState(res.state).hint ?? ''));
         return;
       }
       const r = await s.startBrew();     // the confirmation the person just gave covers this start
       if (r.started || r.reason === 'unconfirmed') setPh('running');
-      else { setPh('ask'); machine.setBusyBrew(false); setMsg(r.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : r.reason === 'no_beans' ? 'الجهاز طلب بنًا رغم أن الترطيب بلا طحن. لم نشغّل شيئًا.' : 'لم يبدأ الترطيب. لم نشغّل شيئًا.'); }
+      else { setPh('fail'); machine.setBusyBrew(false); setMsg(r.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : r.reason === 'no_beans' ? 'الجهاز طلب بنًا رغم أن الترطيب بلا طحن. لم نشغّل شيئًا.' : 'لم يبدأ الترطيب. لم نشغّل شيئًا.'); }
       if (r.reason === 'unconfirmed') setMsg('أُرسل أمر البدء ولم يؤكد الجهاز بعد. إن لم يبدأ خلال لحظات فلا نعيد الإرسال.');
-    } catch (e) { setPh('ask'); machine.setBusyBrew(false); setMsg('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر ترطيب الفلتر', 'err'); }
+    } catch (e) { setPh('fail'); machine.setBusyBrew(false); setMsg('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر ترطيب الفلتر', 'err'); }
     finally { busy.current = false; }
   };
+  const auto = useRef(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (auto.current) return; auto.current = true; void go(); }, []);   // once per opening; a failure shows «حاول مرة ثانية», it never loops
   const stop = async () => { try { if (!(await s.cancelBrew())) setMsg('لا يوجد ترطيب جارٍ لإيقافه.'); else setMsg('أُرسل أمر الإيقاف. ننتظر الجهاز…'); } catch { setMsg('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); } };
   const poured = s.run?.kind === 'rinse' && s.run.brewingT != null ? s.water : null;
 
   return (
     <div className="dx-scale">
       <b>ترطيب الفلتر</b>
-      {ph === 'ask' && <>
-        <div className="small">سيبدأ الترطيب الآن · {rinseLine(c)}. الفلتر في القمع والكوب فارغ.</div>
+      {ph === 'fail' && <>
+        <div className="small">{rinseLine(c)}. الفلتر في القمع والكوب فارغ.</div>
         <div className="row" style={{ gap: 10 }}>
-          <button className="btn primary grow" onClick={() => void go()}>موافق</button>
-          <button className="btn grow" onClick={onCancel}>غير موافق</button>
+          <button className="btn primary grow" onClick={() => void go()}>حاول مرة ثانية</button>
+          <button className="btn grow" onClick={onCancel}>رجوع</button>
         </div>
       </>}
       {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل وصفة الترطيب ونبدأ…</span></div>}
