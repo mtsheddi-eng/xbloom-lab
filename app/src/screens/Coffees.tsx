@@ -1,3 +1,4 @@
+import { processAr } from '../lib/ar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
@@ -27,7 +28,7 @@ export function BagFrame({ c, w, h }: { c: Coffee; w: number; h: number }) {
 /** «إثيوبيا · مغسولة · غوجي» with a round flag */
 function OriginWords({ c, size = 20 }: { c: Coffee; size?: number }) {
   const o = originOf(c);
-  const words = [o?.ar ?? c.country?.trim(), c.process?.trim(), c.region?.trim()].filter(Boolean);
+  const words = [o?.ar ?? c.country?.trim(), processAr(c.process), c.region?.trim()].filter(Boolean);
   return <span className="ow">{o && <Flag code={o.code} size={size} />}{words.length ? words.map((w, i) => <span key={i}>{i > 0 && ' · '}<bdi>{w}</bdi></span>) : <span className="muted">المنشأ غير محدد</span>}</span>;
 }
 

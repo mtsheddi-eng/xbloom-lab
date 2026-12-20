@@ -13,3 +13,6 @@ export const POURS: ArForms = { one: 'صبة وحدة', two: 'صبتان', few: 
 /** «حار»/«بارد» with one kashida (tatweel) so the words look long and balanced wherever they are shown */
 export const HOT_W = 'حـار';
 export const ICED_W = 'بـارد';
+
+/** Process shown in Arabic only: «مجففة (Natural)» → «مجففة» (display only; the stored text is untouched) */
+export const processAr = (s?: string | null) => (s ?? '').replace(/\s*\(\s*[A-Za-z][A-Za-z .\/-]*\)/g, '').trim();
