@@ -2260,3 +2260,6 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .rr-g b { font-weight: 500; }
 .rr-g small { font-weight: 400; }
 .rr-g small .ph-mode { font-weight: 700; }
+
+/* the flame glyph is narrower than the snowflake: pull it toward its word so both modes sit the same distance from the icon */
+.i-flame { transform: translateX(-3px); }
