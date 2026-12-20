@@ -2263,3 +2263,10 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 
 /* the flame glyph is narrower than the snowflake: pull it toward its word so both modes sit the same distance from the icon */
 .i-flame { transform: translateX(-3px); }
+
+/* «حضّر» recent rows: smaller grams/time, stars pinned to the left edge so every row lines up */
+.rr-g small { font-size: 12px; }
+.rr-g small .mw-st { margin-inline-start: auto; }
+.rr-g small .mw-st svg { width: 12px; height: 12px; }
+.rr-t { width: 100%; }
+.rr-t .rk-orig { margin-inline-start: auto; }
