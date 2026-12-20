@@ -749,14 +749,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   return (<>
     <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab' || ((step === 'own' || step === 'imp') && !!coffeeObj))} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="wz-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
-    <div className="wz-pg" key={pageKey} data-dir={dir.current}>
+    <div className="wz-pg" key={pageKey} data-dir={dir.current} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>
         : <>
           {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => { const q = e.target.value; setCoffeeQ(q); const hit = q.trim() ? coffees.filter(c => matches(q, coffeeHaystack(c))) : coffees; if (hit.length && !hit.some(c => c.id === coffee)) chooseCoffee(hit[0].id); }} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
-          {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
+          {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} onOpen={coffeeObj ? () => push('method') : undefined} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
           {recentBrews.length > 0 && <div className="wz-rec">
             <small>حضّرها مرة ثانية</small>
             <div className="rr-list">{recentBrews.map(x => <RecentRow key={x.id} r={x.recipe} brewId={x.id} at={x.at} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
@@ -857,7 +857,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
     </div>
 
-    {!inPre && step === 'cof' && coffees.length > 0 && <Dock><Cta label="التالي" disabled={!coffeeObj} onClick={() => push('method')} sub={coffeeObj ? nameOf : undefined} /></Dock>}
     {!inPre && (step === 'recipes' || step === 'lab') && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? (pickedCr.current ? (pickedCr.current.key === 'lab' ? (() => { const r = d.recipes.find(x => x.id === pickedCr.current?.existingRecipeId); return r ? shortTitle(r.title) : 'مقترحة من المختبر'; })() : pickedCr.current.name) : undefined) : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
     {!inPre && step === 'own' && <Dock><Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} /></Dock>}
     {!inPre && step === 'imp' && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <Dock>{canGo

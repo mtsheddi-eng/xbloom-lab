@@ -2098,3 +2098,26 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 13px; font-weight: 700; }
 
 /* one text inset: titles sit on the same 14px edge as the cards */
 .section-t, .h-lbl, .rhead, .wz-ttl, .wz-ttl.e { margin-inline: 0; }
+
+/* «اختر المحصول» without «التالي»: tap the chosen card to go on. The cards return to their original 168px (they were shrunk only to leave room for the button), and the group sits just above the optical middle */
+.wz-cf-in { position: relative; }
+.wz-cf-go { position: absolute; inset-inline-start: 12px; bottom: 12px; width: 24px; height: 24px; color: var(--primary); display: grid; place-items: center; animation: pop .3s var(--ease-spring) backwards; }
+.wz-pg[data-step="cof"] { min-height: calc(100dvh - 250px); justify-content: center; padding-bottom: 28px; }
+.wz-pg[data-step="cof"] .wz-pad { display: none; }
+.wz-pg[data-step="cof"] .wz-cf { width: 168px; }
+.wz-pg[data-step="cof"] .wz-cfs { padding-inline: calc(50% - 84px); }
+.wz-pg[data-step="cof"] .wz-cf .thumb.md { height: 148px; }
+.wz-cf { transition: transform .16s var(--ease); } .wz-cf:active { transform: scale(.97); }
+/* option 2: a quiet text action under the strip instead of a button; it names the coffee in the middle */
+.wz-go-link { align-self: center; max-width: 100%; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border: 0; background: none; color: var(--primary); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wz-go-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wz-go-link b { font-weight: 800; }
+.wz-go-link:active { opacity: .6; }
+
+/* «اختر المحصول» cards: tap the one in the middle to go on. Spacing on the 4/8/12 rhythm: image → name 12, name → origin 4 (one identity), origin → «اختر» 12; «اختر» is a quiet cue under the identity */
+.wz-cf-go { display: none; }
+.wz-pg[data-step="cof"] .wz-cf-in { gap: 0; padding: 12px; }
+.wz-pg[data-step="cof"] .wz-cf b { margin-top: 12px; min-height: 1.35em; }
+.wz-pg[data-step="cof"] .wz-cf small { margin-top: 4px; }
+.wz-cf-pick { display: block; margin-top: 12px; height: 16px; line-height: 16px; font-size: 13px; font-weight: 600; color: var(--text-2); opacity: 0; transition: opacity .25s var(--ease); }
+.wz-cf[aria-checked="true"] .wz-cf-pick { opacity: .85; }
+.wz-pg[data-step="cof"] .wz-rec { margin-top: 12px; }

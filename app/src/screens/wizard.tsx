@@ -65,7 +65,7 @@ export function centerIn(box: HTMLElement | null | undefined, el: HTMLElement | 
   box.scrollTo({ left: box.scrollLeft + d, behavior: smooth ? 'smooth' : 'auto' });
 }
 
-export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; value: string; onChange: (id: string) => void }) {
+export function CoffeeFlow({ coffees, value, onChange, onOpen }: { coffees: Coffee[]; value: string; onChange: (id: string) => void; onOpen?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const openedAt = useRef(Date.now()), raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0), rest = useRef(value);
   const paint = useCallback(() => {
@@ -118,11 +118,12 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
   return <div className="wz-flow">
     <div className="wz-cfs" ref={box} onScroll={onScroll} role="radiogroup" aria-label="المحصول">
       {coffees.map(cf => { const o = originOf(cf), on = cf.id === value;
-        return <button key={cf.id} type="button" role="radio" aria-checked={on} data-id={cf.id} className="wz-cf" onClick={() => { if (!on) { mine.current = cf.id; onChange(cf.id); center(cf.id, true); } }}>
+        return <button key={cf.id} type="button" role="radio" aria-checked={on} data-id={cf.id} className="wz-cf" onClick={() => { if (!on) { mine.current = cf.id; onChange(cf.id); center(cf.id, true); } else onOpen?.(); }}>
           <div className="wz-cf-in">
             <Thumb c={cf} size="md" />
             <b dir="auto">{baseName(cf.name)}</b>
             <small>{o ? <><Flag code={o.code} size={14} /><em>{o.ar}</em></> : cf.country?.trim() ? <em>{cf.country.trim()}</em> : <em>&nbsp;</em>}</small>
+            {onOpen && <span className="wz-cf-pick" aria-hidden>اختر</span>}
           </div>
         </button>; })}
     </div>
