@@ -1,3 +1,4 @@
+import { HOT_W, ICED_W } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
@@ -71,7 +72,7 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   return <button type="button" className="rr" onClick={onOpen}>
     {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
     <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
-      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}<span>· {relTime(at)}</span>
+      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}<span>· {relTime(at)}</span>
         {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
     <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
   </button>;
@@ -568,7 +569,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     }
   });
 
-  const modeWord = (m: string) => m === 'iced' ? 'بارد' : 'حار';
+  const modeWord = (m: string) => m === 'iced' ? ICED_W : HOT_W;
   const recipeCards = (() => {
     const list = ours.filter(x => recFilter === 'all' || x.recipe.mode === (recFilter === 'iced' ? 'iced' : 'hot'));
     if (!list.length) return <div className="wz-empty">{ours.length ? 'ما فيه وصفات بهذا النوع. جرّب «الكل».' : 'ما عندكم وصفات لهذا المحصول بعد. ابتكر وصفة أو استورد وصفة.'}</div>;
@@ -829,7 +830,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       {!inPre && step === 'recipes' && <>
         {coffeeHead('اختر من وصفاتنا')}
         {ours.length > 3 && ours.some(x => x.recipe.mode === 'iced') && ours.some(x => x.recipe.mode !== 'iced') && <div className={`wz-seg wz-mode is-${recFilter}`} role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
-          <i aria-hidden />{([['all', 'الكل'], ['hot', 'حار'], ['iced', 'بارد']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} className={k === 'hot' ? 'h' : k === 'iced' ? 'c' : ''} onClick={() => setRecFilter(k)}>{k === 'hot' ? <I.Flame size={16} /> : k === 'iced' ? <I.Snow size={16} /> : null}{l}</button>)}</div>}
+          <i aria-hidden />{([['all', 'الكل'], ['hot', HOT_W], ['iced', ICED_W]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} className={k === 'hot' ? 'h' : k === 'iced' ? 'c' : ''} onClick={() => setRecFilter(k)}>{k === 'hot' ? <I.Flame size={16} /> : k === 'iced' ? <I.Snow size={16} /> : null}{l}</button>)}</div>}
         {recipeCards}
         {others.length > 0 && <button type="button" className="wz-more" onClick={() => setChangeOpen(true)}>وصفات محاصيل أخرى<b className="num">{others.length}</b><I.Chevron size={16} /></button>}
         <div className="wz-pad" aria-hidden />

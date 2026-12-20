@@ -1,3 +1,4 @@
+import { HOT_W, ICED_W } from '../lib/ar';
 // Live brew screen. Plain numbers are readings from frames the machine sent; anything derived from the recipe plan carries a «تقديري» mark.
 // Nothing estimated is ever shown as a reading.
 import React, { useEffect, useRef, useState } from 'react';
@@ -159,7 +160,7 @@ export function LiveBrew({ P, orig, title, label, flag, session, finished, extra
 
   return createPortal(
     <div className={`lb lv${finished ? ' fin' : ''}${iced ? ' ice' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-label="التحضير المباشر">
-      <div className="lv-hd">{flag && <span className="lv-flag"><Flag code={flag} size={30} /></span>}<span className="grow lv-nm"><b className="ellipsis" dir="auto">{label ?? title}</b>{orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></div>
+      <div className="lv-hd">{flag && <span className="lv-flag"><Flag code={flag} size={30} /></span>}<span className="grow lv-nm"><b className="ellipsis" dir="auto">{label ?? title}</b>{orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span></div>
 
       {finished
         ? <div className="lv-done">

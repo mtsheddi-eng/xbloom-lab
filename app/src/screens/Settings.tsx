@@ -1,3 +1,4 @@
+import {  } from '../lib/ar';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
@@ -128,7 +129,7 @@ export function SettingsScreen() {
       <ModeSwitch value={mode === 'iced' ? 'iced' : 'hot'} onChange={setMode} label="أفضّل عادةً" />
       <p className="muted small" style={{ margin: 0 }}>نبدأ فيه الاقتراحات و«حضّر» من الرئيسية، وتقدر تغيّره في كل تحضير.</p>
 
-      <div className="pref-block hot"><b><I.Flame size={16} /> الحار</b>
+      <div className="pref-block hot"><b><I.Flame size={16} /> الحـار</b>
         <div className="grid2">
           <Field label="البن (g)"><NumInput value={dose} onChange={setDose} /></Field>
           <Field label="الماء (ml)"><NumInput value={water} onChange={setWater} /></Field>
@@ -136,7 +137,7 @@ export function SettingsScreen() {
         <div className="row between small"><span className="muted">النسبة</span><span className="num">1:{dose > 0 ? Math.round(water / dose * 10) / 10 : '—'}</span></div>
       </div>
 
-      <div className="pref-block iced"><b><I.Snow size={16} /> البارد</b>
+      <div className="pref-block iced"><b><I.Snow size={16} /> البـارد</b>
         <div className="grid2">
           <Field label="البن (g)"><NumInput value={iDose} onChange={setIDose} /></Field>
           <Field label="إجمالي الماء والثلج"><NumInput value={iCup} onChange={setICup} /></Field>

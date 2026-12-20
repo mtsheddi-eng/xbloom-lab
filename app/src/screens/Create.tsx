@@ -1,7 +1,7 @@
 // «ابتكر لي وصفة»: the candidates the engine builds for the choices on the «حضّر» page. Nothing here computes a recipe —
 // it only shows what createRecipes() returned and hands the chosen one back to the page.
 // The choices on this page are a draft: the brew changes only when a candidate is picked.
-import { arCount, POURS } from '../lib/ar';
+import { arCount, POURS, HOT_W, ICED_W } from '../lib/ar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as I from '../ui/icons';
 import { useStore } from '../lib/store';
@@ -58,7 +58,7 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, on
       {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
     {why && <div className={`rk-why ${whyKind}`}>{whyKind === 'rate' && <I.Star size={14} filled />}<span dir="auto">{why}</span></div>}
-    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src"> · {src}</span> : null}</span>
+    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src"> · {src}</span> : null}</span>
       <button type="button" className={`rk-i${infoOpen ? ' on' : ''}`} aria-label="تفاصيل الوصفة" aria-expanded={infoOpen} onClick={e => { e.stopPropagation(); onInfo(); }}><I.Info size={19} /></button></div>
     {children}
   </div>;

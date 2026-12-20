@@ -1,3 +1,4 @@
+import { HOT_W, ICED_W } from '../lib/ar';
 import { useState } from 'react';
 import { API_RANGES, SAFE, compute, PATTERN_AR, validate, type Pour, type PourPattern, type RecipeParams } from '../domain/recipe';
 import { scale } from '../domain/brew';
@@ -33,7 +34,7 @@ export function RecipeEditor({ value, onChange }: { value: RecipeParams; onChang
 
   return (
     <div className="stack">
-      <Seg value={p.mode} onChange={m => set({ mode: m, ...(m === 'hot' ? { iceG: 0, postBrewWaterMl: 0 } : {}) })} options={[['hot', 'حار'], ['iced', 'بارد']]} label="نوع التحضير" />
+      <Seg value={p.mode} onChange={m => set({ mode: m, ...(m === 'hot' ? { iceG: 0, postBrewWaterMl: 0 } : {}) })} options={[['hot', HOT_W], ['iced', ICED_W]]} label="نوع التحضير" />
       <div className="grid2">
         <Field label="البن (g)"><NumInput value={p.doseG} onChange={changeDose} /></Field>
         <Field label="ماء التحضير (ml)"><NumInput value={p.brewWaterMl} onChange={n => set({ brewWaterMl: n })} /></Field>

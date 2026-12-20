@@ -1,3 +1,4 @@
+import { HOT_W, ICED_W } from '../lib/ar';
 import { isOriginal, ORIGINAL_TAG, sourceOf, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -362,7 +363,7 @@ function PrepHead({ P, title, orig, coffee, w, redo }: { P: RecipeParams; title:
   return <div className="ph">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
-      <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div>
+      <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div>
     </div>
     <div className="ph-tags fade-x">
       {tag('beans', 'البن', P.doseG)}

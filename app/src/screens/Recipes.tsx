@@ -1,4 +1,4 @@
-import { arCount, RECIPES, POURS } from '../lib/ar';
+import { arCount, RECIPES, POURS, HOT_W, ICED_W } from '../lib/ar';
 import { useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
@@ -151,7 +151,7 @@ function ExpCard({ b }: { b: Brew }) {
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
         <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}</small></span>
         <span className="xc-t">{relTime(b.confirmed_at ?? b.created_at)}</span></div>
-      <div className="lc-2"><em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>
+      <div className="lc-2"><em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>
         {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi> · طحنة <span className="num">{P.grindSize}</span></>}</div>
       <div className="lc-3">
         <span>حضّرها {who?.display_name ?? '—'}</span>
@@ -181,7 +181,7 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
         <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? [cn !== big ? cn : null, coffee.roaster].filter(Boolean).join(' · ') || cn : 'بدون محصول'}</small></span>
         {fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
-      <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</em>}
+      <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>}
         {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}{sw && <span className="rk-src"> · {sw}</span>}</div>
       <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.id === d.uid ? 'أنت' : pp.display_name} <b className={`v-${by[pp.id]!.verdict}`}>{VERDICT_AR[by[pp.id]!.verdict]}</b></span>) : <span className="muted">ما جربتوها بعد</span>}</div>
       {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
@@ -244,8 +244,8 @@ export function RecipesScreen() {
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
       {tab === 'lib' && <div className="chips scroll hscroll filters fade-x" role="group" aria-label="الفلاتر">
-        <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />حار</button>
-        <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />بارد</button>
+        <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />{HOT_W}</button>
+        <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />{ICED_W}</button>
         <span className="sep" aria-hidden />
         {([['fav', 'المفضلة'], ...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
           <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} aria-pressed={taste === k} onClick={() => setTaste(taste === k ? 'all' : k)}>
@@ -316,7 +316,7 @@ export function ExperimentDetail({ id }: { id: string }) {
       <div className="xd-when">حضّرها {d.profileOf(b.created_by)?.display_name ?? '—'} · {relTime(b.confirmed_at ?? b.created_at)}{b.status === 'pending' ? ' · ما تأكد التحضير' : ''}</div>
     </div>
     <div className="card stack">
-      <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? 'بارد' : 'حار'}</span>
+      <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? ICED_W : HOT_W}</span>
         <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>
       {f.partial && <small className="bp-note">تجربة قديمة ما سجّلت كل إعداداتها: الكميات والطحنة مسجّلة، والصبات من الوصفة وقتها.</small>}
       {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />من وصفتنا «{inLib.title}»</button>
@@ -491,7 +491,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     </div>
 
     <div className="card stack">
-      {v && P && <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? 'بارد' : 'حار'}</span>
+      {v && P && <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? ICED_W : HOT_W}</span>
         <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>}
       {!v && <>
         {r.kind === 'link_only' && <div className="banner info small"><I.LinkI size={16} /><span>رابط فقط — الإعدادات ما انقرأت بعد.</span></div>}
