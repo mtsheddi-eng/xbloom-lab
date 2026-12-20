@@ -164,13 +164,15 @@ function Shell() {
 
 /** The same screen as the one in index.html (logo, same place, same size): from the first pixel until the first page there is ONE opening screen, never a logo followed by a bare spinner. */
 function Splash() {
-  return <div id="splash"><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div>;
+  // the logo only appears if the opening takes longer than ~0.6 s (a quick opening shows no logo at all, just the cream colour, then the page); the delay is counted from the real start of the page so the logo never restarts
+  const st = { animationDelay: `${(0.6 - performance.now() / 1000).toFixed(3)}s` };
+  return <div id="splash"><img style={st} src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b style={st}>xBloom Lab</b></div>;
 }
 
 /** The opening screen does not vanish: once, at launch, it dissolves over the first page while that page rises underneath (no cream gap between the two). */
 let openingDissolve = true;
 function SplashOut() {
-  const [on, setOn] = useState(() => { const v = openingDissolve; openingDissolve = false; return v; });
+  const [on, setOn] = useState(() => { const v = openingDissolve && performance.now() > 900; openingDissolve = false; return v; });
   useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 900); return () => clearTimeout(t); }, [on]);
   return on ? <div id="splash" className="splash-out" aria-hidden onAnimationEnd={() => setOn(false)}><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div> : null;
 }

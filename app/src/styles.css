@@ -2071,5 +2071,5 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 
 /* opening screen: dissolves over the first page (same logo, same place as index.html's splash) */
 #splash.splash-out { position: fixed; inset: 0; z-index: 300; background: var(--bg); pointer-events: none; animation: splash-out .4s var(--ease) .14s forwards; }
-#splash.splash-out > * { animation: splash-out .16s var(--ease) forwards; }   /* the logo goes first, then the veil: the logo never sits on top of the page */
+#splash.splash-out > * { opacity: 1; animation: splash-out .16s var(--ease) forwards; }   /* the logo goes first, then the veil: the logo never sits on top of the page */
 @keyframes splash-out { to { opacity: 0; } }
