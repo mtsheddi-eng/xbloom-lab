@@ -70,7 +70,7 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   const n = t ? ({ great: 3, ok: 2, needs_work: 1 } as const)[t.verdict] : 0;
   return <button type="button" className="rr" onClick={onOpen}>
     {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
-    <span className="rr-g"><b dir="auto">{name}</b>
+    <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
       <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}<span>· {relTime(at)}</span>
         {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
     <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
