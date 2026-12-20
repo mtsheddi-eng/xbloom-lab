@@ -2242,3 +2242,5 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .wz-mode button[aria-checked="true"] { font-weight: 800; } .wz-mode button[aria-checked="true"] svg { opacity: 1; }
 .wz-mode button.h[aria-checked="true"] { color: var(--hot); } .wz-mode button.c[aria-checked="true"] { color: var(--cold); }
 .wz-mode button.h[aria-checked="true"] svg { animation: ms-flick .4s ease-out; } .wz-mode button.c[aria-checked="true"] svg { animation: ms-spin .45s var(--ease, ease-out) both; }
+/* filter chips حار/بارد: unselected stays neutral (only the icon carries the colour), as in the approved look */
+.chip.hot:not([aria-pressed="true"]), .chip.iced:not([aria-pressed="true"]) { color: var(--text); border-color: #E5DCCB; font-weight: 400; }
