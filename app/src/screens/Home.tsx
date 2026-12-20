@@ -119,8 +119,8 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
         const note = t?.note?.trim();
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
         return <div key={b.id} className="jc jc2">
-          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
-          {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: me ? 'أنت' : p?.display_name ?? '', text: note })}>{note}</button>
+          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
+          {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: p?.display_name ?? '', text: note })}>{note}</button>
             : t ? <div className="jc-v">{VERDICT_AR[t.verdict]}</div>
             : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
             : <div className="jc-v">ننتظر رأي {p?.display_name ?? 'الثاني'}</div>}
