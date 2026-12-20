@@ -2232,3 +2232,13 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .jc.jc2 .jc-what { margin-top: auto; padding: 8px 8px 8px 12px; border: 1px solid #E7DDCB; border-radius: 16px; }
 .jc.jc2 .jc-ag { border-radius: 16px; }
 .tc-row > .ms { flex: 1 1 0; width: auto; }
+
+/* the wizard's recipe filter (الكل / حار / بارد): same colour language as ModeSwitch */
+.wz-mode { height: 44px; border-radius: 16px; background: #F2EDE2; }
+.wz-mode i { border-radius: 13px; transition: transform .35s cubic-bezier(.3,.7,.2,1), background-color .35s; box-shadow: 0 1px 2px rgba(60,40,20,.10), 0 4px 10px -3px rgba(60,40,20,.18); }
+.wz-mode.is-hot i { background: var(--hot-bg); } .wz-mode.is-iced i { background: var(--cold-bg); }
+.wz-mode button { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 600; min-height: 0; }
+.wz-mode button svg { opacity: .55; transition: opacity .3s; } .wz-mode button.h svg { color: var(--hot); } .wz-mode button.c svg { color: var(--cold); }
+.wz-mode button[aria-checked="true"] { font-weight: 800; } .wz-mode button[aria-checked="true"] svg { opacity: 1; }
+.wz-mode button.h[aria-checked="true"] { color: var(--hot); } .wz-mode button.c[aria-checked="true"] { color: var(--cold); }
+.wz-mode button.h[aria-checked="true"] svg { animation: ms-flick .4s ease-out; } .wz-mode button.c[aria-checked="true"] svg { animation: ms-spin .45s var(--ease, ease-out) both; }

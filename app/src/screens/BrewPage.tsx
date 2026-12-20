@@ -828,8 +828,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
       {!inPre && step === 'recipes' && <>
         {coffeeHead('اختر من وصفاتنا')}
-        {ours.length > 3 && ours.some(x => x.recipe.mode === 'iced') && ours.some(x => x.recipe.mode !== 'iced') && <div className="wz-seg" role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
-          <i aria-hidden />{([['all', 'الكل'], ['hot', 'حار'], ['iced', 'بارد']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} onClick={() => setRecFilter(k)}>{l}</button>)}</div>}
+        {ours.length > 3 && ours.some(x => x.recipe.mode === 'iced') && ours.some(x => x.recipe.mode !== 'iced') && <div className={`wz-seg wz-mode is-${recFilter}`} role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
+          <i aria-hidden />{([['all', 'الكل'], ['hot', 'حار'], ['iced', 'بارد']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} className={k === 'hot' ? 'h' : k === 'iced' ? 'c' : ''} onClick={() => setRecFilter(k)}>{k === 'hot' ? <I.Flame size={16} /> : k === 'iced' ? <I.Snow size={16} /> : null}{l}</button>)}</div>}
         {recipeCards}
         {others.length > 0 && <button type="button" className="wz-more" onClick={() => setChangeOpen(true)}>وصفات محاصيل أخرى<b className="num">{others.length}</b><I.Chevron size={16} /></button>}
         <div className="wz-pad" aria-hidden />
