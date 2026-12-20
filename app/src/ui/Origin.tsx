@@ -2,15 +2,15 @@
 // Flags: flag-icons (MIT), only the coffee-origin countries are bundled.
 import { originOf } from '../domain/origin';
 
-const FLAGS = import.meta.glob('../assets/flags/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const flagUrl = (code: string) => FLAGS[`../assets/flags/${code}.svg`];
+const FLAGS = import.meta.glob('../assets/flags/*.{svg,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const flagUrl = (code: string) => FLAGS[`../assets/flags/${code}.svg`] ?? FLAGS[`../assets/flags/${code}.webp`];
 
 type C = { country?: string | null; region?: string | null; name?: string | null; farm?: string | null };
 
 export function Flag({ code, size = 20 }: { code: string; size?: number }) {
   const url = flagUrl(code);
   if (!url) return null;
-  return <img className="flag" src={url} alt="" width={size} height={Math.round(size * 0.75)} loading="lazy" />;
+  return <img className="flag" src={url} alt="" width={size} height={Math.round(size * 0.75)} decoding="sync" />;
 }
 
 /** Bold origin line. Unknown origin → the raw country text if any, else a quiet placeholder (keeps card heights equal). */
@@ -28,7 +28,7 @@ export function OriginBadge({ c }: { c: C }) {
   const url = o ? flagUrl(o.code) : undefined;
   if (!url && !name) return null;
   return <div className="origin-badge" aria-label={name ? `المنشأ: ${name}` : undefined}>
-    {url ? <img src={url} alt="" loading="lazy" /> : <span className="ob-none" />}
+    {url ? <img src={url} alt="" decoding="sync" /> : <span className="ob-none" />}
     {name && <small className="ellipsis">{name}</small>}
   </div>;
 }

@@ -22,4 +22,8 @@ const updateSW = registerSW({
 document.addEventListener('visibilitychange', () => { if (pending && document.visibilityState === 'hidden' && !machine.busy()) void updateSW(true); });
 (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate = () => { if (!machine.busy()) void updateSW(true); };
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+// All four font weights are loaded BEFORE the first screen: otherwise a weight used for the first time on a page (Medium on «حضّر») arrives late and the text jumps from the system font.
+const faces = ['400', '500', '600', '800'].map(w => document.fonts.load(`${w} 16px "Thmanyah Sans"`, 'عربي Ab').catch(() => undefined));
+void Promise.race([Promise.all(faces), new Promise(r => setTimeout(r, 1500))]).then(() => {
+  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+});
