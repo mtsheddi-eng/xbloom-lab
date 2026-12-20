@@ -174,3 +174,12 @@ export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }
 
 /** «حار» in red / «بارد» in blue — wherever a recipe's mode is written */
 export const ModeWord = ({ m, text }: { m: string; text?: string }) => <b className={`mw ${m === 'iced' ? 'c' : 'h'}`}>{text ?? (m === 'iced' ? 'بارد' : 'حار')}</b>;
+
+/** حار / بارد: one switch for the whole app (home, new recipe, lab, own, settings). A tinted thumb slides under the chosen word, the other side stays quiet. */
+export function ModeSwitch({ value, onChange, size = 'm', label = 'حار أو بارد' }: { value: 'hot' | 'iced'; onChange: (m: 'hot' | 'iced') => void; size?: 'm' | 'l'; label?: string }) {
+  return <div className={`ms sz-${size} ${value === 'iced' ? 'is-c' : 'is-h'}`} role="radiogroup" aria-label={label}>
+    <i className="ms-th" aria-hidden />
+    <button type="button" role="radio" aria-checked={value === 'hot'} className={`h${value === 'hot' ? ' on' : ''}`} onClick={() => onChange('hot')}><I.Flame size={18} />حار</button>
+    <button type="button" role="radio" aria-checked={value === 'iced'} className={`c${value === 'iced' ? ' on' : ''}`} onClick={() => onChange('iced')}><I.Snow size={18} />بارد</button>
+  </div>;
+}

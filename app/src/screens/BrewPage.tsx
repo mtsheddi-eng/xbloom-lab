@@ -14,7 +14,7 @@ import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../doma
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
 import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
+import { ModeSwitch, Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
@@ -613,10 +613,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const ownUi = (<>
     <div className="bp-sec rk-box">
       <small className="rk-lb">الكوب</small>
-      <div className={`bp-mode wide ${brewMode === 'iced' ? 'is-iced' : 'is-hot'}`} role="radiogroup" aria-label="حار أو بارد">
-        <button type="button" className="m-hot" role="radio" aria-checked={brewMode === 'hot'} onClick={() => { touch('mode'); setBrewMode('hot'); }}>حار</button>
-        <button type="button" className="m-cold" role="radio" aria-checked={brewMode === 'iced'} onClick={() => { touch('mode'); setBrewMode('iced'); }}>بارد</button>
-      </div>
+      <ModeSwitch size="l" value={brewMode === 'iced' ? 'iced' : 'hot'} onChange={m => { touch('mode'); setBrewMode(m); }} />
       <div className="bp-amounts">
         <Stepper label="البن بالجرام" unit="g" value={doseNow} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={setDose} />
         <Stepper label={iced && !iceNeeded ? 'الكوب بالملّي (ماء + ثلج)' : iced ? 'الماء الحار بالملّي' : 'الماء بالملّي'} unit="ml" value={cupNow} step={5} lo={cupLo} hi={cupHi} onChange={setCup} />

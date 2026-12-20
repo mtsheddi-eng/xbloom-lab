@@ -12,6 +12,7 @@ import { contrast, type Creation } from '../domain/create';
 import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 import { Stepper, TASTE_TILES } from './BrewBits';
+import { ModeSwitch } from '../ui/kit';
 
 export type CreateDraft = { mode: 'hot' | 'iced'; doseG: number; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number };
 
@@ -91,10 +92,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
   return <div className="stack cr">
     <div className="rk-box">
       <small className="rk-lb">وش تبي في الكوب؟</small>
-      <div className={`bp-mode wide ${iced ? 'is-iced' : 'is-hot'}`} role="radiogroup" aria-label="حار أو بارد">
-        <button type="button" className="m-hot" role="radio" aria-checked={!iced} onClick={() => set({ mode: 'hot' })}>حار</button>
-        <button type="button" className="m-cold" role="radio" aria-checked={iced} onClick={() => set({ mode: 'iced' })}>بارد</button>
-      </div>
+      <ModeSwitch size="l" value={iced ? 'iced' : 'hot'} onChange={m => set({ mode: m })} />
       <div className="rk-chips fade-x" role="radiogroup" aria-label="المذاق">
         {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={draft.goal === g} onClick={() => set({ goal: g })}>{l}</button>)}
       </div>

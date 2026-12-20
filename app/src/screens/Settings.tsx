@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
-import { Avatar, ModeWord, avatarKeyOf, Field, Seg, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, ModeSwitch, ModeWord, avatarKeyOf, Field, back, copyText, shareOrCopy, useAction, useToast } from '../ui/kit';
 import { NumInput } from './RecipeEditor';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
@@ -125,7 +125,7 @@ export function SettingsScreen() {
       <div className="stack set-body">
 
       <div className="muted small">أفضّل عادةً</div>
-      <div className={`mode-seg ${mode === 'iced' ? 'is-iced' : 'is-hot'}`}><Seg value={mode} onChange={setMode} options={[['hot', 'حار'], ['iced', 'بارد']]} label="أفضّل عادةً" /></div>
+      <ModeSwitch value={mode === 'iced' ? 'iced' : 'hot'} onChange={setMode} label="أفضّل عادةً" />
       <p className="muted small" style={{ margin: 0 }}>نبدأ فيه الاقتراحات و«حضّر» من الرئيسية، وتقدر تغيّره في كل تحضير.</p>
 
       <div className="pref-block hot"><b><I.Flame size={16} /> الحار</b>

@@ -2,8 +2,8 @@ import { kashida } from '../ui/kashida';
 import { isOriginal } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { launchRot, rankRecipesForCoffee, suggestCoffee, VERDICT_AR } from '../lib/insights';
-import { Avatar, Sheet, go, useToast } from '../ui/kit';
+import { launchRot, rankRecipesForCoffee, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
+import { Avatar, ModeSwitch, Sheet, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { PendingBrewCard, TastingSheet } from './Brew';
@@ -53,14 +53,6 @@ function targetFor(d: ReturnType<typeof useStore>, uid: string, cid: string, mod
 }
 const afterDash = (t: string) => { const p = t.split(/\s+[—–-]\s+/); return p.length > 1 ? p.slice(1).join(' — ') : t; };
 /** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
-function dayTime(iso: string) {
-  const t = new Date(iso), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
-  const hm = t.toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
-  if (t.toDateString() === n.toDateString()) return `اليوم ${hm}`;
-  if (t.toDateString() === y.toDateString()) return `أمس ${hm}`;
-  const days = Math.max(2, Math.round((n.getTime() - t.getTime()) / 86400000));
-  return days <= 10 ? `قبل ${days} ${days <= 10 ? 'أيام' : 'يوم'}` : t.toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long' });
-}
 const Stars = ({ n, size = 14 }: { n: number; size?: number }) => <span className={`hs-st s${n}`} aria-label={`${n} من 3`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
 const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
 const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
@@ -97,10 +89,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
     </div>
     <div className="tc-go">
       <div className="tc-row">
-        <div className="tc-seg" role="radiogroup" aria-label="حار أو بارد">
-          <button type="button" role="radio" aria-checked={mode === 'hot'} className={mode === 'hot' ? 'on h' : ''} onClick={() => setMode('hot')}>حار</button>
-          <button type="button" role="radio" aria-checked={mode === 'iced'} className={mode === 'iced' ? 'on c' : ''} onClick={() => setMode('iced')}>بارد</button>
-        </div>
+        <ModeSwitch value={mode} onChange={setMode} />
         <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t ? <>{afterDash(t.title)}{v && <> · <bdi dir="ltr">{v.params.doseG} g</bdi></>}</> : 'نبتكر لك وصفة'}</small></button>
       </div>
     </div>
@@ -130,11 +119,11 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
         const note = t?.note?.trim();
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
         return <div key={b.id} className="jc jc2">
+          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
           {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: me ? 'أنت' : p?.display_name ?? '', text: note })}>{note}</button>
-            : t ? <div className="jc-q none">{VERDICT_AR[t.verdict]}</div>
+            : t ? <div className="jc-v">{VERDICT_AR[t.verdict]}</div>
             : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
-            : <div className="jc-q none wait">بانتظار رأي {p?.display_name ?? 'الثاني'}</div>}
-          <div className="jc-who"><Avatar p={p} /><b>{me ? 'أنت' : p?.display_name ?? '—'}</b><span>· {dayTime(b.created_at)}</span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={13} /></span>}</div>
+            : <div className="jc-v">ننتظر رأي {p?.display_name ?? 'الثاني'}</div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
             <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? 'بارد' : 'حار'}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
