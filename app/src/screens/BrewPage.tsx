@@ -18,6 +18,7 @@ import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type Im
 import { ModeSwitch, Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
+import { NavBook } from '../ui/navIcons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
@@ -770,7 +771,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         const ownGo = () => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); };
         const pref = prefFor(d.prefs, brewMode);
         const TILES: Record<'ours' | 'lab' | 'own' | 'imp', { icon: ReactNode; label: string }> = {
-          ours: { icon: <I.Book size={24} />, label: 'وصفاتنا' },
+          ours: { icon: <NavBook h={24} />, label: 'وصفاتنا' },
           lab: { icon: <I.Flask size={24} />, label: 'ابتكر لي' },
           own: { icon: <I.Tune size={24} />, label: 'بنفسي' },
           imp: { icon: <I.Clipboard size={24} />, label: 'استيراد' },
@@ -786,17 +787,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           </div>}
           <div key={big} className={`dk-card mw mw-${big}`}>
             <div className="dk-top">
-              <span className="dk-ic" aria-hidden>{big === 'ours' ? <I.Book size={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
+              <span className="dk-ic" aria-hidden>{big === 'ours' ? <NavBook h={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
               <div className="dk-h"><b>{big === 'ours' ? 'وصفاتنا' : big === 'lab' ? 'ابتكر لي وصفة' : big === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة'}</b>
                 {big === 'imp' && <small>رابط xBloom أو رد المساعد</small>}</div>
             </div>
             <div className="dk-body mw-b">
               {big === 'ours' && <>
                 {ours.length > 0 && <div className="mw-rows">{ours.slice(0, 2).map(({ recipe: r }) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined, n = t ? STARS[t.verdict] : 0;
-                  return <button key={r.id} type="button" className="mw-row" onClick={() => { choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); }}>
-                    <span className="grow mw-nm"><span className="ellipsis" dir="auto">{shortTitle(r.title)}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
-                    <span className={`ph-mode ${r.mode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(r.mode ?? 'hot')}</span>
-                    {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={15} filled={i < n} /></i>)}</span>}
+                  const dose = d.versions.find(v => v.id === r.current_version_id)?.params?.doseG;
+                  return <button key={r.id} type="button" className="mw-row rr" onClick={() => { choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); }}>
+                    <span className="rr-g"><span className="rr-t"><b dir="auto">{shortTitle(r.title)}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
+                      <small><span className={`ph-mode ${r.mode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(r.mode ?? 'hot')}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}
+                        {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
                   </button>; })}</div>}
                 {!ours.length && <p className="dk-p">ما عندكم وصفات لهذا المحصول بعد.</p>}
                 <button type="button" className="mw-go" disabled={!ours.length} onClick={() => push('recipes')}>{ours.length > 2 ? 'كل وصفاتنا' : 'اختر من وصفاتنا'}{go2}</button>

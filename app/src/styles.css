@@ -2270,3 +2270,10 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .rr-g small .mw-st svg { width: 12px; height: 12px; }
 .rr-t { width: 100%; }
 .rr-t .rk-orig { margin-inline-start: auto; }
+
+/* lighter type: card titles + method tile titles + every green button */
+.dk-h b { font-weight: 500; }
+.mw-t b { font-weight: 500; }
+.btn.primary, .btn.big, .mw-go, .dk-go, .sd-ok, .tc-brew, .sc-ok, .lv-done-b, .wz-cta, .wz-cta-l b, .bp-mini.dark, .ht-btn.ok { font-weight: 500; }
+/* recipe rows inside the method card: same design as «حضّرها مرة ثانية» */
+.mw-rows .mw-row.rr { min-height: 58px; font-size: inherit; font-weight: inherit; }
