@@ -840,7 +840,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
       {!inPre && step === 'lab' && coffeeObj && <>
         {coffeeHead('ابتكر لي')}
-        <CreatePanel init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; setPicking(null); setPickKind(null); }} make={o => createFor(d, coffeeObj.id, o)} onUse={chooseCreated} picked={picking} />
+        <CreatePanel init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; setPicking(null); setPickKind(null); }} make={o => createFor(d, coffeeObj.id, o)} onUse={chooseCreated} picked={picking} autoPick={false} />
         <div className="wz-pad" aria-hidden />
       </>}
 
@@ -857,7 +857,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
     </div>
 
-    {!inPre && (step === 'recipes' || step === 'lab') && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? (pickedCr.current ? (pickedCr.current.key === 'lab' ? (() => { const r = d.recipes.find(x => x.id === pickedCr.current?.existingRecipeId); return r ? shortTitle(r.title) : 'مقترحة من المختبر'; })() : pickedCr.current.name) : undefined) : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
+    {!inPre && (step === 'recipes' || step === 'lab') && picking && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? (pickedCr.current ? (pickedCr.current.key === 'lab' ? (() => { const r = d.recipes.find(x => x.id === pickedCr.current?.existingRecipeId); return r ? shortTitle(r.title) : 'مقترحة من المختبر'; })() : pickedCr.current.name) : undefined) : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
     {!inPre && step === 'own' && <Dock><Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} /></Dock>}
     {!inPre && step === 'imp' && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <Dock>{canGo
       ? <Cta label="التالي" busy={busy} onClick={onGo} />

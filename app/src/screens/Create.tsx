@@ -64,7 +64,7 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, on
 }
 
 /** «ابتكر لي»: what I want in the cup on top (hot/cold, taste, amounts behind «تعديل»); the lab's suggestions follow every change at once, the best one already chosen */
-export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: CreateDraft; make: (o: CreateDraft) => Creation[]; onUse: (c: Creation) => void; picked?: string | null; onDraft?: (d: CreateDraft) => void }) {
+export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = true }: { init: CreateDraft; make: (o: CreateDraft) => Creation[]; onUse: (c: Creation) => void; picked?: string | null; onDraft?: (d: CreateDraft) => void; autoPick?: boolean }) {
   const d = useStore();
   const [draft, setDraft] = useState<CreateDraft>(init);
   const [more, setMore] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
   // the best suggestion is chosen by itself, so «التالي» works at once; tapping another changes it
   // only when the suggestions change (or the panel opens) — never when the choice is cleared on the way to the next page,
   // or the first card would get the ✓ (and become the brew) right after you chose another one
-  useEffect(() => { if (!picked && top) onUse(top); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [items]);
+  useEffect(() => { if (autoPick && !picked && top) onUse(top); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [items]);
   const iced = draft.mode === 'iced';
   const cupNow = draft.cupMl ?? (top ? (iced ? cupMl(top.params) : top.params.brewWaterMl) : Math.round(draft.doseG * 16));
   const set = (p: Partial<CreateDraft>) => setDraft(x => ({ ...x, ...p }));

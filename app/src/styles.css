@@ -2186,3 +2186,14 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .hd-add { min-height: 34px; height: 34px; padding: 0 12px 0 14px; gap: 4px; font-size: 14px; font-weight: 700; border: 0; border-radius: var(--r-sm); background: #E9ECE1; color: var(--primary); margin-bottom: 0; --hy: 5px; }
 .hd-add svg { width: 16px; height: 16px; }
 .hh-g h1 { letter-spacing: 0; }
+/* amount boxes: width follows the digits (set inline), every digit the same width, buttons a notch slimmer (44px hit area stays) */
+.bp-step-v input { font-variant-numeric: tabular-nums; }
+.bp-step:not(.compact) .bp-step-b { width: 34px; height: 34px; }
+.bp-step:not(.compact) { gap: 2px; }
+.bp-step-v { gap: 3px; }
+@media (max-width: 360px) {
+  .bp-step:not(.compact) { padding: 3px; gap: 1px; }
+  .bp-step:not(.compact) .bp-step-b { width: 28px; height: 28px; }
+  .bp-step-v { gap: 2px; }
+  .bp-step-v input { font-size: 18px; }
+}

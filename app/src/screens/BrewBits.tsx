@@ -13,7 +13,7 @@ export function AmountInput({ value, lo, hi, label, onChange }: { value: number;
   const [focus, setFocus] = useState(false);
   useEffect(() => { if (!focus) setTxt(showN(value)); }, [value, focus]);
   const clampN = (n: number) => Math.max(lo, Math.min(hi, n));
-  return <input aria-label={label} dir="ltr" inputMode="decimal" value={txt} onFocus={() => setFocus(true)}
+  return <input aria-label={label} dir="ltr" inputMode="decimal" value={txt} style={{ width: `${Math.max(2, txt.length) + 0.6}ch` }} onFocus={() => setFocus(true)}
     onChange={e => { const t = e.target.value.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[^\d.]/g, ''); setTxt(t); const n = Number(t); if (t !== '' && Number.isFinite(n) && n >= lo && n <= hi) onChange(n); }}
     onBlur={() => { setFocus(false); const n = Number(txt); if (txt !== '' && Number.isFinite(n)) onChange(clampN(n)); }} />;
 }
