@@ -1,4 +1,4 @@
-import { isOriginal } from '../domain/source';
+import { isOriginal, ORIGINAL_TAG, sourceOf, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
@@ -263,6 +263,11 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   const [note, setNote] = useState(mine?.note ?? '');
   const [busy, setBusy] = useState(false);
   const r = d.recipes.find(x => x.id === brew.recipe_id);
+  // an experiment rated «ممتازة» joins «وصفاتنا»: its name, where it came from and «الأصلية» can be set here (defaults are guessed, so nothing has to be touched)
+  const [libOpen, setLibOpen] = useState(false);
+  const [libName, setLibName] = useState(() => r?.title ?? '');
+  const [libSrc, setLibSrc] = useState<SrcKey>(() => r ? sourceOf(r, id => d.recipes.find(x => x.id === id)).key : 'self');
+  const [libOrig, setLibOrig] = useState(false);
   const n = verdict ? STAR_V.indexOf(verdict) + 1 : 0;
   const high = verdict === 'great';
   const label = tweakLabel(desc);
@@ -286,14 +291,17 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
         : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
       if (error) throw error;
       // an experiment rated «ممتازة» earns its place in «وصفاتنا» by itself
-      if (addsToLib && r) { await supabase.from('recipes').update({ in_library: true }).eq('id', r.id); await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا'); }
+      if (addsToLib && r) {
+        const tags = libOrig && r.coffee_id ? [...r.tags.filter(t => t !== ORIGINAL_TAG), ORIGINAL_TAG] : r.tags;
+        const { error: e2 } = await supabase.from('recipes').update({ in_library: true, title: libName.trim() || r.title, source_label: SRC_LABEL[libSrc], tags }).eq('id', r.id); if (e2) throw e2;
+        await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا', 'ok', { label: 'شوفها', to: `recipe/${r.id}` }); }
       else { await d.reload(['tastings']); toast('تم حفظ تقييمك'); }
       onClose();
       if (andTweak) go(`recipe/${brew.recipe_id}?improve=1`);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
-  return (
+  return (<>
     <Sheet open onClose={onClose} title="كيف طلعت القهوة؟">
       <div className="stack">
         <div className="muted small">{r ? (() => { const c = d.coffees.find(x => x.id === r.coffee_id); const [a, b] = brewName(r.title, c); return b ? `${a} · ${b}` : a; })() : null}{r && isOriginal(r) && <> {<span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</>}</div>
@@ -311,6 +319,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
           <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات البيت</small></span>
           <textarea className="rt-note" dir="auto" rows={2} value={note} maxLength={1000} placeholder={high ? 'وش عجبك فيها؟ كلمتين تكفي' : 'وش ودك يتغيّر المرة الجاية؟'} onChange={e => setNote(e.target.value)} />
         </label>}
+        {addsToLib && r && <button type="button" className="rt-lib" onClick={() => setLibOpen(true)}><span className="grow"><small>تنضاف لوصفاتنا باسم</small><b dir="auto">{libName.trim() || r.title}</b></span><span className="rt-lib-s">المصدر: {SRC_LABEL[libSrc]}{libOrig ? ' · الأصلية' : ''}</span><I.Chevron size={16} /></button>}
         <button className="btn primary rt-go" disabled={!verdict || busy} onClick={() => save(canTweak)}>
           {busy ? <span className="spinner" /> : canTweak ? `طبّق: ${label}` : addsToLib ? 'حفظ · تنضاف لوصفاتنا' : mine ? 'تحديث تقييمي' : 'حفظ'}</button>
         <div className="rt-links">
@@ -320,7 +329,16 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
         {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} /> قيّمها {d.profileOf(other.user_id)?.display_name}: {VERDICT_AR[other.verdict]} — تقييمك مستقل.</div>}
       </div>
     </Sheet>
-  );
+    {libOpen && r && <Sheet open onClose={() => setLibOpen(false)} title="تنضاف لوصفاتنا" footer={<button className="btn primary block" onClick={() => setLibOpen(false)}>تم</button>}>
+      <div className="stack">
+        <label className="field"><span>الاسم</span><input dir="auto" value={libName} maxLength={120} onChange={e => setLibName(e.target.value)} /></label>
+        <div><div className="muted small" style={{ marginBottom: 6 }}>من وين الوصفة؟</div>
+          <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={libSrc === k} onClick={() => setLibSrc(k)}>{SRC_LABEL[k]}</button>)}</div></div>
+        {r.coffee_id && <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
+          <input type="checkbox" className="switch" checked={libOrig} onChange={e => setLibOrig(e.target.checked)} /></label>}
+      </div>
+    </Sheet>}
+  </>);
 }
 
 /** the brew's name in two parts: the coffee, then the recipe's own name — never the same word twice */

@@ -16,13 +16,14 @@ export const go = (p: string) => { location.hash = '/' + p; };
 export const back = (fallback: string) => { if (history.length > 1) history.back(); else go(fallback); };
 
 // ───────── toast ─────────
-const ToastCtx = createContext<(msg: string, kind?: 'ok' | 'err' | 'info') => void>(() => {});
+export type ToastAction = { label: string; to: string };
+const ToastCtx = createContext<(msg: string, kind?: 'ok' | 'err' | 'info', action?: ToastAction) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [t, setT] = useState<{ msg: string; kind: 'ok' | 'err' | 'info'; id: number } | null>(null);
-  const show = useCallback((msg: string, kind: 'ok' | 'err' | 'info' = 'ok') => setT({ msg, kind, id: Date.now() }), []);
-  useEffect(() => { if (!t) return; const h = setTimeout(() => setT(null), t.kind === 'err' ? 5000 : t.kind === 'info' ? 1500 : 2600); return () => clearTimeout(h); }, [t]);
-  return <ToastCtx.Provider value={show}>{children}{t && <div className={`toast ${t.kind === 'err' ? 'err' : ''}`} role="status" aria-live="polite" onClick={() => setT(null)}>{t.kind === 'err' ? <I.Alert size={18} /> : t.kind === 'ok' ? <I.Check size={18} /> : null}<span>{t.msg}</span></div>}</ToastCtx.Provider>;
+  const [t, setT] = useState<{ msg: string; kind: 'ok' | 'err' | 'info'; id: number; action?: ToastAction } | null>(null);
+  const show = useCallback((msg: string, kind: 'ok' | 'err' | 'info' = 'ok', action?: ToastAction) => setT({ msg, kind, id: Date.now(), action }), []);
+  useEffect(() => { if (!t) return; const h = setTimeout(() => setT(null), t.kind === 'err' ? 5000 : t.kind === 'info' ? 1500 : t.action ? 5000 : 2600); return () => clearTimeout(h); }, [t]);
+  return <ToastCtx.Provider value={show}>{children}{t && <div className={`toast ${t.kind === 'err' ? 'err' : ''}`} role="status" aria-live="polite" onClick={() => setT(null)}>{t.kind === 'err' ? <I.Alert size={18} /> : t.kind === 'ok' ? <I.Check size={18} /> : null}<span className="grow">{t.msg}</span>{t.action && <button type="button" className="t-act" onClick={e => { e.stopPropagation(); go(t.action!.to); setT(null); }}>{t.action.label}</button>}</div>}</ToastCtx.Provider>;
 }
 
 // ───────── building blocks ─────────

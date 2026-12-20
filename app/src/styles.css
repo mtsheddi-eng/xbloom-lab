@@ -2058,3 +2058,10 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 /* first arrival at «حضّر» (data-dir="n"): the content used to appear instantly while the header and button animated, so it looked late — now it rises with them as one piece */
 .wz-pg[data-dir="n"] { animation: rise-soft var(--d2) var(--ease) both; }
 .wz-pg[data-dir="n"] > * { animation: none; }
+.toast .t-act { flex: none; border: 0; background: rgba(255,255,255,.16); color: inherit; font: inherit; font-weight: 800; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.toast { display: flex; align-items: center; gap: 10px; }
+.rt-lib { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; border: 1px solid var(--sand); background: var(--surface); border-radius: 16px; padding: 10px 14px; font: inherit; color: var(--text); cursor: pointer; }
+.rt-lib .grow { display: flex; flex-direction: column; min-width: 0; }
+.rt-lib small { font-size: 11.5px; color: #8a7a6c; font-weight: 600; }
+.rt-lib b { font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-lib-s { flex: none; font-size: 12px; color: #7A5714; font-weight: 700; }
