@@ -640,7 +640,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     {(coffeeObj || kind !== 'ref') && <div className="bp-sec rk-box">
       <small className="rk-lb">وش تبي في الكوب؟</small>
-      <div className="rk-chips" role="radiogroup" aria-label="المذاق">
+      <div className="rk-chips fade-x" role="radiogroup" aria-label="المذاق">
         {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={goal === g} onClick={() => { if (goal !== g) pickTaste(g); }}>{l}</button>)}
       </div>
       <div className="bp-seg3" role="radiogroup" aria-label="القوة">
@@ -708,7 +708,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (saveOnly) return (<>
     <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
     <div className="bp-sec bp-first">
-      <div className="coffee-strip bp-cofs" role="radiogroup" aria-label="المحصول" ref={stripRef}>
+      <div className="coffee-strip bp-cofs fade-x" role="radiogroup" aria-label="المحصول" ref={stripRef}>
         {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => chooseCoffee(cf.id)}>
           <Thumb c={cf} size="xs" /><span dir="auto">{baseName(cf.name)}</span>
           <small className="bp-cof-o">{o ? <><Flag code={o.code} size={14} /><em>{o.ar}</em></> : cf.country?.trim() ? <em>{cf.country.trim()}</em> : null}</small></button>; })}

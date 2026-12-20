@@ -123,7 +123,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
   const onScroll = () => { const el = rail.current; if (!el) return; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setAt(Math.min(items.length - 1, Math.round(Math.abs(el.scrollLeft) / (w + 12)))); };
   return <>
     <div className="h-lbl">يوميات البيت</div>
-    <div className="jr" ref={rail} onScroll={onScroll} data-noswipe>
+    <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
       {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
         const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
         const note = t?.note?.trim();

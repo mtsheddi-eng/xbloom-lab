@@ -168,7 +168,7 @@ export function SettingsScreen() {
       {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span><span className="tag">{m.role === 'owner' ? 'منشئ المنزل' : 'عضو'}</span></div>)}
       {d.isOwner && !full && <>
         <button className="btn primary block" disabled={busy} onClick={makeInvite}>إرسال رابط دعوة</button>
-        {inviteUrl && <div className="stack"><pre className="code">{inviteUrl}</pre>
+        {inviteUrl && <div className="stack"><pre className="code fade-x">{inviteUrl}</pre>
           <div className="row"><button className="btn sm grow" onClick={async () => { await copyText(inviteUrl); toast('تم النسخ'); }}>نسخ</button><button className="btn sm ghost grow" onClick={revoke}>إلغاء الدعوة</button></div></div>}
         <p className="muted small" style={{ margin: 0 }}>الرابط لمرة وحدة، وينتهي بعد 3 أيام. إنشاء رابط جديد يلغي السابق.</p>
       </>}

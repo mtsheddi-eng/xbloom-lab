@@ -2135,3 +2135,7 @@ body.wz-pre .wz-dock { --dock-b: calc(env(safe-area-inset-bottom) + 18px); botto
 .mw .dk-h small { font-weight: 600; }
 .bp-paste textarea { font-weight: 500; }
 .link-btn { --hy: 6px; }
+
+/* every sideways row dissolves at an edge only while there is more to scroll that way (same 28px on both sides; set by ui/fadeX.ts) */
+.fade-x { --fw: 28px; --ms: 1; --me: 1; -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--me)) 0, #000 var(--fw), #000 calc(100% - var(--fw)), rgba(0, 0, 0, var(--ms)) 100%); mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--me)) 0, #000 var(--fw), #000 calc(100% - var(--fw)), rgba(0, 0, 0, var(--ms)) 100%); }
+.fade-x[data-fx~="e"] { --me: 0; } .fade-x[data-fx~="s"] { --ms: 0; }

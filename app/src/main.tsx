@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { machine } from './machine/store';
 import './styles.css';
+import { initFadeX } from './ui/fadeX';
 
 // Updates never reload the app under the user's fingers (an open form would be lost):
 // a new version is applied when the app goes to the background, or when the user taps «تحديث».
@@ -25,5 +26,6 @@ document.addEventListener('visibilitychange', () => { if (pending && document.vi
 // All four font weights are loaded BEFORE the first screen: otherwise a weight used for the first time on a page (Medium on «حضّر») arrives late and the text jumps from the system font.
 const faces = ['400', '500', '600', '800'].map(w => document.fonts.load(`${w} 16px "Thmanyah Sans"`, 'عربي Ab').catch(() => undefined));
 void Promise.race([Promise.all(faces), new Promise(r => setTimeout(r, 1500))]).then(() => {
+  initFadeX();
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 });

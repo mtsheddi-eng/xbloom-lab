@@ -142,7 +142,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
           {step(s?.readback?.allMatch, 'مطابقة كل الإعدادات بعد الإرسال', s?.readback ? `${s.readback.rows.filter(r => r.ok).length} من ${s.readback.rows.length} حقل مطابق` : undefined)}
           {step(s?.share?.ok, 'رابط الوصفة يعمل', s?.share ? (s.share.official ? 'رابط مشاركة رسمي من xBloom' : 'رابط مشاركة مبني من رقم الوصفة') : undefined)}
           {s?.readback?.rows && s.readback.rows.length > 0 && <details className="more"><summary><I.Chevron size={18} />جدول التوافق</summary>
-            <div className="table-wrap"><table className="pours"><thead><tr><th>الحقل</th><th>أرسلنا</th><th>في xBloom</th><th></th></tr></thead>
+            <div className="table-wrap fade-x"><table className="pours"><thead><tr><th>الحقل</th><th>أرسلنا</th><th>في xBloom</th><th></th></tr></thead>
               <tbody>{s.readback.rows.map(r => <tr key={r.field}><td style={{ textAlign: 'right' }}>{fieldAr(r.field)}</td><td className="num">{String(r.sent)}</td><td className="num">{String(r.stored ?? '—')}</td><td style={{ color: r.ok ? 'var(--ok)' : 'var(--danger)' }}>{r.ok ? <I.Check size={16} /> : <I.Close size={16} />}</td></tr>)}</tbody></table></div>
           </details>}
           {s?.share?.url && <a className="btn block" href={s.share.url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />افتح وصفة الاختبار في xBloom</a>}

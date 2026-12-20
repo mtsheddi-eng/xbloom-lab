@@ -95,7 +95,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft }: { init: Crea
         <button type="button" className="m-hot" role="radio" aria-checked={!iced} onClick={() => set({ mode: 'hot' })}>حار</button>
         <button type="button" className="m-cold" role="radio" aria-checked={iced} onClick={() => set({ mode: 'iced' })}>بارد</button>
       </div>
-      <div className="rk-chips" role="radiogroup" aria-label="المذاق">
+      <div className="rk-chips fade-x" role="radiogroup" aria-label="المذاق">
         {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={draft.goal === g} onClick={() => set({ goal: g })}>{l}</button>)}
       </div>
       <button type="button" className={`rk-qty${edit ? ' open' : ''}`} aria-expanded={edit} onClick={() => setEdit(x => !x)}>

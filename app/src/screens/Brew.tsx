@@ -364,7 +364,7 @@ function PrepHead({ P, title, orig, coffee, w, redo }: { P: RecipeParams; title:
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
       <div className="ph-n"><small>يلا نبدأ نجهّز<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? 'بارد' : 'حار'}</span></small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div>
     </div>
-    <div className="ph-tags">
+    <div className="ph-tags fade-x">
       {tag('beans', 'البن', P.doseG)}
       <span className="ph-tag">الماء <bdi dir="ltr">{P.brewWaterMl} ml</bdi></span>
       {iced && P.iceG > 0 && tag('ice', 'ثلج', P.iceG)}
