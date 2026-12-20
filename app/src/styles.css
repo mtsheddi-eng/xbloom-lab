@@ -2037,3 +2037,7 @@ h2 span.rk-orig.h2s { color: #7A5714; font-size: 12.5px; font-weight: 700; }
 .rr-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rr-t b { min-width: 0; flex: 0 1 auto; }
 .rr-t .rk-orig { flex: none; }
+.bp-src { display: grid; gap: 8px; margin-top: 12px; }
+.bp-src > small { font-size: 12.5px; font-weight: 700; color: #8a7a6c; }
+.bp-src .src-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.bp-src .src-opts button { min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; }

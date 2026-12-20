@@ -21,7 +21,7 @@ import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
 import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
-import { isOriginal, sourceOf, sourceWord } from '../domain/source';
+import { isOriginal, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
@@ -108,6 +108,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
   const [pickId, setPickId] = useState<string | null>(S?.pickId ?? null);
   const [nameEdit, setNameEdit] = useState('');
+  const [srcPick, setSrcPick] = useState<SrcKey | null>(null), [origPick, setOrigPick] = useState(false);   // «+ وصفة»: where it came from, and whether it is the roaster's original
   const [iceFill, setIceFill] = useState<number | null>(null);        // ice chosen for a pasted iced recipe that never said its ice (grams, at its own dose)
   const [ov, setOv] = useState<Overrides | null>(null);              // my hand edits for this brew (grind, pours…), kept across amount / strength changes
   const [draft, setDraft] = useState<RecipeParams | null>(null);      // the editor while a value is half-typed
@@ -434,8 +435,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         : { source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text',
             // in the library (from «+ وصفة») a link is kept once; an experiment only remembers where it came from
             ...(pasted!.kind === 'link' && pasted!.url ? { source_url: pasted!.url, source_label: 'xBloom', ...(saveOnly ? { source_url_norm: normalizeUrl(pasted!.url) } : {}) } : {}) };
-    const payload = { coffee_id: coffee || null, tags: [], title, params: np, mode: np.mode, goal, equipment_snapshot: equipment, in_library: !!saveOnly,
-      allow_duplicate: allowDup, change_summary: allowDup ? 'تجربة بنفس إعدادات وصفة موجودة' : null, ...src };
+    const payload = { coffee_id: coffee || null, tags: saveOnly && origPick && coffee ? [ORIGINAL_TAG] : [], title, params: np, mode: np.mode, goal, equipment_snapshot: equipment, in_library: !!saveOnly,
+      allow_duplicate: allowDup, change_summary: allowDup ? 'تجربة بنفس إعدادات وصفة موجودة' : null, ...src, ...(saveOnly && srcPick ? { source_label: SRC_LABEL[srcPick] } : {}) };
     const { data, error } = await supabase.rpc('create_recipe', { p: payload });
     let id = data as string | null;
     if (error) {
@@ -718,6 +719,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     {!coffeeObj && kind === 'ref' && <div className="banner info small bp-sec"><I.Info size={18} /><span>اختر محصولًا ونجهّز لك وصفة مقترحة، أو الصق رابط xBloom أو رد المساعد.</span></div>}
     <div className="bp-sec bp-two"><button type="button" className="bp-import" onClick={() => setImportOpen(true)}><I.Clipboard size={18} />استيراد وصفة</button></div>
     {ownUi}
+    {saveOnly && <div className="bp-card bp-src">
+        <small>من وين الوصفة؟</small>
+        <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={(srcPick ?? (pasted?.kind === 'link' ? 'xbloom' : null)) === k} onClick={() => setSrcPick(srcPick === k ? null : k)}>{SRC_LABEL[k]}</button>)}</div>
+        {coffeeObj && <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
+          <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>}
+      </div>}
     <div className="sticky-cta bp-cta"><button className="btn primary block big bp-go" disabled={busy || !canGo} onClick={onGo}>{busy ? <span className="spinner" /> : <><I.Check size={22} />إنشاء وصفة</>}</button></div>
     <div className="bp-cta-space" aria-hidden />
     {sheets}
