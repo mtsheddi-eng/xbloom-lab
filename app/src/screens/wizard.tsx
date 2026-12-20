@@ -90,15 +90,19 @@ export function CoffeeFlow({ coffees, value, onChange }: { coffees: Coffee[]; va
   useLayoutEffect(() => { center(value, false); paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [coffees.map(c => c.id).join(',')]);
   // chosen from outside (a quick chip): bring it to the middle
   useEffect(() => { if (mine.current !== value) { mine.current = value; center(value, true); } }, [value, center]);
+  const nearest = () => {
+    const el = box.current; if (!el) return '';
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2; let best = '', bd = Infinity;
+    el.querySelectorAll<HTMLElement>('.wz-cf').forEach(c => { const b = c.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - cx); if (dd < bd) { bd = dd; best = c.dataset.id ?? ''; } });
+    return best;
+  };
+  const commit = () => { const best = nearest(); if (best && best !== mine.current) { mine.current = best; onChange(best); } };
   const onScroll = () => {
-    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(paint);
+    cancelAnimationFrame(raf.current);
+    // the card that crosses the middle is chosen right then (frame by frame), not after the strip stops — unless the strip is travelling by itself to a card that was just chosen
+    raf.current = requestAnimationFrame(() => { paint(); if (Date.now() - programmatic.current > 900) commit(); });
     window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(() => {
-      const el = box.current; if (!el) return;
-      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2; let best = '', bd = Infinity;
-      el.querySelectorAll<HTMLElement>('.wz-cf').forEach(c => { const b = c.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - cx); if (dd < bd) { bd = dd; best = c.dataset.id ?? ''; } });
-      if (best && best !== mine.current) { mine.current = best; onChange(best); }
-    }, 110);
+    settle.current = window.setTimeout(commit, 110);   // safety net
   };
   useEffect(() => () => { cancelAnimationFrame(raf.current); window.clearTimeout(settle.current); }, []);
   const idx = Math.max(0, coffees.findIndex(c => c.id === value));

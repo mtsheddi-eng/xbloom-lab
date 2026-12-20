@@ -911,7 +911,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 .wz-cf b { font-size: 16px; line-height: 1.35; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; }
 .wz-cf small { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); min-height: 16px; }
 .wz-cf small em { font-style: normal; }
-.wz-dots { display: flex; justify-content: center; gap: 6px; } .wz-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--sand); transition: width .3s var(--ease), background-color .3s; } .wz-dots i.on { width: 20px; background: var(--primary); }
+.wz-dots { display: flex; justify-content: center; gap: 6px; } .wz-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--sand); transition: width .2s var(--ease), background-color .2s; } .wz-dots i.on { width: 20px; background: var(--primary); }
 .wz-count { text-align: center; font-size: 13px; color: var(--text-2); }
 .wz-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--sand); color: var(--text-2); }
 .wz-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--text); } .wz-search input:focus { outline: none; }
@@ -1508,7 +1508,7 @@ body.wz-pre .app { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .jc-wait { font-size: 12px; font-weight: 800; color: #8C6A2A; background: #F5EBD4; border-radius: 999px; padding: 1px 10px; }
 .jc-again { height: 38px; border: 0; border-radius: 19px; background: #E9ECE1; color: #3F5A36; font: inherit; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; padding: 0 14px; cursor: pointer; }
 .jr-dots { display: flex; gap: 5px; justify-content: center; margin-top: 8px; }
-.jr-dots i { width: 6px; height: 6px; border-radius: 3px; background: #DCD1BF; transition: width .3s var(--ease), background-color .3s; } .jr-dots i.on { width: 18px; background: var(--primary); }
+.jr-dots i { width: 6px; height: 6px; border-radius: 3px; background: #DCD1BF; transition: width .2s var(--ease), background-color .2s; } .jr-dots i.on { width: 18px; background: var(--primary); }
 .ht-s { display: block; font-size: 12.5px; color: #8a7a6c; font-weight: 600; margin-top: 2px; }
 .ht-btn { height: 40px; border: 0; border-radius: 20px; padding: 0 14px; background: #EFE8DB; color: #6b5d50; font: inherit; font-size: 14px; font-weight: 800; flex: none; cursor: pointer; }
 .ht-btn.ok { background: var(--primary); color: #fff; padding: 0 16px; }
