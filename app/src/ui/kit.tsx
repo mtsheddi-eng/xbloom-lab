@@ -184,3 +184,10 @@ export function ModeSwitch({ value, onChange, size = 'm', label = 'حار أو �
     <button type="button" role="radio" aria-checked={value === 'iced'} className={`c${value === 'iced' ? ' on' : ''}`} onClick={() => onChange('iced')}><I.Snow size={18} />{ICED_W}</button>
   </div>;
 }
+
+/** Verdict as three stars (great 3 · ok 2 · needs_work 1) — the one way ratings are drawn everywhere */
+export function Stars({ verdict, size = 13 }: { verdict: 'great' | 'ok' | 'needs_work'; size?: number }) {
+  const n = ({ great: 3, ok: 2, needs_work: 1 } as const)[verdict];
+  const label = ({ great: 'ممتازة', ok: 'جيدة', needs_work: 'تحتاج تعديل' } as const)[verdict];
+  return <span className="mw-st" role="img" aria-label={label}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
+}

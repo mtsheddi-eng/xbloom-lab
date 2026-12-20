@@ -388,14 +388,14 @@ export function CoffeeDetail({ id }: { id: string }) {
     <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>
     <p className="small muted center" style={{ margin: '6px 0 0' }}>{d.prefs.lastBrew?.[c.id] ? 'بآخر اختياراتك لهذا المحصول' : best ? <>بوصفة «{best.recipe.title.split(/\s+[—–-]\s+/).slice(-1)[0]}» · {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
 
-    <div className="section-t">الوصفات <button className="link-btn" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة جديدة</button></div>
+    <div className="section-t">الوصفات <button className="btn soft sm hd-add" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
       : ranked.map(({ recipe }) => <RecipeCard key={recipe.id} r={recipe} />)}
 
 
     <div className="center" style={{ marginTop: 14 }}>
       {!c.archived_at
-        ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة المحصول؟ تبقى تجاربه ووصفاته محفوظة.') && run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة المحصول</button>
+        ? <button className="link-btn arch" onClick={() => confirm('أرشفة المحصول؟ تبقى تجاربه ووصفاته محفوظة.') && run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة المحصول</button>
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
     </div>
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />

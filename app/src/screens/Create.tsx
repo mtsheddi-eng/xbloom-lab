@@ -12,7 +12,8 @@ import { contrast, type Creation } from '../domain/create';
 import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 import { Stepper, TASTE_TILES } from './BrewBits';
-import { ModeSwitch } from '../ui/kit';
+import { ModeSwitch, Stars } from '../ui/kit';
+import { VERDICT_AR } from '../lib/insights';
 
 export type CreateDraft = { mode: 'hot' | 'iced'; doseG: number; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number };
 
@@ -47,6 +48,11 @@ export function tagVs(p: RecipeParams, base: RecipeParams | undefined): TagK | n
 const poursWord = (n: number) => arCount(n, POURS);
 
 /** one recipe card, the same on «وصفاتنا» and «ابتكر لي»: name (+ ✓ when chosen) and hot/cold, a small word on the corner, why, and the numbers with ⓘ */
+function RateWhy({ why, kind }: { why: string; kind: string }) {
+  const hit = (Object.entries(VERDICT_AR) as ['great' | 'ok' | 'needs_work', string][]).find(([, w]) => kind === 'rate' && why.endsWith(w));
+  if (!hit) return <span dir="auto">{why}</span>;
+  return <><span dir="auto">{why.slice(0, why.length - hit[1].length).trim()}</span><Stars verdict={hit[0]} /></>;
+}
 export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, onPick, onInfo, infoOpen, i = 0, children }: {
   name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; src?: string; orig?: boolean;
   onPick: () => void; onInfo: () => void; infoOpen?: boolean; i?: number; children?: ReactNode;
@@ -57,8 +63,8 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, on
     <div className="rk-1"><b dir="auto">{name}</b>{sel && <span className="rk-ck" aria-hidden><I.Check size={13} strokeWidth={3.2} /></span>}
       {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
-    {why && <div className={`rk-why ${whyKind}`}>{whyKind === 'rate' && <I.Star size={14} filled />}<span dir="auto">{why}</span></div>}
-    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src"> · {src}</span> : null}</span>
+    {why && <div className={`rk-why ${whyKind}`}><RateWhy why={why} kind={whyKind} /></div>}
+    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src">{src}</span> : null}</span>
       <button type="button" className={`rk-i${infoOpen ? ' on' : ''}`} aria-label="تفاصيل الوصفة" aria-expanded={infoOpen} onClick={e => { e.stopPropagation(); onInfo(); }}><I.Info size={19} /></button></div>
     {children}
   </div>;

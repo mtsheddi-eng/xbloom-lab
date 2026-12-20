@@ -2317,3 +2317,14 @@ h1, h2, h3 { font-weight: 700; }
 #root .ms button.on, #root .lc-2 em, #root .jc-wn em, #root .rk-m, #root .rd-sum .mode-tag, #root .ph-mode { font-weight: 700; }
 #root bdi { font-weight: inherit; }
 #root .tc-info b { font-weight: 700; }
+
+/* ratings as stars, one-line recipe facts, links, page titles */
+.lc-v { display: inline-flex; align-items: center; gap: 6px; }
+.rk-why.rate { display: flex; align-items: center; gap: 8px; }
+.rk-n > span { white-space: normal; overflow: visible; text-overflow: clip; }
+.rk-src { display: block; margin-top: 2px; }
+.link-btn, details.more > summary { font-size: 14px; font-weight: 500; color: var(--primary); }
+.link-btn.arch { color: var(--danger); opacity: .8; }
+h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
+.hh-g h1 { font-size: 26px; }
+.lc-3 > span { display: inline-flex; align-items: center; gap: 6px; }

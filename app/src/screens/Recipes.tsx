@@ -7,7 +7,7 @@ import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, ModeWord, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, Stars, ModeWord, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
@@ -156,7 +156,7 @@ function ExpCard({ b }: { b: Brew }) {
       <div className="lc-3">
         <span>حضّرها {who?.display_name ?? '—'}</span>
         {b.status === 'pending' ? <span className="muted"> · ما تأكد التحضير</span>
-          : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id}> · {pp.display_name} <b className={`v-${t.verdict}`}>{VERDICT_AR[t.verdict]}</b></span>; })}
+          : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id} className="lc-v"> · {pp.display_name} <Stars verdict={t.verdict} /></span>; })}
             {waiting.length > 0 && <span className="muted"> · بانتظار رأي {waiting.map(pp => pp.display_name).join(' و')}</span>}</>}
       </div>
     </div>
@@ -183,7 +183,7 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
         {fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
       <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>}
         {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}{sw && <span className="rk-src"> · {sw}</span>}</div>
-      <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.id === d.uid ? 'أنت' : pp.display_name} <b className={`v-${by[pp.id]!.verdict}`}>{VERDICT_AR[by[pp.id]!.verdict]}</b></span>) : <span className="muted">ما جربتوها بعد</span>}</div>
+      <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.display_name} <Stars verdict={by[pp.id]!.verdict} /></span>) : <span className="muted">ما جربتوها بعد</span>}</div>
       {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
     </div>
   );
@@ -330,7 +330,7 @@ export function ExperimentDetail({ id }: { id: string }) {
           <Avatar p={pp} lg />
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="row" style={{ gap: 8 }}><b>{pp.display_name}</b>
-              <span className={`verdict ${t ? t.verdict : 'none'}`}>{t ? VERDICT_AR[t.verdict] : b.status === 'cancelled' ? 'لم يقيّم' : 'بانتظار التقييم'}</span>
+              {t ? <Stars verdict={t.verdict} size={15} /> : <span className="verdict none">{b.status === 'cancelled' ? 'لم يقيّم' : 'بانتظار التقييم'}</span>}
               <span className="grow" />{pp.id === d.uid && !t && b.status !== 'cancelled' && <button className="btn soft sm" onClick={() => setRate(b)}>قيّمها</button>}</div>
             {t && t.descriptors.length > 0 && <div className="small muted" style={{ marginTop: 4 }}>{t.descriptors.join(' · ')}</div>}
             {t?.note && <blockquote className="xq" dir="auto">{t.note}</blockquote>}
@@ -507,7 +507,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
           <Avatar p={pp} lg />
           <div className="grow">
             <div className="row" style={{ gap: 8 }}><b>{pp.id === d.uid ? 'أنت' : pp.display_name}</b>
-              <span className={`verdict ${t ? t.verdict : 'none'}`}>{t ? VERDICT_AR[t.verdict] : 'لم تُجرّب'}</span></div>
+              {t ? <Stars verdict={t.verdict} size={15} /> : <span className="verdict none">لم تُجرّب</span>}</div>
             {t && (t.descriptors.length > 0 || t.note) && <div className="small muted">{t.descriptors.join('، ')}{t.note ? ` — ${t.note}` : ''}</div>}
           </div>
           {pp.id === d.uid && v && !t && <button className="btn sm" disabled={busy} onClick={ratePast}>جرّبتها؟ قيّمها</button>}
@@ -574,7 +574,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       </div>
     <div className="center stack" style={{ marginTop: 14 }}>
       {!r.archived_at
-        ? <button className="link-btn" style={{ color: 'var(--text-2)' }} onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
+        ? <button className="link-btn arch" onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
         : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
       {canDelete
         ? <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => confirm(deleteWarning()) && run(async () => {
