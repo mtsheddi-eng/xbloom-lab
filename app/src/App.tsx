@@ -109,11 +109,11 @@ function Shell() {
     if (!somethingWaits(d, d.uid)) { location.replace(`${location.pathname}${location.search}#/brew`); setLaunch('redirect'); } else setLaunch('done');
   });
 
-  if (!d.ready) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
-  if (d.session && (launch === 'deciding' || (launch === 'redirect' && !(route[0] ?? '').startsWith('brew')))) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
+  if (!d.ready) return <Splash />;
+  if (d.session && (launch === 'deciding' || (launch === 'redirect' && !(route[0] ?? '').startsWith('brew')))) return <Splash />;
   if (!d.session) return <AuthScreen />;
   if (!d.household) {
-    if (!d.loaded) return <div className="app center muted" style={{ paddingTop: '40vh' }}><span className="spinner" /></div>;
+    if (!d.loaded) return <Splash />;
     if (d.loadFailed) return <div className="app center stack" style={{ paddingTop: '28vh', gap: 12, textAlign: 'center' }}>
       <b style={{ fontSize: 20 }}>ما قدرنا نوصل للخادم</b>
       <span className="muted">الواجهة تفتح بدون إنترنت، لكن وصفاتكم ومحاصيلكم ومخزونكم وتسجيل التجارب تحتاج اتصالًا. الاتصال بجهاز xBloom عبر البلوتوث لا يحتاج إنترنت، لكن الوصفات نفسها تُحمَّل من الخادم.</span>
@@ -144,6 +144,7 @@ function Shell() {
   }
 
   return (<>
+    <SplashOut />
     <main className="app">
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
@@ -159,6 +160,19 @@ function Shell() {
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
   </>);
+}
+
+/** The same screen as the one in index.html (logo, same place, same size): from the first pixel until the first page there is ONE opening screen, never a logo followed by a bare spinner. */
+function Splash() {
+  return <div id="splash"><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div>;
+}
+
+/** The opening screen does not vanish: once, at launch, it dissolves over the first page while that page rises underneath (no cream gap between the two). */
+let openingDissolve = true;
+function SplashOut() {
+  const [on, setOn] = useState(() => { const v = openingDissolve; openingDissolve = false; return v; });
+  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 900); return () => clearTimeout(t); }, [on]);
+  return on ? <div id="splash" className="splash-out" aria-hidden onAnimationEnd={() => setOn(false)}><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div> : null;
 }
 
 export default function App() {
