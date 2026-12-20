@@ -116,7 +116,7 @@ function Shell() {
     if (!d.loaded) return <Splash />;
     if (d.loadFailed) return <div className="app center stack" style={{ paddingTop: '28vh', gap: 12, textAlign: 'center' }}>
       <b style={{ fontSize: 20 }}>ما قدرنا نوصل للخادم</b>
-      <span className="muted">الواجهة تفتح بدون إنترنت، لكن وصفاتكم ومحاصيلكم ومخزونكم وتسجيل التجارب تحتاج اتصالًا. الاتصال بجهاز xBloom عبر البلوتوث لا يحتاج إنترنت، لكن الوصفات نفسها تُحمَّل من الخادم.</span>
+      <span className="muted">الواجهة تفتح بدون إنترنت، لكن وصفاتكم ومحاصيلكم وتسجيل التجارب تحتاج اتصالًا. الاتصال بجهاز xBloom عبر البلوتوث لا يحتاج إنترنت، لكن الوصفات نفسها تُحمَّل من الخادم.</span>
       <button className="btn primary" onClick={() => void d.reload()}>أعد المحاولة</button>
     </div>;
     return <OnboardScreen />;

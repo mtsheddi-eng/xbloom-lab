@@ -2139,3 +2139,23 @@ body.wz-pre .wz-dock { --dock-b: calc(env(safe-area-inset-bottom) + 18px); botto
 /* every sideways row dissolves at an edge only while there is more to scroll that way (same 28px on both sides; set by ui/fadeX.ts) */
 .fade-x { --fw: 28px; --ms: 1; --me: 1; -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--me)) 0, #000 var(--fw), #000 calc(100% - var(--fw)), rgba(0, 0, 0, var(--ms)) 100%); mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--me)) 0, #000 var(--fw), #000 calc(100% - var(--fw)), rgba(0, 0, 0, var(--ms)) 100%); }
 .fade-x[data-fx~="e"] { --me: 0; } .fade-x[data-fx~="s"] { --ms: 0; }
+
+/* audit fixes: rail alignment, tap targets, selected-hot contrast */
+.jr { margin-inline: -14px; padding-inline: 14px; scroll-padding-inline: 14px; }
+:where(.bp-step-b,.bp-mini,.btn.sm,.mh-ch,.pc-steps > summary){position:relative}
+:where(.bp-step-b,.bp-mini,.btn.sm){--hy:3px}
+:where(.bp-step-b,.bp-mini,.btn.sm)::after{content:"";position:absolute;inset:calc(-1*var(--hy)) -3px}
+.bp-step-b{--hy:3px}
+.bp-step:not(.compact) .bp-step-v{align-items:center}
+.bp-step:not(.compact) .bp-step-v input{min-height:44px}
+.mh-ch{min-width:44px}
+.rk-i{width:44px;height:44px;margin:-9px -13px -9px -11px}
+.rk-chips{padding-block:5px;margin-block:-5px}
+.rk-chips button{position:relative}
+.rk-chips button::after{content:"";position:absolute;inset:-5px 0}
+.pc-steps > summary{min-height:44px;display:flex;align-items:center;gap:4px}
+.link-btn{min-height:44px}
+.bp-mode.wide .m-hot[aria-checked="true"]{color:#84381B}
+.bp-mode.wide .m-cold[aria-checked="true"]{color:#2C5272}
+.seg button{min-height:44px}
+dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12px}

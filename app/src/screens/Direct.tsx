@@ -78,7 +78,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
           const c = await confirm();
           setExtra(c.status === 'confirmed' ? null
             : c.status === 'already_confirmed' ? null
-            : c.status === 'insufficient' ? 'المخزون أقل من الجرعة، أكّدها من بطاقة «حضّرت؟».'
+            : c.status === 'insufficient' ? 'تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».'
             : 'تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».');
         })();
       }
