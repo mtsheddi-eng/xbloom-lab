@@ -2354,18 +2354,18 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .jc-hd { gap: 10px; align-items: center; }
 .jc-who2 { display: contents; }
 .jc-who2 b { font-size: 16px; font-weight: 500; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jc-who2 small { margin-inline-start: auto; flex: none; font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; line-height: 1; }
+.jc-who2 small { margin-inline-start: auto; flex: none; font-size: 12px; font-weight: 400; color: #7D7266; white-space: nowrap; line-height: 1; }
 .jc-hd .jc-st { margin-inline-start: 0; flex: none; align-items: center; }
 
 /* recipe card: name · coffee on the right, source / ratings on the left — same logic as the journal card */
 .lc-sm { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
 .lc-sm small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-so { flex: none; font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; }
+.lc-so { flex: none; font-size: 12px; font-weight: 400; color: #7D7266; white-space: nowrap; }
 .lc-2s { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
 .lc-am { min-width: 0; white-space: nowrap; }
 .lc-rt { display: flex; align-items: center; gap: 12px; flex: none; }
 .lc-rr { display: inline-flex; align-items: center; gap: 6px; }
-.lc-rr small { font-size: 12px; font-weight: 400; color: #A0968B; }
+.lc-rr small { font-size: 12px; font-weight: 400; color: #7D7266; }
 
 .lc-lf { align-self: flex-start; display: flex; align-items: center; gap: 8px; flex: none; margin-top: 3px; }
 .lc-rr { gap: 5px; }
@@ -2375,8 +2375,8 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .lc-rr .avatar, .lc-rr .avatar-art { width: 20px; height: 20px; }
 .lc-rt { gap: 10px; }
 .lc-2s { flex-wrap: nowrap; }
-.lc-rt .muted { font-size: 13px; font-weight: 400; color: #A0968B; }
-.xc .lc-rt .muted { font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; }
+.lc-rt .muted { font-size: 13px; font-weight: 400; color: #7D7266; }
+.xc .lc-rt .muted { font-size: 12px; font-weight: 400; color: #7D7266; white-space: nowrap; }
 /* the coffee / roaster line always starts on the right, even when it is only an English name */
 .lc-n small { direction: rtl; text-align: right; unicode-bidi: plaintext; }
 .lc-n small { unicode-bidi: isolate; }
@@ -2402,3 +2402,6 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .jc-wn { gap: 6px; }
 .jc.jc2 .jc-wn small { display: flex; align-items: center; gap: 6px; line-height: 1.6; padding-block: 1px; }
 .jc.jc2 .jc-wn small > bdi { line-height: 1.6; }
+/* small screens: the coffee name on «قهوة اليوم» may take two lines (it was cut to one at 26px); recent-row names end with an ellipsis */
+.tc-top.lite .tc-info b, .tc-info b { -webkit-line-clamp: 2; }
+.rr-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
