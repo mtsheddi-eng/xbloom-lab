@@ -253,7 +253,10 @@ function ratingTweak(desc: string[]): Tweak & { notes: string[] } {
   const t = { temp: 0, grind: 0, ratio: 0, bloomPause: 0, notes: [] as string[] };
   const has = (s: string) => desc.includes(s);
   if (has('حامضة بزيادة')) { t.grind -= 2; t.temp += 1; t.notes.push('قلت إنها حامضة بزيادة: طحن أنعم وحرارة +1'); }
-  if (has('مرّة') || has('جفاف')) { t.grind += 2; t.temp -= 1; t.notes.push(`قلت إنها ${has('مرّة') ? 'مرّة' : 'فيها جفاف'}: طحن أخشن وحرارة −1`); }
+  const bitter = has('مرّة') || has('جفاف') || has('تجفّف الفم');
+  if (bitter) { t.grind += 2; t.temp -= 1; t.notes.push(`قلت إنها ${has('مرّة') ? 'مرّة' : 'تجفّف الفم'}: طحن أخشن وحرارة −1`); }
+  // no sweetness alone reads as under-extracted; next to bitter / drying it is over-extracted, which the line above already corrects
+  if (has('ناقصة حلاوة') && !bitter && !has('حامضة بزيادة')) { t.grind -= 1; t.temp += 1; t.notes.push('قلت إنها ناقصة حلاوة: طحن أنعم وحرارة +1'); }
   if (has('خفيفة') || has('نكهات ضعيفة')) { t.ratio -= 0.5; t.grind -= 1; t.notes.push('قلت إنها خفيفة: نسبة أقل وطحن أنعم قليلًا'); }
   if (has('ثقيلة')) { t.ratio += 0.5; t.notes.push('قلت إنها ثقيلة: نسبة أعلى قليلًا'); }
   return t;

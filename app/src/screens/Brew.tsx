@@ -249,7 +249,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
 const tweakLabel = (desc: string[]) =>
   desc.includes('حامضة بزيادة') ? 'طحنة أنعم' : desc.includes('مرّة') || desc.includes('جفاف') ? 'طحنة أخشن' : desc.includes('خفيفة') || desc.includes('نكهات ضعيفة') ? 'نسبة أقل وطحنة أنعم' : desc.includes('ثقيلة') ? 'نسبة أعلى قليلًا' : null;
 const STAR_V = ['needs_work', 'ok', 'great'] as const;
-const LOW_CHIPS = ['حامضة بزيادة', 'مرّة', 'خفيفة', 'ثقيلة'];
+const LOW_CHIPS = ['حامضة بزيادة', 'مرّة', 'تجفّف الفم', 'ناقصة حلاوة', 'خفيفة', 'نكهات ضعيفة', 'ثقيلة'];
 const HIGH_CHIPS = ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'];
 
 /** Personal tasting for a brew: 3 stars = 3 verdicts. One per person per brew; editing changes only my own. */

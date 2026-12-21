@@ -139,7 +139,8 @@ export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Str
 export function learnFrom(descs: string[][]): Learned | null {
   const recent = descs.slice(0, 5);
   const n = (k: string[]) => recent.filter(d => d.some(x => k.includes(x))).length;
-  const sour = n(['حامضة بزيادة']), bitter = n(['مرّة', 'جفاف']), weak = n(['خفيفة', 'نكهات ضعيفة']), heavy = n(['ثقيلة']);
+  const BIT = ['مرّة', 'جفاف', 'تجفّف الفم'];
+  const sour = recent.filter(d => d.includes('حامضة بزيادة') || (d.includes('ناقصة حلاوة') && !d.some(x => BIT.includes(x)))).length, bitter = n(BIT), weak = n(['خفيفة', 'نكهات ضعيفة']), heavy = n(['ثقيلة']);
   const out: Learned = { grind: 0, cupPct: 0, notes: [] };
   if (sour >= 2 && sour > bitter) { out.grind = sour >= 3 ? -2 : -1; out.notes.push('قلت أكثر من مرة إنها حامضة: طحن أنعم'); }
   else if (bitter >= 2 && bitter > sour) { out.grind = bitter >= 3 ? 2 : 1; out.notes.push('قلت أكثر من مرة إنها مرّة: طحن أخشن'); }
