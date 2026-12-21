@@ -2434,3 +2434,9 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .cl-f b, .cl-f small { direction: rtl; text-align: right; }
 .cl-f b { font-size: 16px; font-weight: 700; }
 .cl-f small, .cl-f .ow { font-size: 14px; }
+/* identity card: label then its value on the same line */
+.cl-id { gap: 6px; }
+.cl-f { flex-direction: row; align-items: baseline; gap: 10px; }
+.cl-f i { flex: none; width: 52px; }
+.cl-f > b, .cl-f > small, .cl-f > .ow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-f .ow { align-items: center; }
