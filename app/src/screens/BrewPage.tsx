@@ -22,7 +22,7 @@ import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, useVersion, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
+import { OurRow, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { isOriginal, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
@@ -61,11 +61,9 @@ const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 /** one line of «حضّرها مرة ثانية»: flag, coffee · recipe, hot/cold, dose, when, my stars; the round button opens the prep page straight away */
 function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: string; onOpen: () => void }) {
   const d = useStore();
-  const v = useVersion(r);
   const c = d.coffees.find(x => x.id === r.coffee_id);
   const o = c ? originOf(c) : null;
   const iced = r.mode === 'iced';
-  const dose = v?.params?.doseG;
   const parts = r.title.split(/\s+[—–-]\s+/);
   const name = c ? `${baseName(c.name)}${parts.length > 1 ? ' · ' + parts.slice(1).join(' — ') : ''}` : r.title;
   const t = d.tastings.find(x => x.brew_session_id === brewId && x.user_id === d.uid) ?? (d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined);
@@ -73,7 +71,7 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   return <button type="button" className="rr" onClick={onOpen}>
     {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
     <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b><span className="grow" /><span className="lc-so">{relTime(at)}</span></span>
-      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}
+      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}
         {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
     <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
   </button>;

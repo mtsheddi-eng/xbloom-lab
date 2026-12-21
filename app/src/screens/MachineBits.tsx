@@ -112,7 +112,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
           <div className="sd-c">
             {v.state === 'none'
               ? <span className="sd-none">ضع الكوب على منصة الجهاز</span>
-              : <><div className="sd-v num" dir="ltr">{v.net?.toFixed(1)}<em>g</em></div>{hasT && <div className="sd-t">الهدف <bdi dir="ltr">{target} g</bdi></div>}</>}
+              : <><div className="sd-v num" dir="ltr">{v.net?.toFixed(1)}<em>g</em></div>{hasT && <div className="sd-t"><span>الهدف</span> <bdi dir="ltr">{target} g</bdi></div>}</>}
           </div>
         </div>
         {hint && <span className="sd-hint" aria-live="polite">{hint}</span>}

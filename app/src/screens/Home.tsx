@@ -75,7 +75,6 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
   useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const t = targetFor(d, uid, c.id, mode);
-  const v = t ? d.versions.find(x => x.id === t.current_version_id) : undefined;
   const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
   return <div className="tc">
@@ -92,7 +91,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
     <div className="tc-go">
       <div className="tc-row">
         <ModeSwitch value={mode} onChange={setMode} />
-        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t ? <>{afterDash(t.title)}{v && <> · <bdi dir="ltr">{v.params.doseG} g</bdi></>}</> : 'نبتكر لك وصفة'}</small></button>
+        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t ? <>{afterDash(t.title)}</> : 'نبتكر لك وصفة'}</small></button>
       </div>
     </div>
   </div>;
@@ -128,7 +127,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
             : t ? <div className="jc-v">{VERDICT_AR[t.verdict]}</div>
             : <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
