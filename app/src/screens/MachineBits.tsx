@@ -72,7 +72,9 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   useTick(400, true);
   const s = getSession();
   const [zero, setZero] = useState(0);
-  const v = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
+  const v0 = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
+  // the machine zeroes its scale with the cup on: lifted off, it reads about minus the cup's weight. That is «no cup», not a weight
+  const v = v0.net != null && v0.net < -30 ? { ...v0, state: 'none' as const, net: null, diff: null, status: null } : v0;
   const stale = v.state === 'stale';
   useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
   // a new thing to weigh (beans → ice): the cup was swapped, so the app-side zero starts over

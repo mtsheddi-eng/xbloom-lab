@@ -15,12 +15,12 @@ const WATER_TYPE = 0x4b, COFFEE_TYPE = 0x15, STATUS_TYPE = 0x57, MARKER = 0xc1;
 
 const markerIdx = (d: Uint8Array) => (d.length > 9 && d[9] === MARKER ? 9 : d.indexOf(MARKER, 5));
 
-function scaleGrams(d: Uint8Array, scale: number): number | null {
+function scaleGrams(d: Uint8Array, scale: number, min = 0): number | null {
   const m = markerIdx(d);
   if (m < 0 || m + 5 > d.length) return null;
   const raw = new DataView(d.buffer, d.byteOffset, d.byteLength).getFloat32(m + 1, true);
   const g = raw * scale;
-  if (Number.isNaN(g) || g < 0 || g > 2000) return null; // idle/untared noise is dropped, not shown as a reading
+  if (Number.isNaN(g) || g < min || g > 2000) return null; // idle/untared noise is dropped, not shown as a reading (the cup scale reads below zero when the cup it was zeroed with is lifted off: min lets those through)
   return Math.round(g * 100) / 100;
 }
 
@@ -32,7 +32,7 @@ export function parseNotification(data: Uint8Array | ArrayBuffer): Notif | null 
   const crcOk = d.length >= 4 && crc16Kermit(d.subarray(0, d.length - 2)) === (d[d.length - 2]! | (d[d.length - 1]! << 8)); // informational only
   const base = { type, crcOk, raw: d };
   if (type === WATER_TYPE) return { ...base, kind: 'water', waterG: scaleGrams(d, 0.001) };
-  if (type === COFFEE_TYPE) return { ...base, kind: 'coffee', coffeeG: scaleGrams(d, 1) };
+  if (type === COFFEE_TYPE) return { ...base, kind: 'coffee', coffeeG: scaleGrams(d, 1, -2000) };
   const m = markerIdx(d);
   if (type === STATUS_TYPE && m >= 0 && m + 1 < d.length - 2) {
     const state = d[m + 1];
