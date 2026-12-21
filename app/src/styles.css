@@ -2405,3 +2405,22 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 /* small screens: the coffee name on «قهوة اليوم» may take two lines (it was cut to one at 26px); recent-row names end with an ellipsis */
 .tc-top.lite .tc-info b, .tc-info b { -webkit-line-clamp: 2; }
 .rr-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* recipes: «حار / بارد» stay as chips, every other filter lives in one small menu */
+.fm-row { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; overflow: visible; position: relative; }
+.fm-wrap { position: relative; display: inline-flex; }
+.fbtn { display: inline-flex; align-items: center; gap: 6px; }
+.fbtn.on { background: var(--gold-bg); border-color: #DDBF7A; color: var(--gold-ink); }
+.fm-x { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-end: -6px; border-radius: 50%; }
+.fm-chev { opacity: .6; }
+.fmenu { position: absolute; top: calc(100% + 6px); inset-inline-start: 0; min-width: 200px; z-index: 30; background: var(--surface); border: 1px solid var(--sand); border-radius: 16px; box-shadow: 0 10px 28px -8px rgba(60,50,30,.28); padding: 6px; display: flex; flex-direction: column; }
+.fm-it { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 500; color: var(--text); text-align: start; cursor: pointer; }
+.fm-it:active { background: var(--sand-2, #f0e9dc); }
+.fm-it svg { color: var(--text-2); flex: none; }
+.fm-it .fm-dot { width: 18px; height: 18px; flex: none; }
+.fm-it .fm-ck { margin-inline-start: auto; color: var(--ok); }
+.fm-it[aria-checked="true"] { background: var(--ok-bg); }
+.fm-chev { transform: rotate(-90deg); }
+.fm-row .sep { display: none; }
+.fm-wrap { margin-inline-start: auto; }
+.fmenu { inset-inline-start: auto; inset-inline-end: 0; }

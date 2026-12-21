@@ -1,5 +1,5 @@
 import { arCount, RECIPES, POURS, HOT_W, ICED_W } from '../lib/ar';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
@@ -194,9 +194,19 @@ export function RecipesScreen() {
   const [taste, setTaste] = useState<Taste>('all');
   const [mode, setMode] = useState<'all' | 'hot' | 'iced'>('all');
   const [archived, setArchived] = useState(false);
+  const [fm, setFm] = useState(false);
+  const fmRef = useRef<HTMLSpanElement>(null);
   const [tab, setTab] = useState<'lib' | 'exp'>('lib');   // «وصفاتنا» | «التجارب» (every brew from «حضّر» lands in التجارب first)
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
   const partnerName = d.partner?.display_name;
+  const tasteOpts = ([['fav', 'المفضلة'], ...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]);
+  useEffect(() => {
+    if (!fm) return;
+    const away = (e: Event) => { if (fmRef.current && !fmRef.current.contains(e.target as Node)) setFm(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFm(false); };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [fm]);
 
   const list = useMemo(() => {
     const ql = q.trim();
@@ -240,13 +250,20 @@ export function RecipesScreen() {
     {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
-      {tab === 'lib' && <div className="chips scroll hscroll filters fade-x" role="group" aria-label="الفلاتر">
+      {tab === 'lib' && <div className="chips filters fm-row" role="group" aria-label="الفلاتر">
         <button className="chip hot" aria-pressed={mode === 'hot'} onClick={() => setMode(mode === 'hot' ? 'all' : 'hot')}><I.Flame size={15} />{HOT_W}</button>
         <button className="chip iced" aria-pressed={mode === 'iced'} onClick={() => setMode(mode === 'iced' ? 'all' : 'iced')}><I.Snow size={15} />{ICED_W}</button>
         <span className="sep" aria-hidden />
-        {([['fav', 'المفضلة'], ...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]).map(([k, l]) =>
-          <button key={k} className={`chip ${k === 'fav' ? 'fav' : ''}`} aria-pressed={taste === k} onClick={() => setTaste(taste === k ? 'all' : k)}>
-            {k === 'fav' && <I.Star size={15} filled={taste === 'fav'} />}{k === 'orig' && <I.Seal size={15} />}{l}</button>)}
+        <span className="fm-wrap" ref={fmRef}>
+          <button type="button" className={`chip fbtn${taste !== 'all' ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={fm} onClick={() => setFm(v => !v)}>
+            {taste === 'all' ? <><I.Tune size={16} />تصفية<I.Chevron size={14} className="fm-chev" /></>
+              : <>{tasteOpts.find(o => o[0] === taste)?.[1]}<span className="fm-x" role="button" aria-label="إلغاء التصفية" onClick={e => { e.stopPropagation(); setTaste('all'); setFm(false); }}><I.Close size={14} /></span></>}
+          </button>
+          {fm && <div className="fmenu" role="menu" aria-label="تصفية الوصفات">
+            {tasteOpts.map(([k, l]) => <button key={k} type="button" role="menuitemradio" aria-checked={taste === k} className="fm-it" onClick={() => { setTaste(taste === k ? 'all' : k); setFm(false); }}>
+              {k === 'fav' ? <I.Star size={18} /> : k === 'orig' ? <I.Seal size={18} /> : <span className="fm-dot" />}<span>{l}</span>{taste === k && <I.Check size={16} className="fm-ck" />}</button>)}
+          </div>}
+        </span>
       </div>}
       {tab === 'lib' && filtered && <div className="row between small muted" style={{ margin: '-2px 2px 8px' }}><span>{arCount(list.length, RECIPES)}</span>
         <button className="link-btn" style={{ minHeight: 0, padding: 0, fontSize: 13 }} onClick={() => { setQ(''); setTaste('all'); setMode('all'); }}>مسح الفلاتر</button></div>}
