@@ -39,7 +39,7 @@ export function WzHead({ title, n, onBack, backOff, action, bare }: { title: str
       <StepsBar n={n} />
       {n >= 4 ? <ConnPill /> : <span className="wz-side" aria-hidden />}
     </div>
-    {n === 1 ? <div className="wz-ttl e" key={title}><div className="grow"><small>وش نحضّر اليوم؟</small><h1>{title}</h1></div>{action}</div>
+    {n === 1 ? <div className="wz-ttl e" key={title}><div className="grow"><small>وش ودك تحضّر اليوم</small><h1>{title}</h1></div>{action}</div>
       : !bare && n !== 4 && n !== 2 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }
