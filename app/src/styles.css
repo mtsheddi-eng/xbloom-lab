@@ -2424,3 +2424,13 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .fm-row .sep { display: none; }
 .fm-wrap { margin-inline-start: auto; }
 .fmenu { inset-inline-start: auto; inset-inline-end: 0; }
+
+/* محاصيلنا: identity card — a quiet label over each fact */
+.cl-id { gap: 7px; }
+.cl-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cl-f i { font-style: normal; font-size: 12px; font-weight: 400; color: #7D7266; line-height: 1.4; }
+.cl-f small, .cl-f .ow { font-size: 14px; color: var(--text); font-weight: 500; line-height: 1.5; }
+.cl-f b { line-height: 1.5; }
+.cl-f b, .cl-f small { direction: rtl; text-align: right; }
+.cl-f b { font-size: 16px; font-weight: 700; }
+.cl-f small, .cl-f .ow { font-size: 14px; }

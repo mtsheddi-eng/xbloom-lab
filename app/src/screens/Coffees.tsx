@@ -76,10 +76,10 @@ export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void
   return (
     <button className="cl" onClick={onClick ?? (() => go(`coffee/${c.id}`))}>
       <BagFrame c={c} w={58} h={68} />
-      <span className="cl-t">
-        <b dir="auto">{baseName(c.name)}</b>
-        <OriginWords c={c} size={16} short />
-        {c.roaster?.trim() && <small dir="auto">{c.roaster.trim()}</small>}
+      <span className="cl-t cl-id">
+        <span className="cl-f"><i>المحصول</i><b dir="auto">{baseName(c.name)}</b></span>
+        <span className="cl-f"><i>الدولة</i><OriginWords c={c} size={16} short /></span>
+        {c.roaster?.trim() && <span className="cl-f"><i>المحمصة</i><small dir="auto">{c.roaster.trim()}</small></span>}
       </span>
       <I.Chevron size={18} className="go" />
     </button>

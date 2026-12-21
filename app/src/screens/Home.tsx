@@ -103,11 +103,12 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
   const d = useStore();
   const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
     const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
-    const c = r.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
+    const cid = r.coffee_id ?? d.lots.find(l => l.id === b.lot_id)?.coffee_id;
+    const c = cid ? d.coffees.find(x => x.id === cid) : undefined;
     const v = d.versions.find(x => x.id === b.recipe_version_id);
     const t = d.tastings.find(x => x.brew_session_id === b.id && x.user_id === b.created_by);
     return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, t }];
-  }), [d.brews, d.recipes, d.coffees, d.versions, d.tastings]);
+  }), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings]);
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [full, setFull] = useState<{ who: string; text: string } | null>(null);
@@ -127,7 +128,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
             : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
             : <div className="jc-v">ننتظر رأي {p?.display_name ?? 'الثاني'}</div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn && big !== cn ? <><bdi dir="auto">{cn}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
