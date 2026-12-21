@@ -5,13 +5,13 @@ import { hiddenRatings } from './rateHide';
 const REMIND_MIN = 18;          // the rating reminder shows 18 minutes after the brew (time to taste it)
 const RATE_FOR_H = 24;          // and goes away by itself after a day: a rating from yesterday is not a fair one
 
-/** my brews waiting for my rating: 18 min to 24 h old, not rated, not dismissed with ✕ */
+/** my brews waiting for a rating: 18 min to 24 h old, not rated by anyone (either of us may drink and rate a cup), not dismissed with ✕ */
 export function toRate(d: Data, uid: string) {
   const now = Date.now(), hidden = hiddenRatings();
   return d.brews.filter(b => b.status === 'brewed' && b.created_by === uid
     && now - new Date(b.created_at).getTime() >= REMIND_MIN * 60000
     && now - new Date(b.confirmed_at ?? b.created_at).getTime() < RATE_FOR_H * 3600000
-    && !d.tastings.some(t => t.brew_session_id === b.id && t.user_id === uid) && !hidden.includes(b.id))
+    && !d.tastings.some(t => t.brew_session_id === b.id) && !hidden.includes(b.id))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
