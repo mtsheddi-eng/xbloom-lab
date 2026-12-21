@@ -84,7 +84,7 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
     if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
     if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
     if (lot && lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
-    return { coffee: c, reason: reasons.join(' · ') || 'متوفرة في البيت', score };
+    return { coffee: c, reason: reasons.join(' · ') || '', score };
   }).filter(Boolean) as { coffee: Coffee; reason: string; score: number }[];
   scored.sort((a, b) => b.score - a.score);
   if (!scored.length) return null;
