@@ -1,4 +1,4 @@
-import { HOT_W, ICED_W, processAr } from '../lib/ar';
+import { HOT_W, ICED_W } from '../lib/ar';
 import { kashida } from '../ui/kashida';
 import { isOriginal } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { useSignedUrl } from '../lib/photos';
 import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
+import { greetingAt } from '../domain/dayPart';
 
 const PUSH_SNOOZE = 'xbl-push-snooze';
 
@@ -84,7 +85,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
       <div className="tc-info">
         <span className="tc-eb">قهوة اليوم</span>
         <b dir="auto">{baseName(c.name)}</b>
-        {(o || processAr(c.process) || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{processAr(c.process) || o?.ar || c.country?.trim() || ''}{c.roaster?.trim() ? <>{(c.process?.trim() || o?.ar || c.country?.trim()) ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
+        {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{o?.ar || c.country?.trim() || ''}{c.roaster?.trim() ? <>{(o?.ar || c.country?.trim()) ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
         {why && <span className="tc-why2"><I.Check size={13} strokeWidth={2.8} />{why}</span>}
       </div>
     </div>
@@ -116,7 +117,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
     <div className="h-lbl">يوميات قهوتنا</div>
     <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
       {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
-        const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn && rn !== cn ? rn : cn || r.title;
+        const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn || r.title;
         const note = t?.note?.trim();
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
         return <div key={b.id} className="jc jc2">
@@ -126,7 +127,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
             : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
             : <div className="jc-v">ننتظر رأي {p?.display_name ?? 'الثاني'}</div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn && big !== cn ? <>{cn} · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn && big !== cn ? <><bdi dir="auto">{cn}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
@@ -145,12 +146,12 @@ export function HomeScreen() {
   const pending = pendingMine(d, uid);
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
-  const hr = new Date().getHours(), morning = hr >= 4 && hr < 12;
+  const gr = greetingAt();
   const day = new Date().toLocaleDateString('ar', { weekday: 'long' });
 
   return (<>
     <div className="hh">
-      <div className="hh-g"><small>{morning ? 'صباح الخير' : 'مساء الخير'} · {day}{morning ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1></div>
+      <div className="hh-g"><small>{gr.word} · {day}{gr.sun ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1></div>
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}

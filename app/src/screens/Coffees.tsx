@@ -2,7 +2,7 @@ import { processAr } from '../lib/ar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { rankRecipesForCoffee, relTime, VERDICT_AR } from '../lib/insights';
+import { rankRecipesForCoffee, relTime } from '../lib/insights';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
@@ -26,9 +26,9 @@ export function BagFrame({ c, w, h }: { c: Coffee; w: number; h: number }) {
 }
 
 /** «إثيوبيا · مغسولة · غوجي» with a round flag */
-function OriginWords({ c, size = 20 }: { c: Coffee; size?: number }) {
+function OriginWords({ c, size = 20, short }: { c: Coffee; size?: number; short?: boolean }) {
   const o = originOf(c);
-  const words = [o?.ar ?? c.country?.trim(), processAr(c.process), c.region?.trim()].filter(Boolean);
+  const words = short ? [o?.ar ?? c.country?.trim()].filter(Boolean) : [o?.ar ?? c.country?.trim(), processAr(c.process), c.region?.trim()].filter(Boolean);
   return <span className="ow">{o && <Flag code={o.code} size={size} />}{words.length ? words.map((w, i) => <span key={i}>{i > 0 && ' · '}<bdi>{w}</bdi></span>) : <span className="muted">المنشأ غير محدد</span>}</span>;
 }
 
@@ -73,18 +73,13 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
 }
 
 export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void }) {
-  const d = useStore();
-  // the last cup of it, and how the one who brewed it found it
-  const last = d.brews.filter(b => b.status === 'brewed' && d.recipes.find(r => r.id === b.recipe_id)?.coffee_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  const t = last ? d.tastings.find(x => x.brew_session_id === last.id && x.user_id === last.created_by) : undefined;
   return (
     <button className="cl" onClick={onClick ?? (() => go(`coffee/${c.id}`))}>
       <BagFrame c={c} w={58} h={68} />
       <span className="cl-t">
         <b dir="auto">{baseName(c.name)}</b>
-        <OriginWords c={c} size={16} />
+        <OriginWords c={c} size={16} short />
         {c.roaster?.trim() && <small dir="auto">{c.roaster.trim()}</small>}
-        <em>{last ? <>آخر تحضير {relTime(last.created_at)}{t && <> · <span className={`v-${t.verdict}`}>{VERDICT_AR[t.verdict]}</span></>}</> : 'ما حضّرتوه بعد'}</em>
       </span>
       <I.Chevron size={18} className="go" />
     </button>
