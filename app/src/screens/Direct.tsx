@@ -36,7 +36,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   const rinseCfg = sanitizeRinse(d.prefs.rinse);
   const [rinsing, setRinsing] = useState(false);
   const [rinsed, setRinsed] = useState(false);
-  // prep, in order: beans → ice (iced only) → rinse. Each weight is confirmed on its own (or skipped); the rinse is offered by default
+  // prep, in order: beans → rinse → ice (iced only: the rinse empties the cup, so the ice goes in after it). Each weight is confirmed on its own (or skipped); the rinse is offered by default
   type W = 'beans' | 'ice' | 'rinse';
   const [wt, setWt] = useState<{ beans?: number | 'skip'; ice?: number | 'skip' }>({});
   const [rinseSkip, setRinseSkip] = useState(false);
@@ -132,7 +132,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   };
 
   const needIce = P.mode === 'iced' && P.iceG > 0;
-  const order: W[] = needIce ? ['beans', 'ice', 'rinse'] : ['beans', 'rinse'];
+  const order: W[] = needIce ? ['beans', 'rinse', 'ice'] : ['beans', 'rinse'];
   const isDone = (k: W) => k === 'rinse' ? rinsed || rinseSkip : wt[k] !== undefined;
   const active: W | null = order.find(k => !isDone(k)) ?? null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
