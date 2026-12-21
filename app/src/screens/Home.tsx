@@ -84,7 +84,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
       <div className="tc-info">
         <span className="tc-eb">قهوة اليوم</span>
         <b dir="auto">{baseName(c.name)}</b>
-        {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{o?.ar || c.country?.trim() || ''}{c.roaster?.trim() ? <>{(o?.ar || c.country?.trim()) ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
+        {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{o ? '' : c.country?.trim() ?? ''}{c.roaster?.trim() ? <>{!o && c.country?.trim() ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
         {why && <span className="tc-why2"><I.Check size={13} strokeWidth={2.8} />{why}</span>}
       </div>
     </div>
