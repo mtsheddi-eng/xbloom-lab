@@ -1,5 +1,6 @@
 import { HOT_W, ICED_W } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { NavBook } from '../ui/navIcons';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
 import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
@@ -18,7 +19,6 @@ import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type Im
 import { ModeSwitch, Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
-import { NavBook } from '../ui/navIcons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
@@ -142,7 +142,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
-  const [way, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(initialWay ?? null);   // the method card shown big (null: the natural one); «قهوة اليوم» without a recipe of that way opens on «ابتكر لي»
+  const [, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(initialWay ?? null);   // the method card shown big (null: the natural one); «قهوة اليوم» without a recipe of that way opens on «ابتكر لي»
   const wayFor = useRef(coffee);
   useEffect(() => { if (wayFor.current !== coffee) { wayFor.current = coffee; setWay(null); } }, [coffee]);   // another coffee starts again from its natural way
   const [coffeeQ, setCoffeeQ] = useState('');
@@ -731,7 +731,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── the wizard ─────
   const inPre = !!sheet && !!sheetRec && !!sheetVer && !!sheetP;
-  const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'ابتكر لي وصفة' : step === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة';
+  const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : step === 'own' ? 'بجهزها بنفسي' : 'وصفة خارجية';
   const n = inPre ? 4 : step === 'cof' ? 1 : step === 'method' ? 2 : 3;
   // a shortcut that opened the wizard part-way (a recipe / «حضّرها» from home or a coffee, «ابتكر لي» from home) goes back to where it came from,
   // never through wizard steps the person did not walk through
@@ -764,18 +764,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         </>)}
 
       {!inPre && step === 'method' && (() => {
-        const big = way && !(way === 'ours' && !ours.length) ? way : ours.length ? 'ours' : 'lab';   // no recipes for this coffee → «ابتكر لي» is always the big one
         const o = coffeeObj ? originOf(coffeeObj) : null;
-        const go2 = <I.Chevron size={18} strokeWidth={2.4} />;
-        const STARS = { great: 3, ok: 2, needs_work: 1 } as const;
         const ownGo = () => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); };
-        const pref = prefFor(d.prefs, brewMode);
-        const TILES: Record<'ours' | 'lab' | 'own' | 'imp', { icon: ReactNode; label: string }> = {
-          ours: { icon: <NavBook h={24} />, label: 'وصفاتنا' },
-          lab: { icon: <I.Flask size={24} />, label: 'ابتكر لي' },
-          own: { icon: <I.Tune size={24} />, label: 'بنفسي' },
-          imp: { icon: <I.Clipboard size={24} />, label: 'استيراد' },
-        };
         return <>
           {coffeeObj && <div className="ph mh">
             <div className="ph-t">
@@ -785,52 +775,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
               <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
             </div>
           </div>}
-          <div key={big} className={`dk-card mw mw-${big}`}>
-            <div className="dk-top">
-              <span className="dk-ic" aria-hidden>{big === 'ours' ? <NavBook h={26} /> : big === 'lab' ? <I.Flask size={26} /> : big === 'own' ? <I.Tune size={26} /> : <I.Clipboard size={26} />}</span>
-              <div className="dk-h"><b>{big === 'ours' ? 'وصفاتنا' : big === 'lab' ? 'ابتكر لي وصفة' : big === 'own' ? 'اصنع وصفتك بنفسك' : 'استيراد وصفة'}</b>
-                {big === 'imp' && <small>رابط xBloom أو رد المساعد</small>}</div>
-            </div>
-            <div className="dk-body mw-b">
-              {big === 'ours' && <>
-                {ours.length > 0 && <div className="mw-rows">{ours.slice(0, 2).map(({ recipe: r }) => { const t = d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined, n = t ? STARS[t.verdict] : 0;
-                  const dose = d.versions.find(v => v.id === r.current_version_id)?.params?.doseG;
-                  return <button key={r.id} type="button" className="mw-row rr" onClick={() => { choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); }}>
-                    <span className="rr-g"><span className="rr-t"><b dir="auto">{shortTitle(r.title)}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span>
-                      <small><span className={`ph-mode ${r.mode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(r.mode ?? 'hot')}</span>{dose != null && <bdi dir="ltr">{dose} g</bdi>}
-                        {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
-                  </button>; })}</div>}
-                {!ours.length && <p className="dk-p">ما عندكم وصفات لهذا المحصول بعد.</p>}
-                <button type="button" className="mw-go" disabled={!ours.length} onClick={() => push('recipes')}>{ours.length > 2 ? 'كل وصفاتنا' : 'اختر من وصفاتنا'}{go2}</button>
-              </>}
-              {big === 'lab' && <>
-                <p className="dk-p">المختبر يقرأ المحصول (الدولة، المعالجة، التحميص) ويبني لك وصفة تبدأ فيها.</p>
-                <button type="button" className="mw-go" onClick={() => push('lab')}>ابتكرها لي{go2}</button>
-              </>}
-              {big === 'own' && <>
-                <p className="dk-p">تضبط البن والماء، والقوة والطعم، والصبات والطحنة.</p>
-                <div className="mw-tags"><span className={`ph-mode ${brewMode === 'iced' ? 'cold' : 'hot'}`}>{modeWord(brewMode)}</span>
-                  <span className="ph-tag">البن <bdi dir="ltr">{pref.doseG} g</bdi></span>
-                  <span className="ph-tag">{brewMode === 'iced' ? 'الكوب' : 'الماء'} <bdi dir="ltr">{pref.cupMl} ml</bdi></span></div>
-                <button type="button" className="mw-go" onClick={ownGo}>خلنا نبدأ{go2}</button>
-              </>}
-              {big === 'imp' && <>
-                {importUi}
-                {pasted && (pasted.kind === 'link' || pasted.kind === 'reply')
-                  ? <button type="button" className="mw-go" disabled={busy} onClick={() => { if (canGo) onGo(); else push('own'); }}>{busy ? <span className="spinner" /> : canGo ? 'التالي' : 'أكمل التفاصيل'}{go2}</button>
-                  : <button type="button" className="mw-go" disabled>استيراد</button>}
-              </>}
-            </div>
+          <div className="mt-grid" role="list">
+            <MethodTile k="ours" off={!ours.length} title="وصفاتنا" sub="اختر من وصفاتك الجاهزة" icon={<NavBook h={42} />} onClick={() => push('recipes')} onOff={() => toast('ما عندكم وصفات لهذا المحصول بعد', 'info')} />
+            <MethodTile k="lab" title="معمل الابتكار" sub="التطبيق يبتكر لك وصفة" icon={<LabIc />} onClick={() => push('lab')} />
+            <MethodTile k="own" title="بجهزها بنفسي" sub="كل الخيارات على ذوقك" icon={<span className="mt-self" aria-hidden />} onClick={ownGo} />
+            <MethodTile k="imp" title="وصفة خارجية" sub="ألصق رابطها هنا" icon={<LinkIc />} onClick={() => push('imp')} />
           </div>
-          <div className="mw-tiles">{(['ours', 'lab', 'own', 'imp'] as const).filter(k => k !== big).map(k =>
-            <button key={k} type="button" className={`mw-t mw-${k}${k === 'ours' && !ours.length ? ' off' : ''}`} aria-disabled={k === 'ours' && !ours.length} onClick={() => { if (k === 'ours' && !ours.length) { toast('لا يوجد وصفات', 'info'); return; } setWay(k); }}>
-              <span className="dk-ic" aria-hidden>{TILES[k].icon}</span><b>{TILES[k].label}</b></button>)}</div>
           <div className="wz-pad" aria-hidden />
         </>;
       })()}
 
       {!inPre && step === 'recipes' && <>
-        {coffeeHead('اختر من وصفاتنا')}
+        {coffeeHead('وصفاتنا')}
         {ours.length > 3 && ours.some(x => x.recipe.mode === 'iced') && ours.some(x => x.recipe.mode !== 'iced') && <div className={`wz-seg wz-mode is-${recFilter}`} role="radiogroup" aria-label="النوع" style={{ ['--n' as string]: 3, ['--k' as string]: recFilter === 'all' ? 0 : recFilter === 'hot' ? 1 : 2 }}>
           <i aria-hidden />{([['all', 'الكل'], ['hot', HOT_W], ['iced', ICED_W]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={recFilter === k} className={k === 'hot' ? 'h' : k === 'iced' ? 'c' : ''} onClick={() => setRecFilter(k)}>{k === 'hot' ? <I.Flame size={16} /> : k === 'iced' ? <I.Snow size={16} /> : null}{l}</button>)}</div>}
         {recipeCards}
@@ -839,19 +795,19 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
 
       {!inPre && step === 'lab' && coffeeObj && <>
-        {coffeeHead('ابتكر لي')}
+        {coffeeHead('معمل الابتكار')}
         <CreatePanel init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; setPicking(null); setPickKind(null); }} make={o => createFor(d, coffeeObj.id, o)} onUse={chooseCreated} picked={picking} autoPick={false} />
         <div className="wz-pad" aria-hidden />
       </>}
 
       {!inPre && step === 'own' && <>
-        {coffeeObj ? coffeeHead('بنفسي') : whoRow}
+        {coffeeObj ? coffeeHead('بجهزها بنفسي') : whoRow}
         {ownUi}
         <div className="wz-pad" aria-hidden />
       </>}
 
       {!inPre && step === 'imp' && <>
-        {coffeeObj ? coffeeHead('استيراد') : whoRow}
+        {coffeeObj ? coffeeHead('وصفة خارجية') : whoRow}
         {importUi}
         <div className="wz-pad" aria-hidden />
       </>}
@@ -864,4 +820,22 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       : <Cta label="أكمل التفاصيل" onClick={() => push('own')} />}</Dock>}
     {sheets}
   </>);
+}
+
+/** the xBloom Lab logo, traced from the original artwork as one-colour vector */
+function LabIc() {
+  return <svg width="50" height="50" viewBox="0 0 888 881" fill="currentColor" fillRule="evenodd" aria-hidden><path d="M250.0 878.3C169.1 872.6 121.8 810.6 137.6 731.3C142.7 705.4 151.0 686.9 193.2 607.2C215.9 564.2 269.6 464.5 287.4 432.1C318.1 376.6 320.1 369.1 320.8 311.0C321.3 259.8 320.0 254.7 304.8 249.0C271.7 236.7 268.4 192.9 299.3 176.6C308.3 171.9 307.0 171.9 448.0 172.2L581.5 172.5L588.2 175.7C619.3 190.4 619.8 232.8 589.2 247.1C585.5 248.8 580.9 250.9 579.0 251.8C570.0 256.2 567.4 270.9 568.4 312.0C569.8 372.0 570.2 372.9 622.9 470.5C684.1 583.7 727.8 667.9 737.9 691.9C757.4 738.5 758.6 779.8 741.4 814.3C722.6 852.2 688.3 873.8 640.5 877.9C629.7 878.9 262.7 879.2 250.0 878.3ZM442.3 767.5C461.3 764.6 475.1 758.9 505.6 741.4C549.4 716.1 572.0 708.3 603.7 707.3C639.0 706.2 668.3 715.6 693.8 736.2C702.1 742.9 701.6 744.0 697.3 726.6C693.3 710.2 681.2 682.5 661.3 644.0C656.6 634.9 649.1 620.5 644.7 612.0C632.4 588.1 602.2 531.2 587.7 504.5C541.4 418.9 536.4 409.1 530.6 391.5C522.9 367.9 520.3 341.8 521.3 295.5C522.1 260.3 524.2 249.8 533.1 235.9C534.7 233.4 536.0 231.1 536.0 230.8C536.0 230.5 495.1 230.3 445.0 230.3C394.9 230.3 354.0 230.6 354.0 231.1C354.0 231.5 355.5 234.1 357.4 236.9C366.6 250.5 368.2 261.7 368.2 309.5C368.2 356.7 366.9 368.4 359.0 392.0C353.0 410.1 348.4 419.4 306.0 497.0C251.3 597.2 205.7 685.3 197.0 707.7C190.9 723.1 183.9 753.0 186.2 753.0C186.5 753.0 189.8 750.9 193.6 748.4C228.6 724.9 271.4 718.8 311.1 731.6C316.9 733.5 331.2 739.7 343.1 745.6C387.0 767.4 409.8 772.4 442.3 767.5ZM388.5 745.5C375.9 743.1 357.0 735.4 357.0 732.7C357.0 730.0 367.3 710.7 372.5 703.8C381.0 692.5 393.2 680.7 408.0 669.7C436.3 648.6 449.7 631.9 465.4 598.1C477.2 572.8 480.3 567.4 489.0 556.1C500.5 541.3 516.4 529.9 533.9 524.0L540.3 521.9L546.7 528.2C574.3 555.4 579.4 597.5 560.5 641.8C540.7 688.2 497.6 726.6 448.9 741.4C430.1 747.0 405.6 748.7 388.5 745.5ZM337.5 719.9C298.0 682.5 299.2 620.6 340.5 565.1C380.0 512.0 446.0 485.9 500.9 501.6C509.2 504.0 527.0 511.7 527.0 512.9C527.0 513.3 523.5 514.3 519.2 515.3C502.9 519.0 483.3 530.7 470.2 544.4C460.0 555.3 453.2 565.6 441.1 588.8C425.8 618.4 416.8 629.6 391.8 650.3C366.6 671.3 353.4 690.2 346.6 715.1C345.2 720.1 343.9 724.5 343.6 724.7C343.3 725.0 340.6 722.8 337.5 719.9ZM763.7 699.7C762.2 698.5 751.4 674.8 750.3 670.3C749.9 668.7 751.2 666.2 754.7 661.3C782.6 623.3 804.9 575.7 814.5 533.5C818.1 517.7 818.9 516.8 828.9 518.0C832.9 518.4 838.8 518.6 841.9 518.3C849.9 517.6 850.6 519.3 848.4 533.3C840.9 580.8 817.4 634.4 784.9 678.0C770.0 698.1 766.4 701.8 763.7 699.7ZM117.5 691.8C90.1 661.5 62.7 615.0 49.0 575.4C41.8 554.6 35.1 524.5 36.9 521.2C38.1 519.1 65.6 518.9 67.5 521.0C68.2 521.8 70.5 528.5 72.5 535.9C84.8 580.8 108.0 626.4 135.2 659.3C137.8 662.5 140.0 665.4 140.0 665.8C140.0 668.1 125.9 697.5 124.7 697.8C123.9 698.0 120.7 695.3 117.5 691.8ZM35.8 501.1C1.3 490.0 -9.2 447.0 16.4 421.4C42.6 395.3 87.3 407.1 97.2 442.9C107.1 478.8 71.6 512.5 35.8 501.1ZM823.0 499.6C797.9 492.8 782.1 466.2 788.5 441.5C798.3 404.1 845.9 392.7 872.7 421.3C888.7 438.5 889.9 462.4 875.6 481.3C863.6 497.4 842.1 504.8 823.0 499.6ZM466.8 466.4C458.0 463.7 450.0 452.8 450.0 443.5C450.0 422.9 475.4 410.9 491.2 424.0C512.2 441.4 493.1 474.5 466.8 466.4ZM425.5 399.6C411.7 393.6 408.5 374.4 419.5 363.7C436.3 347.4 463.5 366.1 454.4 387.8C449.9 398.6 436.1 404.2 425.5 399.6ZM58.0 390.9C55.5 390.4 49.7 390.1 45.0 390.2L36.5 390.5L36.2 387.4C35.3 378.6 42.9 343.7 51.2 318.1C95.1 182.5 218.8 73.5 357.7 48.0C372.5 45.3 373.0 45.5 373.0 54.1C373.0 57.3 373.5 63.4 374.1 67.5C375.6 77.2 374.7 78.2 363.8 80.5C219.3 110.1 97.0 235.6 69.9 382.0C67.9 392.6 67.7 392.8 58.0 390.9ZM815.8 389.3C814.9 388.3 813.7 384.8 813.0 381.5C801.2 321.0 771.1 255.8 733.5 209.0C681.9 144.8 602.5 96.4 523.7 81.0C516.5 79.6 515.6 78.2 517.0 69.8C517.5 66.3 518.0 60.9 518.0 57.8C518.0 53.0 518.4 51.9 520.5 50.2C522.9 48.3 523.1 48.3 533.3 50.1C650.7 71.2 758.7 157.0 811.6 271.2C829.2 309.2 845.3 361.7 846.3 384.1L846.5 389.1L833.5 389.3C826.4 389.5 819.8 389.9 818.9 390.3C818.0 390.8 816.8 390.4 815.8 389.3ZM454.3 334.0C442.8 327.0 447.8 309.0 461.2 309.0C472.4 309.0 479.0 318.9 474.3 328.7C471.0 335.6 461.2 338.3 454.3 334.0ZM430.0 110.1C401.4 100.9 385.2 72.1 392.6 43.6C399.3 17.6 425.9 -0.7 451.8 3.0C502.6 10.2 517.5 75.1 474.8 103.4C462.3 111.7 443.6 114.5 430.0 110.1Z" /></svg>;
+}
+
+/** a chain link: the «outside recipe» tile */
+function LinkIc() {
+  return <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 13.5a4.6 4.6 0 0 0 6.9.5l3-3a4.6 4.6 0 0 0-6.5-6.5l-1.7 1.7" /><path d="M14 10.5a4.6 4.6 0 0 0-6.9-.5l-3 3a4.6 4.6 0 0 0 6.5 6.5l1.7-1.7" /></svg>;
+}
+
+/** one tile of «كيف تحضّر»: a square card, same size for all four, centred: icon, title, short line; one tap goes straight to its page */
+function MethodTile({ k, title, sub, icon, off, onClick, onOff }: { k: 'ours' | 'lab' | 'own' | 'imp'; title: string; sub: string; icon: ReactNode; off?: boolean; onClick: () => void; onOff?: () => void }) {
+  return <button type="button" role="listitem" className={`mt mt-${k}${off ? ' off' : ''}`} aria-disabled={off} onClick={() => (off ? onOff?.() : onClick())}>
+    <span className="mt-ic" aria-hidden>{icon}</span>
+    <span className="mt-tx"><b>{title}</b><small>{sub}</small></span>
+  </button>;
 }

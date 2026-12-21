@@ -2328,3 +2328,24 @@ h1, h2, h3 { font-weight: 700; }
 h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .hh-g h1 { font-size: 26px; }
 .lc-3 > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* «كيف تحضّر»: four equal square cards, 2 × 2, each centred with its own light tint */
+.mt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 26px; width: 100%; min-width: 0; }
+.mt { min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 1 / 1; padding: 16px 14px; border: 0; border-radius: 20px; box-shadow: var(--card-sh), 0 10px 20px -10px var(--mt-sh, transparent); font: inherit; color: var(--text); text-align: center; cursor: pointer; transition: transform .12s var(--ease); }
+.mt:active { transform: scale(.95); box-shadow: var(--card-sh); }
+.mt-ours { background: linear-gradient(155deg, #F6F9F1, #E6EEDD); --mt-sh: rgba(82,96,68,.5); }
+.mt-lab { background: linear-gradient(155deg, #FBF5E7, #F3E8CF); --mt-sh: rgba(138,100,32,.5); }
+.mt-own { background: linear-gradient(155deg, #F8F2E8, #EEE3D2); --mt-sh: rgba(110,82,64,.45); }
+.mt-imp { background: linear-gradient(155deg, #F6F3EF, #EAE5DE); --mt-sh: rgba(117,102,91,.4); }
+.mt-ic { display: grid; place-items: center; line-height: 0; width: 52px; height: 52px; }
+.mt-ours .mt-ic { color: #526044; }
+.mt-lab .mt-ic { color: #8A6420; }
+.mt-own .mt-ic { color: #6E5240; }
+.mt-imp .mt-ic { color: #75665B; }
+.mt-tx { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.mt-tx b { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.mt-tx small { font-size: 13px; font-weight: 400; color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.mt.off { opacity: .5; }
+
+.mt-self { display: block; width: 52px; height: 52px; background: currentColor; -webkit-mask: url("/brand/self_brew_glyph.png") center / contain no-repeat; mask: url("/brand/self_brew_glyph.png") center / contain no-repeat; }
+
