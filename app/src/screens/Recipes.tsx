@@ -149,16 +149,13 @@ function ExpCard({ b }: { b: Brew }) {
   return (
     <div className="lc xc" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
-        <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}</small></span>
-        <span className="xc-t">{relTime(b.confirmed_at ?? b.created_at)}</span></div>
-      <div className="lc-2"><em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>
-        {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi> · طحنة <span className="num">{P.grindSize}</span></>}</div>
-      <div className="lc-3">
-        <span>حضّرها {who?.display_name ?? '—'}</span>
-        {b.status === 'pending' ? <span className="muted"> · ما تأكد التحضير</span>
-          : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id} className="lc-v"> · {pp.display_name} <Stars verdict={t.verdict} /></span>; })}
-            {waiting.length > 0 && <span className="muted"> · بانتظار رأي {waiting.map(pp => pp.display_name).join(' و')}</span>}</>}
-      </div>
+        <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? cn || coffee.name : 'بدون محصول'}{P ? <> · طحنة <span className="num">{P.grindSize}</span></> : null}</small></span>
+        <span className="lc-lf"><span className="lc-so">{who ? `${who.display_name} · ` : ''}{relTime(b.confirmed_at ?? b.created_at)}</span></span></div>
+      <div className="lc-2 lc-2s"><span className="lc-am"><em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>
+        {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi></>}</span>
+        <span className="lc-rt">{b.status === 'pending' ? <span className="muted">ما تأكد التحضير</span>
+          : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id} className="lc-rr"><Avatar p={pp} /><Stars verdict={t.verdict} size={12} /></span>; })}
+            {waiting.length > 0 && <span className="muted">{waiting.length > 1 ? 'بانتظار رأيكم' : `بانتظار رأي ${waiting[0]!.display_name}`}</span>}</>}</span></div>
     </div>
   );
 }

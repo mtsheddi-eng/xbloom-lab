@@ -2376,3 +2376,19 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .lc-rt { gap: 10px; }
 .lc-2s { flex-wrap: nowrap; }
 .lc-rt .muted { font-size: 13px; font-weight: 400; color: #A0968B; }
+.xc .lc-rt .muted { font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; }
+/* the coffee / roaster line always starts on the right, even when it is only an English name */
+.lc-n small { direction: rtl; text-align: right; unicode-bidi: plaintext; }
+.lc-n small { unicode-bidi: isolate; }
+
+/* «حضّرها مرة ثانية» row: name · badge on the right, time + stars on the left, the amounts under — as in the journal */
+.rr-t .rk-orig { margin-inline-start: 0; }
+.rr-t { gap: 8px; }
+.rr-t .grow { flex: 1; }
+.rr-t .mw-st { margin-inline-start: 2px; flex: none; }
+.rr-g small .mw-st { margin-inline-start: 0; }
+.rr-t .lc-so { flex: none; }
+.rk-1 .lc-so { flex: none; margin-inline-start: 4px; }
+
+.rr-g small .mw-st { margin-inline-start: auto; }
+.rr-g small .rk-orig { margin-inline-start: 4px; }

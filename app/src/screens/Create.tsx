@@ -62,9 +62,10 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, on
     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(); } }}>
     <div className="rk-1"><b dir="auto">{name}</b>{sel && <span className="rk-ck" aria-hidden><I.Check size={13} strokeWidth={3.2} /></span>}
       {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
+      {src ? <span className="lc-so">{src}</span> : null}
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
     {why && <div className={`rk-why ${whyKind}`}><RateWhy why={why} kind={whyKind} /></div>}
-    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}{src ? <span className="rk-src">{src}</span> : null}</span>
+    <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}</span>
       <button type="button" className={`rk-i${infoOpen ? ' on' : ''}`} aria-label="تفاصيل الوصفة" aria-expanded={infoOpen} onClick={e => { e.stopPropagation(); onInfo(); }}><I.Info size={19} /></button></div>
     {children}
   </div>;
