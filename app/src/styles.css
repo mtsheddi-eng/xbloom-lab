@@ -2396,3 +2396,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 /* preparation header: the title alone; mode, amounts and «الأصلية» share one row under it */
 .ph-tags .ph-mode { flex: none; height: 32px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 13px; }
 .ph-tags .rk-orig { flex: none; align-self: center; margin-inline-start: 4px; }
+/* journal name: overflow hidden for the ellipsis must not shave the letter tails (ي، ك، ر) */
+.jc-who2 b { line-height: 1.6; padding-block: 1px; }
