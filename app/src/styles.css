@@ -2349,3 +2349,30 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 
 .mt-self { display: block; width: 52px; height: 52px; background: currentColor; -webkit-mask: url("/brand/self_brew_glyph.png") center / contain no-repeat; mask: url("/brand/self_brew_glyph.png") center / contain no-repeat; }
 
+
+/* journal card header: one line — name on the right, then time and stars together on the left */
+.jc-hd { gap: 10px; align-items: center; }
+.jc-who2 { display: contents; }
+.jc-who2 b { font-size: 16px; font-weight: 500; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jc-who2 small { margin-inline-start: auto; flex: none; font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; line-height: 1; }
+.jc-hd .jc-st { margin-inline-start: 0; flex: none; align-items: center; }
+
+/* recipe card: name · coffee on the right, source / ratings on the left — same logic as the journal card */
+.lc-sm { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.lc-sm small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-so { flex: none; font-size: 12px; font-weight: 400; color: #A0968B; white-space: nowrap; }
+.lc-2s { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.lc-am { min-width: 0; white-space: nowrap; }
+.lc-rt { display: flex; align-items: center; gap: 12px; flex: none; }
+.lc-rr { display: inline-flex; align-items: center; gap: 6px; }
+.lc-rr small { font-size: 12px; font-weight: 400; color: #A0968B; }
+
+.lc-lf { align-self: flex-start; display: flex; align-items: center; gap: 8px; flex: none; margin-top: 3px; }
+.lc-rr { gap: 5px; }
+.lc-2s { flex-wrap: wrap; row-gap: 4px; }
+.lc { position: relative; }
+.lc-lf { position: absolute; top: 15px; inset-inline-end: auto; left: 14px; margin-top: 0; }
+.lc-rr .avatar, .lc-rr .avatar-art { width: 20px; height: 20px; }
+.lc-rt { gap: 10px; }
+.lc-2s { flex-wrap: nowrap; }
+.lc-rt .muted { font-size: 13px; font-weight: 400; color: #A0968B; }

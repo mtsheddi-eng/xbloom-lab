@@ -30,8 +30,8 @@ export function sourceOf(r: R, byId?: (id: string) => R | undefined, depth = 0):
   }
   return { key: 'self', derived: false };
 }
-/** «من xBloom» / «مبنية على xBloom»; nothing for one made by hand (the usual case, so it stays quiet) */
+/** «xBloom» / «مبنية على xBloom»; nothing for one made by hand (the usual case, so it stays quiet) */
 export function sourceWord(s: { key: SrcKey; derived: boolean }): string {
   if (s.key === 'self') return '';
-  return `${s.derived ? 'مبنية على' : 'من'} ${SRC_LABEL[s.key]}`;
+  return `${s.derived ? 'مبنية على ' : ''}${SRC_LABEL[s.key]}`;
 }

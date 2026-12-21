@@ -23,7 +23,7 @@ import { createRecipes, type Creation } from '../domain/create';
 import { shelf } from '../domain/knowledge';
 import { isOriginal, ORIGINAL_TAG, shownTags, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 
-const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'من مساعد', paste_text: 'من مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'من xBloom', fork: 'نسخة مطوّرة' };
+const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'مساعد', paste_text: 'مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = ['متوازنة', 'حلوة', 'فاكهية', 'قوام', 'صباحية', 'للضيوف', 'تجربة'];
 
 export function useVersion(r?: Recipe): Version | undefined {
@@ -180,10 +180,10 @@ export function RecipeCard({ r, hint, onOpen }: { r: Recipe; hint?: string; onOp
     <div className="lc" role="link" tabIndex={0} onClick={() => open()} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
       <div className="lc-1">{o ? <span className="lc-f"><Flag code={o.code} size={30} /></span> : <span className="lc-f none" />}
         <span className="lc-n"><span className="lc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small dir="auto">{coffee ? [cn !== big ? cn : null, coffee.roaster].filter(Boolean).join(' · ') || cn : 'بدون محصول'}</small></span>
-        {fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</div>
-      <div className="lc-2">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>}
-        {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}{sw && <span className="rk-src"> · {sw}</span>}</div>
-      <div className="lc-3">{people.length ? people.map((pp, k) => <span key={pp.id}>{k > 0 && ' · '}{pp.display_name} <Stars verdict={by[pp.id]!.verdict} /></span>) : <span className="muted">ما جربتوها بعد</span>}</div>
+        {(sw || fav) && <span className="lc-lf">{sw && <span className="lc-so">{sw}</span>}{fav && <I.Star size={15} filled className="fav-star" aria-label="مفضلة" />}</span>}</div>
+      <div className="lc-2 lc-2s"><span className="lc-am">{r.kind === 'link_only' && !p ? <em className="lnk">رابط فقط</em> : <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>}
+        {p && <> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{cupMl(p)} ml</bdi></>}</span>
+        <span className="lc-rt">{people.length ? people.map(pp => <span key={pp.id} className="lc-rr"><Avatar p={pp} /><Stars verdict={by[pp.id]!.verdict} size={12} /></span>) : <span className="muted">ما جربتوها بعد</span>}</span></div>
       {hint && <div className="small muted" style={{ marginTop: 2 }}>{hint}</div>}
     </div>
   );
