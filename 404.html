@@ -26,5 +26,19 @@
   <link rel="manifest" href="/xbloom-lab/manifest.webmanifest"></head>
   <body>
     <div id="root"><div id="splash"><img src="/xbloom-lab/icons/icon-192.png" alt="" width="92" height="92" /><b>xBloom Lab</b></div></div>
+    <script>
+      // Self-heal a white page: an old cached copy can ask for files a newer release deleted. If the app's own scripts fail to load, or the splash is still up after 5 s,
+      // drop the service worker and its caches and reload — once per session, so it can never loop.
+      (function () {
+        function heal() {
+          try { if (sessionStorage.getItem('xbl-heal')) return; sessionStorage.setItem('xbl-heal', '1'); } catch (e) { return; }
+          var go = function () { location.reload(); };
+          var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
+          sw.then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; }).then(go, go);
+        }
+        window.addEventListener('error', function (e) { var t = e.target; if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) heal(); }, true);
+        setTimeout(function () { if (document.getElementById('splash')) heal(); }, 5000);
+      })();
+    </script>
   </body>
 </html>
