@@ -106,9 +106,10 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
     const cid = r.coffee_id ?? d.lots.find(l => l.id === b.lot_id)?.coffee_id;
     const c = cid ? d.coffees.find(x => x.id === cid) : undefined;
     const v = d.versions.find(x => x.id === b.recipe_version_id);
-    const t = d.tastings.find(x => x.brew_session_id === b.id && x.user_id === b.created_by);
+    const ts = d.tastings.filter(x => x.brew_session_id === b.id);
+    const t = ts.find(x => x.user_id === d.uid) ?? ts[0];   // either of us may rate any cup: my opinion first, else the other's
     return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, t }];
-  }), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings]);
+  }), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings, d.uid]);
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [full, setFull] = useState<{ who: string; text: string } | null>(null);
@@ -117,7 +118,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
   return <>
     <div className="h-lbl">يوميات قهوتنا</div>
     <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
-      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(b.created_by), o = c ? originOf(c) : null, me = b.created_by === d.uid;
+      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(t ? t.user_id : b.created_by), o = c ? originOf(c) : null;
         const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn || r.title;
         const note = t?.note?.trim();
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
@@ -125,8 +126,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
           <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
           {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: p?.display_name ?? '', text: note })}>{note}</button>
             : t ? <div className="jc-v">{VERDICT_AR[t.verdict]}</div>
-            : me ? <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>
-            : <div className="jc-v">ننتظر رأي {p?.display_name ?? 'الثاني'}</div>}
+            : <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
             <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{b.dose_g} g</bdi></small></span>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
