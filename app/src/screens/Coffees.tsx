@@ -78,7 +78,7 @@ export function CoffeeListItem({ c, onClick }: { c: Coffee; onClick?: () => void
       <BagFrame c={c} w={58} h={68} />
       <span className="cl-t cl-id">
         <span className="cl-f"><i>المحصول:</i><b dir="auto">{baseName(c.name)}</b></span>
-        <span className="cl-f"><i>الدولة:</i><OriginWords c={c} size={16} short /></span>
+        <span className="cl-f"><i>الدولــــــــة:</i><OriginWords c={c} size={16} short /></span>
         {c.roaster?.trim() && <span className="cl-f"><i>المحمصة:</i><small dir="auto">{c.roaster.trim()}</small></span>}
       </span>
       <I.Chevron size={18} className="go" />

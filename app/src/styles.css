@@ -2440,3 +2440,4 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .cl-f i { flex: none; width: 52px; }
 .cl-f > b, .cl-f > small, .cl-f > .ow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-f .ow { align-items: center; }
+.cl-f:has(.ow) { align-items: center; }
