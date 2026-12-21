@@ -2398,3 +2398,7 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .ph-tags .rk-orig { flex: none; align-self: center; margin-inline-start: 4px; }
 /* journal name: overflow hidden for the ellipsis must not shave the letter tails (ي، ك، ر) */
 .jc-who2 b { line-height: 1.6; padding-block: 1px; }
+/* journal card, what was brewed: the hot / iced pill gets its own air under the name */
+.jc-wn { gap: 6px; }
+.jc.jc2 .jc-wn small { display: flex; align-items: center; gap: 6px; line-height: 1.6; padding-block: 1px; }
+.jc.jc2 .jc-wn small > bdi { line-height: 1.6; }
