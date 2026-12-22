@@ -14,6 +14,7 @@ import { labelOf, nextCup } from '../lib/loop';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { useSignedUrl } from '../lib/photos';
+import { freeBag, freeBagOf } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
@@ -61,18 +62,17 @@ function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode:
 }
 /** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
 
-/** «قهوة اليوم»: the bag photo whole (its own blurred copy fills the card), the way (last one I used for this coffee) and «حضّرها» */
-// the bag photo's shape, kept for the session: coming back to home the frame is already right (no resize); it blooms in each time
-const bagRatio = new Map<string, number>();
+/** «قهوة اليوم»: the bag standing on a cream shelf (the shelf holds the buttons), the way (last one I used for this coffee) and «حضّرها» */
+const BAG_W = 150, BAG_H = 158;   // the most room a bag takes; the card's height never changes with the photo
 function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const d = useStore();
   const uid = d.uid!;
   const url = useSignedUrl(c.photo_paths?.[0]);
   const has = !!c.photo_paths?.length;
-  // the frame takes the photo's own shape (portrait bag, square shot, landscape) inside a 124×138 box: the whole photo, no bands, no crop
   const key = c.photo_paths?.[0] ?? '';
-  const [ratio, setRatio] = useState<number | null>(() => bagRatio.get(key) ?? null);
-  const frame = url && ratio ? (ratio >= 124 / 138 ? { width: 124, height: Math.round(124 / ratio) } : { width: Math.round(138 * ratio), height: 138 }) : undefined;   // a coffee with a photo keeps the photo layout while it loads (no flip from the light card to the photo)
+  const [bag, setBag] = useState(() => freeBagOf(key));   // ready at once when coming back to home
+  useEffect(() => { let on = true; setBag(freeBagOf(key)); if (url) freeBag(key, url).then(b => { if (on) setBag(b); }, () => undefined); return () => { on = false; }; }, [key, url]);
+  const bw = bag ? Math.round(Math.min(BAG_W, BAG_H * bag.ratio)) : 0;
   const o = originOf(c);
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
   useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,8 +81,8 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
   return <div className="tc">
     <div className="tc-top plain lite">
-      {url && <div className="tc-bg" style={{ backgroundImage: `url(${url})` }} />}
-      <button type="button" className={`tc-bag${url && !ratio ? ' wait' : ''}${url && ratio ? ' bloom' : ''}`} style={frame} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>{url ? <img src={url} alt="" onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) { const r = im.naturalWidth / im.naturalHeight; bagRatio.set(key, r); setRatio(r); } }} onError={() => setRatio(r => r ?? 124 / 138)} /> : !has && <I.BagArt seed={c.id} size={64} />}</button>
+      <button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
+        {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>
       <div className="tc-info">
         <span className="tc-eb">قهوة اليوم</span>
         <b dir="auto">{baseName(c.name)}</b>
@@ -169,7 +169,8 @@ export function HomeScreen() {
 
     {suggestion ? <>
         {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
-        <TodayCard c={suggestion.coffee} reason={suggestion.reason} />
+        {/* keyed by the photo: another coffee (or a new photo) never starts from the previous one's picture */}
+        <TodayCard key={`${suggestion.coffee.id}|${suggestion.coffee.photo_paths?.[0] ?? ''}`} c={suggestion.coffee} reason={suggestion.reason} />
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
         <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
