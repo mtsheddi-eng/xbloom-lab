@@ -60,7 +60,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       <button type="button" className={`sb-end c${last === 'iced' ? ' last' : ''}`} tabIndex={open ? 0 : -1} aria-label="حضّرها بارد" onClick={() => tap('iced')}><span>بارد</span><I.Snow size={24} /></button>
       <button type="button" className={`sb-k${side ? ` ${side}` : ''}`} ref={knob} aria-label={label} aria-expanded={open}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.current.set(!open); } else if (open && e.key === 'ArrowRight') api.current.go('hot'); else if (open && e.key === 'ArrowLeft') api.current.go('iced'); else if (e.key === 'Escape') api.current.set(false); }}>
-        <span className="cup">{cup}</span><span className="g gh"><I.Flame size={30} /></span><span className="g gc"><I.Snow size={30} /></span></button>
+        <span className="cup">{cup}</span><span className="g kh"><I.Flame size={30} /></span><span className="g kc"><I.Snow size={30} /></span></button>
     </div>
   </div>;
 }
