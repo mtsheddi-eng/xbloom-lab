@@ -2556,3 +2556,8 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .nx-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 16px; background: #E6ECDF; color: #3F4B34; font: inherit; text-align: start; cursor: pointer; } .nx-row .grow { display: flex; flex-direction: column; } .nx-row small { font-size: 13px; line-height: 1.6; } .nx-row b { font-size: 15px; font-weight: 500; line-height: 1.6; }
 .rk-why { display: flex; align-items: center; gap: 6px; }
 .nx-go { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 500; }
+
+/* the original's name is its seal */
+.rn-o { display: inline-flex; align-items: center; gap: .25em; color: var(--gold-ink) !important; white-space: nowrap; font: inherit; } .rn-o svg { flex: none; width: 1em; height: 1em; } .tc-brew .rn-o { color: inherit !important; }
+.nm-o { display: flex; align-items: center; min-height: 52px; padding: 0 16px; border-radius: 14px; background: #FBF4E4; font-size: 18px; font-weight: 700; line-height: 1.6; }
+#root h2 .rn-o { font-size: inherit; font-weight: inherit; } #root .ph-n h2 > span .rn-o { font-weight: 500; }

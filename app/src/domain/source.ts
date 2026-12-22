@@ -7,6 +7,8 @@ export type SrcKey = 'xbloom' | 'rashf' | 'sulala' | 'roaster' | 'chatgpt' | 'la
 export const SRC_LABEL: Record<SrcKey, string> = { xbloom: 'xBloom', rashf: 'رشف', sulala: 'سلالة', roaster: 'موقع المحمصة', chatgpt: 'ChatGPT', lab: 'المختبر', self: 'بنفسي' };
 export const SRC_KEYS = Object.keys(SRC_LABEL) as SrcKey[];
 export const ORIGINAL_TAG = '·original';
+/** the roaster's original needs no name: the seal is its name, everywhere */
+export const ORIGINAL_NAME = 'الأصلية';
 /** tags the person sees and edits (the hidden ones stay as they are) */
 export const shownTags = (tags: string[]) => tags.filter(t => !t.startsWith('·'));
 export const isOriginal = (r: Pick<Recipe, 'tags'>) => r.tags?.includes(ORIGINAL_TAG) ?? false;

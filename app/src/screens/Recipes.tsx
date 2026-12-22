@@ -7,13 +7,13 @@ import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, Stars, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast , ItemBar, MenuSheet, useAsk } from '../ui/kit';
+import { Avatar, RName, Stars, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast , ItemBar, MenuSheet, useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Rate';
 import { BagFrame } from './Coffees';
 import { labelOf } from '../lib/loop';
-import { baseName, isAutoTitle, OCCASIONS, occasionsOf, ownTitle, starsOf, type Occasion } from '../domain/taste';
+import { baseName, differs, isAutoTitle, OCCASIONS, occasionsOf, ownTitle, starsOf, type Occasion } from '../domain/taste';
 import { greetingAt } from '../domain/dayPart';
 import { cityOf } from '../domain/cities';
 import { derive, iceShareOf } from '../domain/brew';
@@ -26,7 +26,7 @@ import { brewFinal } from '../lib/brewFinal';
 import { applyTweak, feedbackTweak, GOALS, labIceShare, rankReferences, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
 import { createRecipes, type Creation } from '../domain/create';
 import { shelf } from '../domain/knowledge';
-import { isOriginal, ORIGINAL_TAG, shownTags, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
+import { isOriginal, ORIGINAL_NAME, ORIGINAL_TAG, shownTags, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', paste_json: 'مساعد', paste_text: 'مساعد', link: 'رابط', ai: 'المختبر الذكي', xbloom_import: 'xBloom', fork: 'نسخة مطوّرة' };
 export const TAG_SUGGESTIONS = [...OCCASIONS, 'فاكهية', 'قوام'];
@@ -119,7 +119,7 @@ function ExpCard({ b }: { b: Brew }) {
   return <button type="button" className="gc xc2" onClick={() => go(`exp/${b.id}`)}>
     <span className="gc-m">{c && <BagFrame c={c} w={54} h={68} />}
       <span className="gc-x"><span className="gc-h"><b dir="auto">{c ? baseName(c.name) : r.title}</b><small>{relTime(b.confirmed_at ?? b.created_at)}</small></span>
-        <span className="gc-s">{c && <bdi>{labelOf(d, r, c)}</bdi>}<em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>{d.profileOf(b.created_by) && <small>حضّرها {d.profileOf(b.created_by)!.display_name}</small>}</span>
+        <span className="gc-s">{c && <bdi><RName t={labelOf(d, r, c)} /></bdi>}<em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em>{d.profileOf(b.created_by) && <small>حضّرها {d.profileOf(b.created_by)!.display_name}</small>}</span>
         {b.status === 'pending' ? <small className="gc-q">ما تأكد التحضير</small> : <Rates by={Object.fromEntries(tastes.map(t => [t.user_id, t]))} none="ما تقيّمت بعد" />}
         {note && <small className="gc-q" dir="auto">{note}</small>}</span></span>
   </button>;
@@ -132,8 +132,9 @@ function Rates({ by, none }: { by: Record<string, Tasting>; none: string }) {
 }
 const OCC_IC = { 'الصباح': <I.Sun size={13} />, 'المساء': <I.Moon size={12} />, 'الضيوف': <I.Users size={13} /> } as Record<Occasion, JSX.Element>;
 function RecLine({ r, c }: { r: Recipe; c?: Coffee }) {
+  const d = useStore();
   const iced = r.mode === 'iced', occ = occasionsOf(r.tags);
-  return <span className="gc-s">{c ? <bdi className="gc-n">{ownTitle(r.title, c.name)}</bdi> : null}{r.mode ? <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em> : <em className="lnk">رابط فقط</em>}
+  return <span className="gc-s">{c ? <bdi className="gc-n"><RName t={labelOf(d, r, c)} /></bdi> : null}{r.mode ? <em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em> : <em className="lnk">رابط فقط</em>}
     {occ.map(o => <i key={o} className="gc-o" aria-label={o}>{OCC_IC[o]}{occ.length === 1 && o}</i>)}</span>;
 }
 /** «وصفاتنا»: one card per coffee. Mine on top, its other recipes folded under it, so thirty recipes read as a handful of coffees */
@@ -193,7 +194,7 @@ export function RecipesScreen() {
       .filter(r => {
         if (!ql) return true;
         const c = d.coffees.find(x => x.id === r.coffee_id);
-        return matches(ql, haystack([r.title, r.source_label, r.notes, r.tags, d.profileOf(r.created_by)?.display_name, c ? coffeeHaystack(c).words : []]));
+        return matches(ql, haystack([r.title, isOriginal(r) ? ORIGINAL_NAME : '', r.source_label, r.notes, r.tags, d.profileOf(r.created_by)?.display_name, c ? coffeeHaystack(c).words : []]));
       })
       // one natural order (no sort menu): what works for me first, then what we used lately, then the newest
       .sort((a, b) => (myScore(b) - myScore(a)) || lastUsed(b).localeCompare(lastUsed(a)) || b.created_at.localeCompare(a.created_at));
@@ -304,17 +305,17 @@ export function ExperimentDetail({ id }: { id: string }) {
         return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
           {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
           <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
-            <h2 dir="auto">{big}{isOriginal(r) && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div></div></div>; })()}
+            <h2 dir="auto"><RName t={big} /></h2></div></div></div>; })()}
       <div className="xd-when">حضّرها {d.profileOf(b.created_by)?.display_name ?? '—'} · {relTime(b.confirmed_at ?? b.created_at)}{b.status === 'pending' ? ' · ما تأكد التحضير' : ''}</div>
     </div>
     <div className="card stack">
       <div className="rd-sum"><span className={`mode-tag ${P.mode}`}>{P.mode === 'iced' ? <I.Snow size={14} /> : <I.Flame size={14} />}{P.mode === 'iced' ? ICED_W : HOT_W}</span>
         <span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن · <bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi>{P.mode === 'iced' ? <> + <bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج</> : null} · طحنة <b className="num">{P.grindSize}</b></span></div>
       {f.partial && <small className="bp-note">تجربة قديمة ما سجّلت كل إعداداتها: الكميات والطحنة مسجّلة، والصبات من الوصفة وقتها.</small>}
-      {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />من وصفتنا «{ownTitle(inLib.title, coffee?.name)}»</button>
+      {inLib ? <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go(`recipe/${inLib.id}`)}><I.Book size={16} />من وصفتنا <RName t={labelOf(d, inLib, coffee)} /></button>
         : <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="link-btn" disabled={busy} onClick={() => setKeepName('')}><I.Plus size={16} />احفظها في وصفاتنا</button>
-          {r.in_library !== false && <button className="link-btn muted-link" onClick={() => go(`recipe/${r.id}`)}>معدّلة من «{ownTitle(r.title, coffee?.name)}»</button>}</div>}
+          {r.in_library !== false && <button className="link-btn muted-link" onClick={() => go(`recipe/${r.id}`)}>معدّلة من <RName t={labelOf(d, r, coffee)} /></button>}</div>}
     </div>
     <div className="card people xp">
       {([d.me, d.partner].filter(Boolean) as Profile[]).map(pp => { const t = tastes.find(x => x.user_id === pp.id); return (
@@ -387,12 +388,12 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const orig = isOriginal(r);
   const src = sourceOf(r, id => d.recipes.find(x => x.id === id));
   const setEditing = (p: RecipeParams | null, more = false) => {
-    setEditRev(r.revision); setEditingRaw(p); setName(r.title); setTagEdit(shownTags(r.tags)); setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setMoreOpen(more); setEditOpen(true);
+    setEditRev(r.revision); setEditingRaw(p); setName(orig ? '' : r.title); setTagEdit(shownTags(r.tags)); setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setMoreOpen(more); setEditOpen(true);
   };
   if (improve && !improveDone && v && myLast) { setImproveDone(true); const fb = feedbackTweak(myLast.descriptors); if (fb) setEditing(applyTweak(v.params, fb.tweak)); }
   const notMine = !!d.uid && r.created_by !== d.uid;
   const P = v?.params;   // the recipe as saved; brewing (amounts, hot/iced, tuning) happens on «حضّر»
-  const myCopyTitle = `${r.title.replace(/ — نسخة .+$/, '')} — نسخة ${d.me?.display_name ?? 'ثانية'}`.slice(0, 120);
+  const myCopyTitle = orig ? `نسخة ${d.me?.display_name ?? 'ثانية'}` : `${r.title.replace(/ — نسخة .+$/, '')} — نسخة ${d.me?.display_name ?? 'ثانية'}`.slice(0, 120);
   const fav = isPinned(d, d.uid, r.id);
   const brews = brewsForRecipe(d, r.id);
   const xconn = activeConnection(d, d.uid);
@@ -439,7 +440,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   // only what really changed is written; the amounts make a new version, the rest is the recipe's own card
   const settingsChanged = !!editing && (!v || !sameParams(v.params, editing));
   const metaPatch = () => {
-    const tags = [...tagEdit.slice(0, 8), ...r.tags.filter(t => t.startsWith('·') && t !== ORIGINAL_TAG), ...(origPick ? [ORIGINAL_TAG] : [])], t = name.trim().slice(0, 120);
+    const tags = [...tagEdit.slice(0, 8), ...r.tags.filter(t => t.startsWith('·') && t !== ORIGINAL_TAG), ...(origPick ? [ORIGINAL_TAG] : [])], t = origPick ? ORIGINAL_NAME : name.trim().slice(0, 120);
     return { ...(t && t !== r.title ? { title: t } : {}), ...(srcPick && (src.derived || srcPick !== src.key) ? { source_label: SRC_LABEL[srcPick] } : {}), ...(tags.join('|') !== r.tags.join('|') && [...tags].sort().join('|') !== [...r.tags].sort().join('|') ? { tags } : {}) };
   };
   const editError = (e: unknown) => /conflict/.test((e as Error).message) ? 'عدّل الطرف الآخر الوصفة قبلك. حدّثنا البيانات؛ راجعها وأعد الحفظ.' : arError(e);
@@ -464,8 +465,10 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     setEditOpen(false);
     await d.reload(['recipes', 'versions']); go(`recipe/${data}`);
   }, 'تم إنشاء نسخة جديدة');
+  /** an untried change of the original is called by what it changes, until a cup earns it a name */
+  const copyName = orig && editing && v ? differs(editing, v.params)[0]?.[1] ?? 'المعدّلة' : myCopyTitle;
   /** a copy takes the name typed in the sheet, or a sensible one when it was not touched; the recipe itself stays exactly as it was */
-  const saveCopy = () => { if (editing) void fork(editing, name.trim() && name.trim() !== r.title ? name.trim().slice(0, 120) : origPick ? `معدّلة من ${r.title}`.slice(0, 120) : myCopyTitle, [...tagEdit, ...r.tags.filter(x => x.startsWith('·'))]); };
+  const saveCopy = () => { if (editing) void fork(editing, name.trim() && name.trim() !== r.title ? name.trim().slice(0, 120) : copyName, [...tagEdit, ...r.tags.filter(x => x.startsWith('·'))]); };
   const share = async () => {
     const text = v ? `${recipeToText(v.params, r.title)}${r.source_url ? `\nالمصدر: ${r.source_url}` : ''}` : r.title;
     const res = await shareOrCopy({ title: r.title, text, url: r.kind === 'link_only' ? r.source_url ?? undefined : undefined });
@@ -488,9 +491,9 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
         return <div className="ph mh rk-hd rd-hd"><div className="ph-t">
           {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
           <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
-            <h2 dir="auto">{coffee ? labelOf(d, r, coffee) : r.title}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div></div></div>; })()}
+            <h2 dir="auto"><RName t={coffee ? labelOf(d, r, coffee) : r.title} /></h2></div></div></div>; })()}
       <button type="button" className="rsrc" onClick={() => setEditing(v?.params ?? null, true)}>
-        {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
+        <span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
         {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>الرابط</a>}<I.Chevron size={15} className="go" /></button>
     </div>
 
@@ -512,7 +515,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
           <div className="grow">
             <div className="row" style={{ gap: 8 }}><b>{pp.id === d.uid ? 'أنت' : pp.display_name}</b>
               {t ? <Stars n={starsOf(t)} size={15} /> : <span className="verdict none">لم تُجرّب</span>}</div>
-            {t && (t.descriptors.length > 0 || t.note) && <div className="small muted">{t.descriptors.join('، ')}{t.note ? ` — ${t.note}` : ''}</div>}
+            {t && (t.descriptors.length > 0 || t.note) && <div className="small muted">{[t.descriptors.join('، '), t.note].filter(Boolean).join(' · ')}</div>}
           </div>
           {pp.id === d.uid && v && !t && <button className="btn sm" disabled={busy} onClick={ratePast}>جرّبتها؟ قيّمها</button>}
         </div>); })}
@@ -547,7 +550,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     {rateBrew && <TastingSheet brew={rateBrew} onClose={() => setRateBrew(null)} />}
     <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="تعديل الوصفة"
       footer={(() => {
-        const bad = busy || !name.trim() || (!!editing && hasErrors(validate(editing))), copyFirst = settingsChanged && !!v && (origPick || notMine);
+        const bad = busy || (!origPick && !orig && !name.trim()) || (orig && !origPick && !settingsChanged && !name.trim()) || (!!editing && hasErrors(validate(editing))), copyFirst = settingsChanged && !!v && (origPick || notMine);
         return <div className="stack">
           {v && editing && settingsChanged && <div className="small"><b>ما تغيّر:</b> {diffSummary(v.params, editing)}</div>}
           {copyFirst ? <>
@@ -558,14 +561,15 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
             {settingsChanged && !!v && <button className="link-btn" style={{ alignSelf: 'center' }} disabled={bad} onClick={saveCopy}>احفظها كنسخة منفصلة</button>}</>}
         </div>; })()}>
       <div className="stack">
-        <Field label="اسم الوصفة *"><input dir="auto" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></Field>
+        {origPick && !settingsChanged ? <div className="nm-o"><RName t={ORIGINAL_NAME} /></div>
+          : <Field label={origPick ? 'اسم النسخة' : 'اسم الوصفة *'}><input dir="auto" maxLength={120} value={name} placeholder={origPick ? copyName : undefined} onChange={e => setName(e.target.value)} /></Field>}
+        {r.coffee_id && <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
+          <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>}
         {editing ? <RecipeEditor value={editing} onChange={setEditingRaw} /> : <button type="button" className="btn block" onClick={() => setEditingRaw(blankRecipe(d.prefs))}><I.Plus size={18} />أضف الإعدادات</button>}
         <details className="more" open={moreOpen} onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary><I.Chevron size={18} />المصدر والوسوم</summary>
           <div className="stack" style={{ marginTop: 6 }}>
             <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={srcPick === k} onClick={() => setSrcPick(k)}>{SRC_LABEL[k]}</button>)}</div>
-            <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
-              <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>
             <TagPicker value={tagEdit} onChange={setTagEdit} />
           </div>
         </details>

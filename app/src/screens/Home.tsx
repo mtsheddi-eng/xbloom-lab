@@ -3,7 +3,7 @@ import { kashida } from '../ui/kashida';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { approved, launchRot, rankRecipesForCoffee, relTime, suggestCoffee } from '../lib/insights';
-import { Avatar, ModeSwitch, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
+import { Avatar, ModeSwitch, RName, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { PendingBrewCard } from './Brew';
@@ -93,7 +93,7 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
     <div className="tc-go">
       <div className="tc-row">
         <ModeSwitch value={mode} onChange={setMode} />
-        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t.name}</small></button>
+        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small><RName t={t.name} /></small></button>
       </div>
     </div>
   </div>;
@@ -129,7 +129,7 @@ function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
             : t ? (t.descriptors.length ? <div className="jc-ds">{t.descriptors.map(x => <span key={x}>{x}</span>)}</div> : <div className="jc-v">{STAR_WORD[starsOf(t)]}</div>)
             : <div className="jc-rate"><span>كيف طلعت؟</span><StarPick size={24} className="jc-rs" onPick={n => onRate(b, n)} /></div>}
           <div className="jc-what"><button type="button" className="jc-cup" onClick={() => go(`exp/${b.id}`)}>{c ? <BagFrame c={c} w={38} h={46} /> : null}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{cn}</b></span><small>{c ? <bdi dir="auto">{labelOf(d, r, c)}</bdi> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span></button>
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{cn}</b></span><small>{c ? <bdi><RName t={labelOf(d, r, c)} /></bdi> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span></button>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>

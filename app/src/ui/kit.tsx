@@ -190,6 +190,11 @@ export function ModeSwitch({ value, onChange, size = 'm', label = 'حار أو �
 export function Stars({ n, size = 13 }: { n: number; size?: number }) {
   return <span className="mw-st" role="img" aria-label={`${n} من 5، ${STAR_WORD[n]}`}>{[0, 1, 2, 3, 4].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
 }
+/** a recipe's name as text, except the original: there the seal itself is the name (same colour and shape, at the size of the text around it) */
+export function RName({ t }: { t: string }) {
+  const m = t.match(/^(الأصلية(?: \d+)?)( · معدّلة)?$/);
+  return m ? <><span className="rn-o"><I.Seal />{m[1]}</span>{m[2]}</> : <>{t}</>;
+}
 /** five stars to tap (home, journal, the tasting sheet) */
 export function StarPick({ n = 0, size, className, onPick }: { n?: number; size: number; className: string; onPick: (n: number) => void }) {
   return <div className={`${className} s${n}`} role="radiogroup" aria-label="التقييم">{[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={`${i} من 5، ${STAR_WORD[i]}`} className={i <= n ? 'on' : ''} onClick={() => onPick(i)}><I.Star size={size} filled={i <= n} /></button>)}</div>;

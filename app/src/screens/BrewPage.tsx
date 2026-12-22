@@ -16,7 +16,7 @@ import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../doma
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
 import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { ModeSwitch, Sheet, Stars, back, copyText, go, useAction, useToast } from '../ui/kit';
+import { ModeSwitch, RName, Sheet, Stars, back, copyText, go, useAction, useToast } from '../ui/kit';
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
@@ -25,7 +25,7 @@ import { CoffeeForm, Thumb } from './Coffees';
 import { labelOf, nextCup } from '../lib/loop';
 import { promiseOf, starsOf } from '../domain/taste';
 import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
-import { isOriginal, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
+import { ORIGINAL_NAME, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
@@ -69,12 +69,12 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   const c = d.coffees.find(x => x.id === r.coffee_id);
   const o = c ? originOf(c) : null;
   const iced = r.mode === 'iced';
-  const name = c ? `${baseName(c.name)} · ${labelOf(d, r, c)}` : r.title;
+  const name = c ? <>{baseName(c.name)} · <RName t={labelOf(d, r, c)} /></> : r.title;
   const t = d.tastings.find(x => x.brew_session_id === brewId && x.user_id === d.uid) ?? (d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined);
   return <button type="button" className="rr" onClick={onOpen}>
     {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
     <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b><span className="grow" /><span className="lc-so">{relTime(at)}</span></span>
-      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}
+      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>
         {t && <Stars n={starsOf(t)} size={12} />}</small></span>
     <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
   </button>;
@@ -316,6 +316,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     return P?.mode === 'iced' && !/بارد/.test(t) ? `${t} · بارد` : t;
   })();
   const uniqueName = () => {
+    if (saveOnly && origPick && coffee) return ORIGINAL_NAME;   // the seal is its name
     const typed = nameEdit.trim(); if (typed) return typed;
     const taken = new Set(d.recipes.filter(r => !r.archived_at).map(r => r.title.trim()));
     if (!taken.has(autoName)) return autoName;
@@ -576,7 +577,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why, stars, pinned }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
       const w = stars ? (why === 'other' ? `${partner} قيّمتها` : pinned ? 'معتمدتك، تقييمك' : 'تقييمك') : pinned ? 'معتمدتك' : 'ما جربتوها بعد';
       return <RCard key={r.id} i={i} name={labelOf(d, r, coffeeObj)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)} stars={stars}
-        why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} orig={isOriginal(r)} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
+        why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
   })();
 
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */
@@ -644,7 +645,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     </div>}
 
     {P && (kind !== 'ref' || sug) && <div className="bp-card bp-det">
-      {saveOnly && <div className="bp-name-in"><input id="bp-name" dir="auto" value={nameEdit} maxLength={120} placeholder="اكتب اسم الوصفة" aria-label="اسم الوصفة" onChange={e => setNameEdit(e.target.value)} /><I.Pencil size={16} /></div>}
+      {saveOnly && origPick && !!coffee ? <div className="nm-o"><RName t={ORIGINAL_NAME} /></div> : saveOnly && <div className="bp-name-in"><input id="bp-name" dir="auto" value={nameEdit} maxLength={120} placeholder="اكتب اسم الوصفة" aria-label="اسم الوصفة" onChange={e => setNameEdit(e.target.value)} /><I.Pencil size={16} /></div>}
       <button type="button" className="bp-facts" onClick={() => setDetailsOpen(true)}><span className="bp-facts-t"><b>الصبات والطحنة</b><small>{facts}</small></span><I.Chevron size={16} /></button>
       {pasted?.partial && kind === 'pasted' && <small className="bp-note">هذه التجربة قديمة وما سجّلت كل إعداداتها، فأعدناها من الكميات والطحنة المسجّلة. قد تختلف صباتها عن الأصل.</small>}
     </div>}
@@ -690,7 +691,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="وصفات محاصيل أخرى">
       <div className="stack" role="radiogroup" aria-label="الوصفة" style={{ gap: 8 }}>
-        {others.map(x => { const cf = d.coffees.find(k => k.id === x.coffee_id), t = d.uid ? ratingsByUser(d, x.id)[d.uid] : undefined; return <button key={x.id} type="button" className="pick-row oth" onClick={() => choose(x)}>{cf && <Thumb c={cf} size="xs" />}<span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{cf ? baseName(cf.name) : x.title}</b><span className="small muted">{cf ? `${labelOf(d, x, cf)} · ` : ''}{x.mode === 'iced' ? ICED_W : HOT_W}</span></span>{t && <Stars n={starsOf(t)} size={13} />}</button>; })}
+        {others.map(x => { const cf = d.coffees.find(k => k.id === x.coffee_id), t = d.uid ? ratingsByUser(d, x.id)[d.uid] : undefined; return <button key={x.id} type="button" className="pick-row oth" onClick={() => choose(x)}>{cf && <Thumb c={cf} size="xs" />}<span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{cf ? baseName(cf.name) : x.title}</b><span className="small muted">{cf ? <><RName t={labelOf(d, x, cf)} /> · </> : ''}{x.mode === 'iced' ? ICED_W : HOT_W}</span></span>{t && <Stars n={starsOf(t)} size={13} />}</button>; })}
         {!others.length && <div className="wz-empty">ما فيه وصفات ثانية.</div>}
       </div>
     </Sheet>

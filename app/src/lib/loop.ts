@@ -6,12 +6,17 @@ import { ratingsByUser, rootId } from './insights';
 import { brewFinal } from './brewFinal';
 import { applyTweak, feedbackTweak } from '../domain/refEngine';
 import { changeWord, LIKED, nextWords, ownTitle, starsOf } from '../domain/taste';
-import { isOriginal } from '../domain/source';
+import { isOriginal, ORIGINAL_NAME } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 
 /** how a recipe is called next to its coffee: its own name once it earned one, else «تجربة» (or whose change it is) */
 export function labelOf(d: Pick<Data, 'recipes'>, r: Recipe, coffee?: Coffee): string {
-  const own = (x: Recipe) => ownTitle(x.title, coffee?.name);
+  const own = (x: Recipe) => {
+    if (!isOriginal(x)) return ownTitle(x.title, coffee?.name);
+    // a roaster can publish two of the same way: the later one gets a number, nothing else
+    const k = d.recipes.filter(y => isOriginal(y) && !y.archived_at && y.coffee_id === x.coffee_id && y.mode === x.mode).sort((a, b) => a.created_at.localeCompare(b.created_at)).findIndex(y => y.id === x.id);
+    return k > 0 ? `${ORIGINAL_NAME} ${k + 1}` : ORIGINAL_NAME;
+  };
   if (r.in_library !== false) return own(r);
   const root = d.recipes.find(x => x.id === rootId(r)); if (root && root.id !== r.id) return own(root);
   const p = r.parent_recipe_id ? d.recipes.find(x => x.id === r.parent_recipe_id) : undefined;

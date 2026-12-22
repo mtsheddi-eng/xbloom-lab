@@ -1,5 +1,4 @@
 import { HOT_W, ICED_W } from '../lib/ar';
-import { isOriginal } from '../domain/source';
 import { labelOf } from '../lib/loop';
 import { baseName } from '../domain/taste';
 import { useEffect, useRef, useState } from 'react';
@@ -10,7 +9,7 @@ import { machine, useMachine } from '../machine/store';
 import { activeLot, fmtG } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
-import { Sheet, copyText, go, useToast } from '../ui/kit';
+import { RName, Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
@@ -147,7 +146,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <PrepHead P={P} names={brewName(d, recipe, coffee)} orig={isOriginal(recipe)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+        {page && <PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
           <b>{connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
@@ -173,7 +172,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} orig={isOriginal(recipe)} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
           : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
@@ -252,7 +251,7 @@ function brewName(d: ReturnType<typeof useStore>, r: Recipe, coffee?: Coffee): [
 }
 
 /** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
-function PrepHead({ P, names, orig, coffee, w, redo }: { P: RecipeParams; names: [string, string | null]; orig?: boolean; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
+function PrepHead({ P, names, coffee, w, redo }: { P: RecipeParams; names: [string, string | null]; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
   const [main, sub] = names;
   const iced = P.mode === 'iced';
@@ -265,14 +264,13 @@ function PrepHead({ P, names, orig, coffee, w, redo }: { P: RecipeParams; names:
   return <div className="ph">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
-      <div className="ph-n"><small>بسم الله نبدأ نجهّز</small><h2 dir="auto">{main}{sub && <span> · {sub}</span>}</h2></div>
+      <div className="ph-n"><small>بسم الله نبدأ نجهّز</small><h2 dir="auto">{main}{sub && <span> · <RName t={sub} /></span>}</h2></div>
     </div>
     <div className="ph-tags fade-x">
       <span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>
       {tag('beans', 'البن', P.doseG)}
       <span className="ph-tag">الماء <bdi dir="ltr">{P.brewWaterMl} ml</bdi></span>
       {iced && P.iceG > 0 && tag('ice', 'ثلج', P.iceG)}
-      {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}
     </div>
   </div>;
 }

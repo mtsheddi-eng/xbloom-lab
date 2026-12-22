@@ -29,6 +29,11 @@ describe('taste loop', () => {
     expect(nextCup(make([['A', null, true, 3, 'me', ['مرّة']], ['B', 'A', false, null]]), 'me', 'c', 'hot')).toBeNull();
     expect(nextCup(make([['A', null, true, 5]]), 'me', 'c', 'hot')).toBeNull();
   });
+  it('the original is called by its seal alone', () => {
+    const d = make([['وصفة المحمصة', null, true, 4], ['B', 'وصفة المحمصة', false, null], ['C', null, true, null]]); d.recipes[0].tags = ['·original']; d.recipes[0].created_at = '1'; d.recipes[2].created_at = '2';
+    expect(labelOf(d, d.recipes[0])).toBe('الأصلية'); expect(labelOf(d, d.recipes[1])).toBe('الأصلية · معدّلة');
+    d.recipes[2].tags = ['·original']; expect(labelOf(d, d.recipes[2])).toBe('الأصلية 2'); expect(labelOf(d, d.recipes[0])).toBe('الأصلية');
+  });
   it('mine and hers are apart', () => { const d = make([['A', null, true, 5, 'her'], ['B', null, true, 4, 'me']]); expect(approved(d, 'me', 'c', 'hot')?.id).toBe('B'); expect(approved(d, 'her', 'c', 'hot')?.id).toBe('A'); });
   it('the line reads oldest first', () => { expect(journey(make([['A', null, true, 2], ['B', 'A', false, 3], ['C', 'B', false, 5]]), 'me', 'c').map(s => [s.stars, s.word])).toEqual([[2, 'البداية'], [3, 'أخشن'], [5, 'أخشن']]); });
 });

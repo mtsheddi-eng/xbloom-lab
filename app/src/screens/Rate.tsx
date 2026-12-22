@@ -9,9 +9,10 @@ import { beats, labelOf } from '../lib/loop';
 import { brewFinal } from '../lib/brewFinal';
 import { readNote } from '../domain/noteWords';
 import { canonical, diffSummary, sameParams } from '../domain/recipe';
-import { isOriginal } from '../domain/source';
+import { isOriginal, ORIGINAL_NAME } from '../domain/source';
 import { baseName, CENTRE, earnedName, HIGH_WORDS, LIKED, LOW_WORDS, nextWords, OCCASIONS, occasionsOf, ownTitle, spotAt, spotOf, starsOf, STAR_WORD, verdictOf, wordsAt, type Spot } from '../domain/taste';
 import { Avatar, Sheet, StarPick, Stars, useToast } from '../ui/kit';
+import { RName } from '../ui/kit';
 import * as I from '../ui/icons';
 
 const R = 92, CX = 160, CY = 118;
@@ -54,7 +55,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
   const joins = high && !better && !!r && r.in_library === false && rootId(r) === r.id;
   const auto = useMemo(() => {
     if (!r || !P) return '';
-    if (isOriginal(r)) return ownTitle(r.title, c?.name);
+    if (isOriginal(r)) return ORIGINAL_NAME;
     const sib = d.recipes.filter(x => x.id !== r.id && x.coffee_id === r.coffee_id && x.mode === r.mode && !x.archived_at && x.in_library !== false);
     return earnedName(desc, n, P, sib.map(x => ({ title: x.title, params: d.versions.find(v => v.id === x.current_version_id)?.params })));
   }, [r, c, P, desc, n, d.recipes, d.versions]);
@@ -100,7 +101,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
   return <Sheet open onClose={onClose} title="كيف طلعت القهوة؟" footer={<div className="rt-foot">
     <button className="btn primary rt-go" disabled={!n || busy} onClick={() => void save()}>{busy ? <span className="spinner" /> : 'تمام'}</button></div>}>
     <div className="stack rt-body">
-      {r && <div className="muted small rt-sub"><bdi>{c ? baseName(c.name) : ownTitle(r.title)}</bdi>{c && <> · <bdi>{labelOf(d, r, c)}</bdi></>}{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</div>}
+      {r && <div className="muted small rt-sub"><bdi>{c ? baseName(c.name) : ownTitle(r.title)}</bdi>{c && <> · <bdi><RName t={labelOf(d, r, c)} /></bdi></>}</div>}
       <StarPick n={n} size={44} className="rt-stars" onPick={pick} />
       <div className="rt-word" aria-live="polite">{n ? STAR_WORD[n] : 'اضغط على نجمة'}</div>
       {n > 0 && !high && <div>
@@ -122,7 +123,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
         <div>
           <div className="rt-q">تنحفظ في وصفاتنا باسم</div>
           {typed === null
-            ? <div className="rt-name"><b dir="auto">{name}</b><button type="button" onClick={() => setTyped('')}>غيّر الاسم</button></div>
+            ? <div className="rt-name"><b dir="auto"><RName t={name} /></b>{!isOriginal(r!) && <button type="button" onClick={() => setTyped('')}>غيّر الاسم</button>}</div>
             : <input className="input" dir="auto" autoFocus maxLength={60} aria-label="اسم الوصفة" placeholder={auto} value={typed} onChange={e => setTyped(e.target.value)} />}
         </div>
         <div>

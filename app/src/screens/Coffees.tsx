@@ -11,7 +11,7 @@ import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
-import { Empty, Field, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
+import { Empty, Field, RName, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 import { Flag, OriginLine } from '../ui/Origin';
 import { originOf } from '../domain/origin';
@@ -467,7 +467,7 @@ export function CoffeeDetail({ id }: { id: string }) {
     {d.uid && <Journey steps={journey(d, d.uid, c.id)} />}
     {mine ? <div className="appr">
         <small>معتمدتك</small>
-        <button type="button" className="appr-t" onClick={() => go(`recipe/${mine.id}`)}><b dir="auto">{labelOf(d, mine, c)}</b><em className={mine.mode === 'iced' ? 'c' : 'h'}>{mine.mode === 'iced' ? ICED_W : HOT_W}</em><span className="grow" />{mineBy && <Stars n={starsOf(mineBy)} size={16} />}</button>
+        <button type="button" className="appr-t" onClick={() => go(`recipe/${mine.id}`)}><b dir="auto"><RName t={labelOf(d, mine, c)} /></b><em className={mine.mode === 'iced' ? 'c' : 'h'}>{mine.mode === 'iced' ? ICED_W : HOT_W}</em><span className="grow" />{mineBy && <Stars n={starsOf(mineBy)} size={16} />}</button>
         <button className="btn primary big block" onClick={() => go(`brew?recipe=${mine.id}`)}><I.Dripper size={22} />حضّرها</button></div>
       : <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>}
     {next && <button type="button" className="nx-row" onClick={() => go(`brew?next=${next.brewId}&go=1`)}><span className="grow"><small>آخر كوب بتعديلك</small><b>{next.words}</b></span><span className="nx-go">حضّرها<I.Chevron size={14} /></span></button>}

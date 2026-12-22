@@ -1,3 +1,4 @@
+import { RName } from '../ui/kit';
 import { HOT_W, ICED_W } from '../lib/ar';
 // Live brew screen. Plain numbers are readings from frames the machine sent; anything derived from the recipe plan carries a «تقديري» mark.
 // Nothing estimated is ever shown as a reading.
@@ -94,8 +95,8 @@ function PourRing({ segs, poured, color, track, next = -1 }: { segs: { ml: numbe
   </svg>;
 }
 
-export function LiveBrew({ P, orig, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone }: {
-  P: RecipeParams; orig?: boolean; title: string; label?: string; flag?: string; session: Session; finished: boolean; extra: string | null; note?: string | null; starting?: boolean;
+export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone }: {
+  P: RecipeParams; title: string; label?: string; flag?: string; session: Session; finished: boolean; extra: string | null; note?: string | null; starting?: boolean;
   onRetry?: () => void; onStop?: () => void; onClose: () => void; onDone?: () => void;
 }) {
   useTick(250, true);
@@ -160,7 +161,7 @@ export function LiveBrew({ P, orig, title, label, flag, session, finished, extra
 
   return createPortal(
     <div className={`lb lv${finished ? ' fin' : ''}${iced ? ' ice' : ''}${leaving ? ' leaving' : ''}`} role="dialog" aria-label="التحضير المباشر">
-      <div className="lv-hd">{flag && <span className="lv-flag"><Flag code={flag} size={30} /></span>}<span className="grow lv-nm"><b className="ellipsis" dir="auto">{label ?? title}</b>{orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span></div>
+      <div className="lv-hd">{flag && <span className="lv-flag"><Flag code={flag} size={30} /></span>}<span className="grow lv-nm"><b className="ellipsis" dir="auto">{(() => { const [a, ...b] = (label ?? title).split(' · '); return b.length ? <>{a} · <RName t={b.join(' · ')} /></> : a; })()}</b></span><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span></div>
 
       {finished
         ? <div className="lv-done">

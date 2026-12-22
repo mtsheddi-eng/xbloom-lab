@@ -9,10 +9,10 @@ import { cupMl } from '../domain/brew';
 import { PATTERN_AR, SAFE } from '../domain/recipe';
 import type { Goal } from '../domain/refEngine';
 import { contrast, type Creation } from '../domain/create';
-import { isOriginal, sourceOf, sourceWord } from '../domain/source';
+import { sourceOf, sourceWord } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 import { Stepper, TASTE_TILES } from './BrewBits';
-import { ModeSwitch, Stars } from '../ui/kit';
+import { ModeSwitch, RName, Stars } from '../ui/kit';
 import { labelOf } from '../lib/loop';
 import { promiseOf } from '../domain/taste';
 
@@ -49,15 +49,15 @@ export function tagVs(p: RecipeParams, base: RecipeParams | undefined): TagK | n
 const poursWord = (n: number) => arCount(n, POURS);
 
 /** one recipe card, the same on «وصفاتنا» and «ابتكر لي»: name (+ ✓ when chosen) and hot/cold, a small word on the corner, why, and the numbers with ⓘ */
-export function RCard({ name, p, sel, tag, why, whyKind = 'plain', stars, src, orig, onPick, onInfo, infoOpen, i = 0, children }: {
-  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; stars?: number; src?: string; orig?: boolean;
+export function RCard({ name, p, sel, tag, why, whyKind = 'plain', stars, src, onPick, onInfo, infoOpen, i = 0, children }: {
+  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; stars?: number; src?: string;
   onPick: () => void; onInfo: () => void; infoOpen?: boolean; i?: number; children?: ReactNode;
 }) {
   const ice = p.mode === 'iced';
   return <div role="radio" aria-checked={sel} tabIndex={0} className={`rk${sel ? ' sel' : ''}`} style={{ ['--i' as string]: i }} onClick={onPick}
     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(); } }}>
-    <div className="rk-1"><b dir="auto">{name}</b>{sel && <span className="rk-ck" aria-hidden><I.Check size={13} strokeWidth={3.2} /></span>}
-      {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
+    <div className="rk-1"><b dir="auto"><RName t={name} /></b>{sel && <span className="rk-ck" aria-hidden><I.Check size={13} strokeWidth={3.2} /></span>}
+      <span className="grow" />
       {src ? <span className="lc-so">{src}</span> : null}
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
     {why && <div className={`rk-why ${whyKind}`}><span dir="auto">{why}</span>{stars ? <Stars n={stars} /> : null}</div>}
@@ -116,7 +116,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
         {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const sel = picked === id;
           const ex = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined;
           return <RCard key={id} i={ci} name={titleOf(c)} p={p} sel={sel} tag={ci === 0 ? 'best' : ex ? tagVs(p, top?.params) : null} why={whyOf(c) || undefined}
-            src={ex ? sourceWord(sourceOf(ex, rid => d.recipes.find(x => x.id === rid))) : undefined} orig={ex ? isOriginal(ex) : undefined}
+            src={ex ? sourceWord(sourceOf(ex, rid => d.recipes.find(x => x.id === rid))) : undefined}
             onPick={() => onUse(c)} onInfo={() => setMore(m => m === id ? null : id)} infoOpen={more === id}>
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
               <div className="cr-c3">{lab ? '' : `${c.name} · `}{facts(c)}</div>
