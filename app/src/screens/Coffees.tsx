@@ -1,8 +1,11 @@
 import { processAr } from '../lib/ar';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { rankRecipesForCoffee, relTime } from '../lib/insights';
+import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
+import { linkIn } from '../lib/linkIn';
+import { studio } from '../lib/bagStudio';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
@@ -123,6 +126,34 @@ function NotesPick({ value, onChange, src }: { value: string; onChange: (v: stri
 type Method = 'photo' | 'paste' | 'manual';
 
 interface PendingPhoto { file: File; url: string }
+
+/** «صورة من الرابط»: product link → the store's own photos → the picked one on the app's white card → «اعتمد» */
+function LinkPhoto({ start, full, onPick }: { start: string; full: boolean; onPick: (f: File, link: string) => void }) {
+  const [open, setOpen] = useState(false), [link, setLink] = useState(start), [list, setList] = useState<string[]>([]), [at, setAt] = useState(0);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [out, setOut] = useState<{ blob: Blob; url: string; clean: boolean; small: boolean } | null>(null);
+  const seq = useRef(0);
+  useEffect(() => () => { if (out) URL.revokeObjectURL(out.url); }, [out]);
+  const show = async (l: string[], i: number) => {
+    const me = ++seq.current; setAt(i); setBusy(true); setErr('');
+    try { const r = await studio(await getPhoto(l[i])); if (me === seq.current) setOut({ ...r, url: URL.createObjectURL(r.blob) }); }
+    catch (e) { if (me === seq.current) { setOut(null); setErr(linkMessage(e)); } } finally { if (me === seq.current) setBusy(false); }
+  };
+  const find = async (text = link) => {
+    const u = linkIn(text); if (!u) { setErr('الصق رابط صفحة المحصول من متجر المحمصة.'); return; }
+    setLink(u); setBusy(true); setErr(''); setOut(null); setList([]);
+    try { const l = await findPhotos(u); setList(l); await show(l, 0); } catch (e) { setErr(linkMessage(e)); setBusy(false); }
+  };
+  if (!open) return <button type="button" className="btn soft lkp-b" disabled={full} onClick={() => setOpen(true)}><I.LinkI size={18} />{full ? 'احذف صورة عشان تضيف من الرابط' : 'صورة من الرابط'}</button>;
+  return <div className="lkp">
+    <div className="lkp-r"><input dir="ltr" inputMode="url" placeholder="https://" aria-label="رابط المحصول في متجر المحمصة" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void find(); } }} />
+      <button type="button" className="btn sm primary" disabled={busy || !link.trim()} onClick={() => void find()}>جيبها</button></div>
+    {err && <div className="issue warning"><I.Alert size={18} /><span>{err}</span></div>}
+    {(busy || out) && <div className="lkp-v">{out && <img src={out.url} alt="الصورة بعد التوحيد" className={busy ? 'dim' : ''} />}{busy && <span className="spinner" />}</div>}
+    {out && !busy && (out.small ? <p className="lkp-n">الصورة صغيرة في الموقع، ممكن ما تطلع واضحة.</p> : !out.clean ? <p className="lkp-n">خلفية الصورة مو سادة، فقصيتها على نفس المقاس بس.</p> : null)}
+    {out && <div className="lkp-a">{list.length > 1 && <button type="button" className="btn sm" disabled={busy} onClick={() => void show(list, (at + 1) % list.length)}>صورة ثانية <bdi dir="ltr">{at + 1}/{list.length}</bdi></button>}
+      <button type="button" className="btn sm primary" disabled={busy || full} onClick={() => { onPick(new File([out.blob], 'bag.jpg', { type: 'image/jpeg' }), link); setOpen(false); setOut(null); setList([]); }}><I.Check size={16} />اعتمدها</button></div>}
+  </div>;
+}
 
 export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, initialPhotos, saveLabel }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string; initialPhotos?: File[]; saveLabel?: string }) {
   const [dupOf, setDupOf] = useState<Coffee | null>(null);
@@ -308,6 +339,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
           </div>
           : <label className="drop"><I.Camera size={28} />صوّر الكيس أو اختر صورة<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
+          <LinkPhoto key={coffee?.id ?? 'new'} start={f.source_url} full={photos.length + kept.length >= 2} onPick={(file, link) => { setPhotos(p => [{ file, url: URL.createObjectURL(file) }, ...p]); if (!f.source_url.trim()) set('source_url', link); }} />
           {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'أقرأ الكيس…' : readInfo.msg}</span></div>}
           {method === 'photo' && labOn && !photos.length && <div className="banner info small"><I.Sparkle size={18} /><span>صوّر الكيس ونعبّي البيانات تلقائيًا.</span></div>}
           {method === 'photo' && !labOn && <div className="banner info small"><I.Info size={18} /><span>القراءة التلقائية للكيس تأتي مع المختبر الذكي. الحين: اكتب الاسم تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}
