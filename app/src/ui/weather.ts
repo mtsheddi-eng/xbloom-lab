@@ -62,7 +62,7 @@ export class Weather {
     if (Math.abs(this.p) > .01 || (this.steam.length + this.embers.length + this.fire.length)) this.raf = requestAnimationFrame(this.tick); else { this.raf = 0; g.clearRect(0, 0, W, H); }
   };
   private cold(c: number, dt: number) {
-    const { g, W, H, D, t } = this, [tc, tg] = this.tmp!, far = Math.hypot(W, H), R = far * (c * .92 + this.boost * .6);
+    const { g, W, H, D, t } = this, [tc, tg] = this.tmp!, far = Math.hypot(W, H), R = far * c * 1.05;
     // the frost shows from the cold corner outwards, its front melting softly into the card
     tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'copy'; tg.drawImage(this.frost!, 0, 0); tg.setTransform(D, 0, 0, D, 0, 0); tg.globalCompositeOperation = 'destination-in';
     const q = tg.createRadialGradient(0, H * .8, Math.max(0, R - far * .34), 0, H * .8, Math.max(1, R)); q.addColorStop(0, '#fff'); q.addColorStop(1, 'rgba(255,255,255,0)'); tg.fillStyle = q; tg.fillRect(0, 0, W, H);
