@@ -125,7 +125,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
         return <div key={b.id} className="jc jc2">
           <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
           {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: p?.display_name ?? '', text: note })}>{note}</button>
-            : t ? <div className="jc-v">{VERDICT_AR[t.verdict]}</div>
+            : t ? (t.descriptors.length ? <div className="jc-ds">{t.descriptors.map(x => <span key={x}>{x}</span>)}</div> : <div className="jc-v">{VERDICT_AR[t.verdict]}</div>)
             : <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>}
           <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
             <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span>

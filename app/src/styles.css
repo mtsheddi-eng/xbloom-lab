@@ -2500,3 +2500,11 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sx-n { background: #E6ECDF; color: #3F4B34; border-radius: 18px; padding: 14px 16px; font-size: 15px; line-height: 1.75; } .sx-n.cold { background: var(--cold-bg); color: #274A64; } .sx-n p { margin: 0; }
 .sx-q summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; } .sx-q summary::-webkit-details-marker { display: none; } .sx-q summary b { flex: 1; font-size: 15px; font-weight: 500; } .sx-q summary svg { flex: none; color: #A79A8B; transition: transform .2s; } .sx-q[open] summary svg { transform: rotate(-90deg); } .sx-q p { margin: 0 0 14px; font-size: 14px; line-height: 1.8; color: var(--text-2); }
 #root .sx-s .bp-step-b { width: 44px; height: 44px; } #root .sx-s .bp-step { width: 176px; } .sx-p .autosave { justify-content: center; }
+
+/* home: room for dots and tails in clamped names; a lighter shadow so the gold frame stays clean; what I noticed instead of repeating the stars in words */
+.tc-info b, .tc-top.lite .tc-info b { line-height: 1.5; padding-bottom: 3px; margin-bottom: -5px; }
+.tc { box-shadow: 0 0 0 1.5px rgba(179,133,42,.6), 0 14px 26px -22px rgba(46,35,28,.38); }
+.jc-ds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 62px; overflow: hidden; } .jc-ds span { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text-2); background: #F3EDE2; border-radius: 99px; padding: 2px 11px; }
+.jc-ds { margin-top: 8px; gap: 5px 6px; max-height: 54px; } .jc-ds span { font-size: 13px; line-height: 1.6; padding: 1px 10px; }
+/* the same room for tails and dots wherever a name is cut to one or two lines */
+#root .wz-cf-in b, #root .rr-t b { line-height: 1.6; } #root .bp-cof > span, #root .bp-cof-o em { line-height: 1.6; } #root .jc.jc2 .jc-q { line-height: 1.55; padding-bottom: 1px; }
