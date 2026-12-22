@@ -2541,17 +2541,19 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 
 
 /* ── «الطريقة»: four cards that reshape in place (WayStage). One sunlit wall behind all four, each card a window on it: the light stays still while the cards move ── */
-.ws { position: relative; margin-top: -4px; direction: ltr; transition: height .3s var(--ease-soft); }
-.ws-t { contain: layout style; position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; direction: rtl; background: #F6ECDB; color: #4A5A3D; box-shadow: 0 1px 2px rgba(64,49,40,.05), 0 0 0 1px #E9DCC4, 0 14px 24px -14px rgba(110,82,50,.42); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ws { position: relative; margin-top: -4px; direction: ltr; }
+.ws-t { contain: layout style; position: absolute; left: 0; top: 0; will-change: transform, clip-path, opacity; direction: rtl; background: #F6ECDB; color: #4A5A3D; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ws-t.open { touch-action: pan-y; } .ws-t.off .ws-i, .ws-t.off .ws-tt, .ws-t.off .ws-su { filter: opacity(.45); }
 .ws-sd { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; } .ws-sd svg { display: block; width: 100%; height: 100%; }
-.ws-pl, .ws-gb { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; } .ws-pl { background: #FFFDF8; } .ws-gb { box-shadow: inset 0 0 0 1.6px #CBA765; }
+.ws-sh { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; } .ws-sh::before { content: ""; position: absolute; inset: 40px 14px 12px; border-radius: 22px; background: rgba(110,82,50,.3); box-shadow: 0 14px 20px rgba(110,82,50,.34); }
+.ws-rim { position: absolute; left: 0; top: 0; border-radius: 22px; pointer-events: none; box-shadow: inset 0 0 0 1px #E6D7BC; }
+.ws-pl, .ws-gb { position: absolute; inset: 0; border-radius: 22px; pointer-events: none; opacity: 0; will-change: opacity; } .ws-pl { background: #FFFDF8; } .ws-gb { box-shadow: inset 0 0 0 1.6px #CBA765; }
 .ws-i, .ws-tt, .ws-su { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
 .ws-ic { position: relative; width: 52px; height: 52px; display: grid; place-items: center; line-height: 0; direction: ltr; } .ws-ic svg { overflow: visible; display: block; }
 .ws-dc { position: absolute; left: -18px; top: -18px; width: 88px; height: 88px; border-radius: 50%; background: #FFFDF8; box-shadow: 0 0 0 1.6px #CBA765, 0 9px 16px -7px rgba(94,66,32,.5); }
 .ws-tt { font-size: 18px; font-weight: 700; white-space: nowrap; line-height: 1.5; color: var(--text); } .ws-su { font-size: 13px; color: #6B5C51; white-space: nowrap; line-height: 1.5; }
 .ws-h { position: absolute; inset: 0; width: 100%; border: 0; background: none; padding: 0; border-radius: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; } .ws-t.open .ws-h { height: 66px; bottom: auto; }
-.ws-by { position: absolute; right: 12px; top: 70px; color: var(--text); } .ws-by > * { margin-bottom: 10px; }
+.ws-by { position: absolute; right: 12px; top: 70px; color: var(--text); visibility: hidden; will-change: transform, opacity; } .ws-by > * { margin-bottom: 10px; }
 .ws-mr { position: absolute; left: 6px; top: 14px; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: var(--primary); opacity: 0; pointer-events: none; transition: opacity .15s; } .ws-t.open .ws-mr { opacity: 1; pointer-events: auto; transition: opacity .2s .14s; }
 .wi-bk { position: relative; width: 31px; height: 42px; perspective: 190px; transform-style: preserve-3d; } .wi-bk > * { position: absolute; inset: 0; transform-origin: 0 50%; } .wi-bk > i { background: #FFFEFA; border: 1.3px solid currentColor; border-radius: 1px 3px 3px 1px; inset: 1px 1px 7px 1px; opacity: 0; } .wi-bk > i::after { content: ""; position: absolute; inset: 7px 5px auto; height: 15px; background: repeating-linear-gradient(#9fac8d 0 1.3px, transparent 1.3px 5px); }
 .wo { display: block; width: 100%; min-height: 78px; padding: 10px 15px; border: 0; border-radius: 18px; background: #FFFDF8; box-shadow: 0 0 0 1px #EAE1D1; font: inherit; color: var(--text); text-align: start; cursor: pointer; transition: box-shadow .15s, transform .15s; } .wo.still { cursor: default; } .wo:not(.still):active, .wo.hv { box-shadow: 0 0 0 2px var(--primary); transform: scale(.985); }
