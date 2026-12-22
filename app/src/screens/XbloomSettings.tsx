@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useStore } from '../lib/store';
 import { relTime } from '../lib/insights';
 import { activeConnection, fieldAr, xb, xbMessage, type XConnection, type XTest } from '../lib/xbloom';
-import { Field, Seg, Sheet, useToast } from '../ui/kit';
+import { Field, Seg, Sheet, useToast , useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 
 /** Settings card: connect / check / test / disconnect the xBloom account. */
@@ -16,6 +16,7 @@ export function XbloomCard() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [ask, askSheet] = useAsk();
   const [check, setCheck] = useState<string | null>(null);
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -28,8 +29,8 @@ export function XbloomCard() {
     else if (r.checked) setCheck(`الاتصال يعمل — قرأنا ${arCount(r.recipes ?? 0, RECIPES)} من حسابك (${relTime(new Date().toISOString())}).`);
     else setCheck('تعذر الوصول لخوادم xBloom الآن.');
   });
-  const disconnect = (scope: 'household' | 'personal') => {
-    if (!confirm('فصل حساب xBloom؟ وصفاتكم هنا تبقى كما هي، ووصفاتك في xBloom ما تنحذف.')) return;
+  const disconnect = async (scope: 'household' | 'personal') => {
+    if (!(await ask({ title: 'فصل حساب xBloom؟', text: 'وصفاتكم هنا تبقى كما هي، ووصفاتك في xBloom ما تنحذف.', yes: 'افصله' }))) return;
     run('disc', async () => { await xb({ action: 'disconnect', scope }); toast('تم فصل الحساب'); setCheck(null); });
   };
 
@@ -37,7 +38,7 @@ export function XbloomCard() {
     : c.status === 'connected' ? <span className="tag ok"><I.Check size={13} />متصل</span>
     : c.status === 'expired' ? <span className="tag warn">انتهت الجلسة</span> : <span className="tag">مفصول</span>;
 
-  return (<>
+  return (<>{askSheet}
     <div className="row between"><b>حساب xBloom</b>{statusTag(conn)}</div>
     {conn && conn.status !== 'disconnected' ? <>
       <dl className="kv small">
@@ -114,6 +115,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
   const d = useStore();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [ask, askSheet] = useAsk();
   const [report, setReport] = useState<XTest | null>(conn.last_test);
   const start = async () => {
     setBusy(true);
@@ -121,7 +123,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
     finally { setBusy(false); d.reload(['xbloomConnections']); }
   };
   const del = async () => {
-    if (!confirm('حذف وصفة الاختبار من حسابك في xBloom؟')) return;
+    if (!(await ask({ title: 'حذف وصفة الاختبار؟', text: 'تنحذف من حسابك في xBloom.', yes: 'احذفها' }))) return;
     setBusy(true);
     try { await xb({ action: 'delete_test' }); toast('حُذفت وصفة الاختبار من xBloom'); setReport(r => r ? { ...r, deleted: true } : r); }
     catch (e) { toast(xbMessage(e), 'err'); } finally { setBusy(false); d.reload(['xbloomConnections']); }
@@ -150,6 +152,7 @@ function TestSheet({ conn, onClose }: { conn: XConnection; onClose: () => void }
           {report.tableId && !report.deleted && <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={del}><I.Trash size={16} />حذف وصفة الاختبار من xBloom</button>}
           {report.deleted && <span className="small muted">حُذفت وصفة الاختبار.</span>}
         </>}
+        {askSheet}
       </div>
     </Sheet>
   );

@@ -10,7 +10,7 @@ import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
-import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast } from '../ui/kit';
+import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 import { Flag, OriginLine } from '../ui/Origin';
 import { originOf } from '../domain/origin';
@@ -430,6 +430,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   const d = useStore();
   const c = d.coffees.find(x => x.id === id);
   const [edit, setEdit] = useState(false);
+  const [menu, setMenu] = useState(false), [ask, askSheet] = useAsk();
   const { run } = useAction();
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
@@ -437,8 +438,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
 
   return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><span className="grow" />
-      <button className="icon-btn" aria-label="تعديل المحصول" onClick={() => setEdit(true)}><I.Pencil /></button></div>
+    <ItemBar onBack={() => back('coffees')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
     <div className="card cd">
       <div className="cd-hero">
         <BagFrame c={c} w={108} h={128} />
@@ -464,12 +464,14 @@ export function CoffeeDetail({ id }: { id: string }) {
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
       : ranked.map(({ recipe }) => <RecipeCard key={recipe.id} r={recipe} />)}
 
-
-    <div className="center" style={{ marginTop: 14 }}>
-      {!c.archived_at
-        ? <button className="link-btn arch" onClick={() => confirm('أرشفة المحصول؟ تبقى تجاربه ووصفاته محفوظة.') && run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة المحصول</button>
-        : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
-    </div>
+    <MenuSheet open={menu} onClose={() => setMenu(false)} items={[
+      { icon: <I.Plus />, label: 'وصفة جديدة لهالمحصول', onClick: () => go(`recipes/new?coffee=${c.id}`) },
+      !!c.source_url && { icon: <I.LinkI />, label: 'صفحة المحمصة', onClick: () => { window.open(c.source_url!, '_blank', 'noopener'); } },
+      c.archived_at ? { icon: <I.Undo />, label: 'استعادة المحصول', onClick: () => void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة') }
+        : { icon: <I.Archive />, label: 'أرشفة المحصول', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة المحصول؟', text: 'يختفي من محاصيلنا، وتبقى تجاربه ووصفاته محفوظة. تقدر ترجعه من المؤرشفة.', yes: 'أرشفه' }))) return;
+          void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة'); } },
+    ]} />
+    {askSheet}
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
   </>);
 }

@@ -191,3 +191,32 @@ export function Stars({ verdict, size = 13 }: { verdict: 'great' | 'ok' | 'needs
   const label = ({ great: 'ممتازة', ok: 'جيدة', needs_work: 'تحتاج تعديل' } as const)[verdict];
   return <span className="mw-st" role="img" aria-label={label}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
 }
+
+// ───────── one way to edit anything (coffee, recipe, experiment) ─────────
+// The pencil opens ONE sheet with everything editable and one save button; ••• holds the rest (copy, share, archive, delete). Same corner, same order, every page.
+export function ItemBar({ onBack, onEdit, editLabel, onMore, children }: { onBack: () => void; onEdit?: () => void; editLabel?: string; onMore?: () => void; children?: ReactNode }) {
+  return <div className="topbar ibar"><button className="icon-btn" aria-label="رجوع" onClick={onBack}><I.Back /></button><span className="grow" />
+    {children}
+    {onEdit && <button className="icon-btn" aria-label={editLabel ?? 'تعديل'} onClick={onEdit}><I.Pencil /></button>}
+    {onMore && <button className="icon-btn" aria-label="خيارات أخرى" onClick={onMore}><I.More /></button>}</div>;
+}
+export interface MenuItem { icon: ReactNode; label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
+/** The ••• sheet: ordinary actions first, archive / delete in their own red group under them. */
+export function MenuSheet({ open, onClose, items, note }: { open: boolean; onClose: () => void; items: (MenuItem | false | null | undefined)[]; note?: string }) {
+  const all = items.filter(Boolean) as MenuItem[], group = (danger: boolean) => all.filter(x => !!x.danger === danger);
+  return <Sheet open={open} onClose={onClose} title="خيارات">
+    {[false, true].map(k => group(k).length > 0 && <div key={String(k)} className={`mnu${k ? ' red' : ''}`}>{group(k).map(x =>
+      <button key={x.label} type="button" disabled={x.disabled} onClick={() => { onClose(); x.onClick(); }}>{x.icon}<span>{x.label}</span></button>)}</div>)}
+    {note && <p className="small muted" style={{ margin: '10px 4px 0' }}>{note}</p>}
+  </Sheet>;
+}
+export interface Ask { title: string; text?: string; yes: string }
+/** The one confirmation for anything that removes: `if (!(await ask({…}))) return;` and `{askSheet}` somewhere in the page. */
+export function useAsk(): [(q: Ask) => Promise<boolean>, ReactNode] {
+  const [q, setQ] = useState<Ask | null>(null), [open, setOpen] = useState(false), done = useRef<((v: boolean) => void) | null>(null);
+  const ask = useCallback((x: Ask) => new Promise<boolean>(res => { done.current?.(false); done.current = res; setQ(x); setOpen(true); }), []);
+  const end = useCallback((v: boolean) => { setOpen(false); done.current?.(v); done.current = null; }, []);
+  const no = useCallback(() => end(false), [end]);
+  return [ask, <Sheet key="ask" open={open} onClose={no} title={q?.title} footer={<div className="row"><button className="btn ghost" onClick={no}>رجوع</button><button className="btn danger" onClick={() => end(true)}>{q?.yes}</button></div>}>
+    {q?.text ? <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{q.text}</p> : null}</Sheet>];
+}

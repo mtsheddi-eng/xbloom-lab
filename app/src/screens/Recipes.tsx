@@ -1,5 +1,5 @@
 import { arCount, RECIPES, POURS, HOT_W, ICED_W } from '../lib/ar';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, type Brew, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
 import { prefFor, useStore } from '../lib/store';
 import { activeLot, brewsForRecipe, daysSince, ratingsByUser, sharedTaste, relTime, VERDICT_AR, VERDICT_SCORE } from '../lib/insights';
@@ -7,7 +7,7 @@ import { arError, duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, compute, diffSummary, hasErrors, PATTERN_AR, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { isXbloomShare, requestTemplate } from '../domain/parse';
 import { recipeToJson, recipeToText } from '../domain/format';
-import { Avatar, Stars, ModeWord, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
+import { Avatar, Stars, ModeWord, Empty, Field, Seg, Sheet, back, copyText, go, shareOrCopy, useAction, useToast , ItemBar, MenuSheet, useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Brew';
@@ -292,7 +292,7 @@ export function ExperimentDetail({ id }: { id: string }) {
   const { busy, run } = useAction();
   const [keepName, setKeepName] = useState<string | null>(null);
   const [rate, setRate] = useState<Brew | null>(null);
-  const [delAsk, setDelAsk] = useState(false);
+  const [menu, setMenu] = useState(false), [ask, askSheet] = useAsk();
   const b = d.brews.find(x => x.id === id);
   const f = b ? brewFinal(d, b.id) : null;
   if (!b || !f) return <Empty icon={<I.Search size={28} />} title="التجربة غير موجودة"><button className="btn" onClick={() => back('recipes')}>رجوع</button></Empty>;
@@ -305,7 +305,7 @@ export function ExperimentDetail({ id }: { id: string }) {
   const delBrew = () => run(async () => {
     const { error } = b.status === 'pending' ? await supabase.rpc('cancel_brew', { p_session_id: b.id }) : await supabase.rpc('reverse_brew', { p_session_id: b.id, p_note: 'حذف التجربة' });
     if (error) throw error;
-    await d.reload(['brews', 'tastings', 'lots']); setDelAsk(false); back('recipes');
+    await d.reload(['brews', 'tastings', 'lots']); back('recipes');
   }, 'تم حذف التجربة');
   const keep = () => run(async () => {
     const title = keepName?.trim() || r.title;
@@ -318,7 +318,8 @@ export function ExperimentDetail({ id }: { id: string }) {
     await d.reload(['recipes', 'versions']); setKeepName(null); toast(`حفظناها في وصفاتنا باسم «${title}»`);
   });
   return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><span className="grow" /></div>
+    {/* what can be edited here is my own opinion of the cup */}
+    <ItemBar onBack={() => back('recipes')} onEdit={b.status === 'brewed' ? () => setRate(b) : undefined} editLabel={tastes.some(t => t.user_id === d.uid) ? 'تعديل تقييمي' : 'تقييم التجربة'} onMore={canDelBrew ? () => setMenu(true) : undefined} />
     {/* header: the same as the recipe page — flag, the coffee small (opens it), the recipe's own name big */}
     <div className="rhead">
       {(() => { const { big, cn } = cardNames(r.title, coffee?.name), oo = coffee ? originOf(coffee) : null;
@@ -356,13 +357,10 @@ export function ExperimentDetail({ id }: { id: string }) {
       <div className="table-wrap fade-x"><table className="pours" style={{ marginTop: 8 }}><thead><tr><th>#</th><th>ml</th><th>°م</th><th>ml/s</th><th>النمط</th><th>انتظار</th></tr></thead>
         <tbody>{P.pours.map((x, i) => <tr key={i}><td>{i === 0 && P.pours.length > 1 ? 'ترطيب البن' : i + 1}</td><td className="num">{x.volumeMl}</td><td className="num">{x.temperatureC}</td><td className="num">{x.flowMlS}</td><td>{PATTERN_AR[x.pattern] ?? x.pattern}</td><td className="num">{x.pauseAfterS} ث</td></tr>)}</tbody></table></div>
     </details>
-    {canDelBrew && <div className="center" style={{ marginTop: 6 }}><button className="link-btn" style={{ color: 'var(--danger)' }} onClick={() => setDelAsk(true)}><I.Trash size={16} />حذف التجربة</button></div>}
     <div className="sticky-cta"><button className="btn primary block big" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><I.Undo size={22} />أعدها</button></div>
     <div style={{ height: 88 }} aria-hidden />
-    <Sheet open={delAsk} onClose={() => setDelAsk(false)} title="حذف التجربة؟"
-      footer={<div className="row"><button className="btn ghost" onClick={() => setDelAsk(false)}>رجوع</button><button className="btn danger" disabled={busy} onClick={() => void delBrew()}>{busy ? <span className="spinner" /> : 'احذف'}</button></div>}>
-      <p style={{ margin: 0 }}>تُحذف التجربة، ويختفي تقييمها معها.</p>
-    </Sheet>
+    <MenuSheet open={menu} onClose={() => setMenu(false)} items={[{ icon: <I.Trash />, label: 'حذف التجربة', danger: true, disabled: busy, onClick: async () => { if (await ask({ title: 'حذف التجربة؟', text: 'تُحذف التجربة، ويختفي تقييمها معها.', yes: 'احذفها' })) void delBrew(); } }]} />
+    {askSheet}
     <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
       footer={<button className="btn primary block" disabled={busy} onClick={() => void keep()}>حفظ</button>}>
       <Field label="اسم الوصفة"><input className="input" dir="auto" autoFocus maxLength={120} placeholder="اكتب اسم الوصفة" value={keepName ?? ''} onChange={e => setKeepName(e.target.value)} /></Field>
@@ -381,11 +379,12 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const v = useVersion(r);
   const [editing, setEditingRaw] = useState<RecipeParams | null>(null);
   const [editRev, setEditRev] = useState(0); // revision the editor was opened on (A04)
-  const [tagRev, setTagRev] = useState(0);
   const [improveDone, setImproveDone] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tagEdit, setTagEdit] = useState<string[] | null>(null);
-  const [rename, setRename] = useState<string | null>(null);
+  const [ask, askSheet] = useAsk();
+  // everything editable about a recipe lives in one sheet: name, amounts and pours, where it came from, tags
+  const [editOpen, setEditOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const [name, setName] = useState(''), [tagEdit, setTagEdit] = useState<string[]>([]);
   const [keepName, setKeepName] = useState<string | null>(null);   // saving an experiment to the library
   const keepInLibrary = () => run(async () => {
     // the same recipe already in the library? open it instead of adding a copy
@@ -399,20 +398,21 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [rateBrew, setRateBrew] = useState<Brew | null>(null);
-  const [srcOpen, setSrcOpen] = useState(false);
   const [srcPick, setSrcPick] = useState<SrcKey | null>(null);
   const [origPick, setOrigPick] = useState(false);
-  const setEditing = (p: RecipeParams | null) => { if (p && !editing && r) setEditRev(r.revision); setEditingRaw(p); };
   if (!r) return <Empty icon={<I.Search size={28} />} title="الوصفة غير موجودة"><button className="btn" onClick={() => go('recipes')}>رجوع</button></Empty>;
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
   const parent = r.parent_recipe_id ? d.recipes.find(x => x.id === r.parent_recipe_id) : undefined;
   const versions = d.versions.filter(x => x.recipe_id === r.id).sort((a, b) => b.version_no - a.version_no);
   const by = ratingsByUser(d, r.id);
   const myLast = d.uid ? by[d.uid] : undefined;
-  if (improve && !improveDone && v && myLast) { setImproveDone(true); const fb = feedbackTweak(myLast.descriptors); if (fb) { setEditRev(r.revision); setEditingRaw(applyTweak(v.params, fb.tweak)); } }
-  const notMine = !!d.uid && r.created_by !== d.uid;
   const orig = isOriginal(r);
   const src = sourceOf(r, id => d.recipes.find(x => x.id === id));
+  const setEditing = (p: RecipeParams | null, more = false) => {
+    setEditRev(r.revision); setEditingRaw(p); setName(r.title); setTagEdit(shownTags(r.tags)); setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setMoreOpen(more); setEditOpen(true);
+  };
+  if (improve && !improveDone && v && myLast) { setImproveDone(true); const fb = feedbackTweak(myLast.descriptors); if (fb) setEditing(applyTweak(v.params, fb.tweak)); }
+  const notMine = !!d.uid && r.created_by !== d.uid;
   const P = v?.params;   // the recipe as saved; brewing (amounts, hot/iced, tuning) happens on «حضّر»
   const myCopyTitle = `${r.title.replace(/ — نسخة .+$/, '')} — نسخة ${d.me?.display_name ?? 'ثانية'}`.slice(0, 120);
   const fav = d.favorites.some(f => f.recipe_id === r.id && f.user_id === d.uid);
@@ -424,7 +424,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     const ids = new Set(d.brews.filter(b => b.recipe_id === r.id).map(b => b.id));
     const ts = d.tastings.filter(t => ids.has(t.brew_session_id));
     const others = [...new Set(ts.filter(t => t.user_id !== d.uid).map(t => d.profileOf(t.user_id)?.display_name).filter(Boolean))];
-    const lines = [`حذف «${r.title}» نهائيًا؟ ما تقدر ترجعها.`];
+    const lines = [`«${r.title}» ما تقدر ترجعها.`];
     if (ids.size) lines.push(`بينحذف معها ${ids.size} تحضير و${ts.length} تقييم${others.length ? ` (منها تقييمات ${others.join('، ')})` : ''}.`);
     if (xmap) lines.push('نسختها في تطبيق xBloom تبقى — احذفها من هناك إذا تبي.');
     return lines.join('\n');
@@ -456,33 +456,44 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       : await supabase.from('favorites').insert({ user_id: d.uid, recipe_id: r.id, household_id: r.household_id });
     if (error) throw error; await d.reload(['favorites']);
   });
-  const saveVersion = (p: RecipeParams) => run(async () => {
-    const summary = v ? diffSummary(v.params, p) : (r.source_url && isXbloomShare(r.source_url) ? 'استيراد الإعدادات من xBloom' : 'إضافة الإعدادات');
-    const { error } = await supabase.rpc('add_recipe_version', { p_recipe_id: r.id, p_params: canonical(p), p_change_summary: summary, p_expected_revision: editRev });
-    if (error) throw error;
-    setEditingRaw(null); await d.reload(['recipes', 'versions']);
-  }, 'تم حفظ إصدار جديد', e => /conflict/.test((e as Error).message) ? 'عدّل الطرف الآخر الوصفة قبلك. حدّثنا البيانات؛ راجعها وأعد الحفظ.' : arError(e));
-  const fork = (p: RecipeParams, t: string) => run(async () => {
-    const { data, error } = await supabase.rpc('create_recipe', { p: { title: t, coffee_id: r.coffee_id, tags: r.tags.filter(x => x !== ORIGINAL_TAG), source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
+  // only what really changed is written; the amounts make a new version, the rest is the recipe's own card
+  const settingsChanged = !!editing && (!v || !sameParams(v.params, editing));
+  const metaPatch = () => {
+    const tags = [...tagEdit.slice(0, 8), ...r.tags.filter(t => t.startsWith('·') && t !== ORIGINAL_TAG), ...(origPick ? [ORIGINAL_TAG] : [])], t = name.trim().slice(0, 120);
+    return { ...(t && t !== r.title ? { title: t } : {}), ...(srcPick && (src.derived || srcPick !== src.key) ? { source_label: SRC_LABEL[srcPick] } : {}), ...(tags.join('|') !== r.tags.join('|') && [...tags].sort().join('|') !== [...r.tags].sort().join('|') ? { tags } : {}) };
+  };
+  const editError = (e: unknown) => /conflict/.test((e as Error).message) ? 'عدّل الطرف الآخر الوصفة قبلك. حدّثنا البيانات؛ راجعها وأعد الحفظ.' : arError(e);
+  const saveHere = () => run(async () => {
+    const patch = metaPatch(), withSettings = settingsChanged && !!editing;
+    if (withSettings) {
+      const summary = v ? diffSummary(v.params, editing) : (r.source_url && isXbloomShare(r.source_url) ? 'استيراد الإعدادات من xBloom' : 'إضافة الإعدادات');
+      const { error } = await supabase.rpc('add_recipe_version', { p_recipe_id: r.id, p_params: canonical(editing), p_change_summary: summary, p_expected_revision: editRev });
+      if (error) throw error;
+    }
+    if (Object.keys(patch).length) {
+      const q = supabase.from('recipes').update(patch).eq('id', r.id);
+      const { data, error } = await (withSettings ? q : q.eq('revision', editRev)).select('id');
+      if (error) throw error; if (!data?.length) { await d.reload(['recipes']); throw new Error('conflict'); }
+    }
+    setEditOpen(false); await d.reload(['recipes', 'versions']);
+  }, 'تم الحفظ', editError);
+  const fork = (p: RecipeParams, t: string, tags = r.tags) => run(async () => {
+    const { data, error } = await supabase.rpc('create_recipe', { p: { title: t, coffee_id: r.coffee_id, tags: tags.filter(x => x !== ORIGINAL_TAG), source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
       change_summary: v ? diffSummary(v.params, p) : null, equipment_snapshot: v?.equipment_snapshot ?? null } });
     if (error) throw error;
-    setEditingRaw(null);
+    setEditOpen(false);
     await d.reload(['recipes', 'versions']); go(`recipe/${data}`);
   }, 'تم إنشاء نسخة جديدة');
+  /** a copy takes the name typed in the sheet, or a sensible one when it was not touched; the recipe itself stays exactly as it was */
+  const saveCopy = () => { if (editing) void fork(editing, name.trim() && name.trim() !== r.title ? name.trim().slice(0, 120) : origPick ? `معدّلة من ${r.title}`.slice(0, 120) : myCopyTitle, [...tagEdit, ...r.tags.filter(x => x.startsWith('·'))]); };
   const share = async () => {
     const text = v ? `${recipeToText(v.params, r.title)}${r.source_url ? `\nالمصدر: ${r.source_url}` : ''}` : r.title;
     const res = await shareOrCopy({ title: r.title, text, url: r.kind === 'link_only' ? r.source_url ?? undefined : undefined });
     if (res === 'copied') toast('تم النسخ');
   };
-  const action = (icon: ReactNode, label: string, onClick: () => void, disabled = false) =>
-    <button className="list-item" style={{ boxShadow: 'none', marginBottom: 0, borderRadius: 0, padding: '12px 4px', borderBottom: 'var(--line)' }} onClick={onClick} disabled={disabled}>
-      <span style={{ color: 'var(--primary)' }}>{icon}</span><span className="grow">{label}</span><I.Chevron size={16} className="go" /></button>;
-
   return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button>
-<span className="grow" />
-      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button>
-      <button className="icon-btn" aria-label="خيارات أخرى" onClick={() => setMenuOpen(true)}><I.More /></button></div>
+    <ItemBar onBack={() => back('recipes')} onEdit={() => setEditing(v?.params ?? null)} editLabel="تعديل الوصفة" onMore={() => setMenuOpen(true)}>
+      <button className="icon-btn" aria-label={fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} aria-pressed={fav} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Star filled={fav} /></button></ItemBar>
 
     {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginBottom: 10 }}><I.Info size={18} /><span className="grow">تجربة في سجل التجارب، ما هي في «وصفاتنا».</span>
       <button className="btn sm primary" onClick={() => setKeepName('')}>احفظها في وصفاتنا</button></div>}
@@ -498,7 +509,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
           {oo && <span className="ph-flag"><Flag code={oo.code} size={48} /></span>}
           <div className="ph-n grow">{coffee ? <button type="button" className="rd-cof" onClick={() => go(`coffee/${coffee.id}`)}>{cn}{coffee.roaster ? ` · ${coffee.roaster}` : ''}<I.Chevron size={13} /></button> : <small>بدون محصول</small>}
             <h2 dir="auto">{rn && rn !== cn ? rn : r.title}{orig && <span className="rk-orig h2s"><I.Seal size={13} />الأصلية</span>}</h2></div></div></div>; })()}
-      <button type="button" className="rsrc" onClick={() => { setSrcPick(src.derived ? null : src.key); setOrigPick(orig); setSrcOpen(true); }}>
+      <button type="button" className="rsrc" onClick={() => setEditing(v?.params ?? null, true)}>
         {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="k">المصدر</span><b>{src.key === 'self' ? 'بنفسي' : sourceWord(src).replace(/^من /, '')}</b>
         {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>الرابط</a>}<I.Chevron size={15} className="go" /></button>
     </div>
@@ -548,83 +559,50 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
           <span className="grow small">{x.change_summary || 'الإصدار الأول'}<br /><span className="who"><Avatar p={d.profileOf(x.created_by)} />{relTime(x.created_at)}</span></span>
           {x.id === r.current_version_id && <span className="tag ok">الحالي</span>}
         </button>))}</div>}
-      <button className="btn block" style={{ marginTop: 10 }} onClick={() => setEditing(v.params)}><I.Pencil size={18} />تعديل الوصفة</button>
     </details>}
 
     {v && P && <div className="sticky-cta"><button className="btn primary block big" onClick={() => go(`brew?recipe=${r.id}`)}><I.Dripper size={22} />حضّر</button></div>}
     {v && <div style={{ height: 88 }} aria-hidden />}
 
     {rateBrew && <TastingSheet brew={rateBrew} onClose={() => setRateBrew(null)} />}
-    <Sheet open={!!editing} onClose={() => setEditingRaw(null)} title={v ? 'تعديل الوصفة' : 'إضافة الإعدادات'}
-      footer={editing && <div className="stack">
-        {v && <div className="small"><b>ما تغيّر:</b> {diffSummary(v.params, editing)}</div>}
-        <div className="row">
-          {notMine
-            ? <>
-              {!orig && <button className="btn" disabled={busy || hasErrors(validate(editing))} onClick={() => saveVersion(editing)}>إصدار جديد للكل</button>}
-              <button className="btn primary" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, myCopyTitle)}>نسخة باسمي</button>
-            </>
-            : orig ? <button className="btn primary block" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, `معدّلة من ${r.title}`.slice(0, 120))}>حفظ كنسخة · الأصلية تبقى كما هي</button>
-            : <>
-              {v && <button className="btn" disabled={busy || hasErrors(validate(editing))} onClick={() => fork(editing, myCopyTitle)}>كنسخة منفصلة</button>}
-              <button className="btn primary" disabled={busy || hasErrors(validate(editing))} onClick={() => saveVersion(editing)}>حفظ إصدار جديد</button>
-            </>}
-        </div>
-      </div>}>
-      {editing && <div className="stack">
-        <p className="muted small" style={{ margin: 0 }}>الحفظ يصنع إصدارًا جديدًا؛ الإصدار السابق وتقييماته تبقى كما هي.</p>
-        <RecipeEditor value={editing} onChange={setEditingRaw} />
-      </div>}
-    </Sheet>
-
-    <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="خيارات">
-      <div className="card" style={{ paddingBlock: 4, boxShadow: 'none' }}>
-        {v && action(<I.Branch size={20} />, 'نسخة باسمي', () => { setMenuOpen(false); fork(v.params, myCopyTitle); }, busy)}
-        {v && action(<I.Copy size={20} />, 'نسخها لمساعد ذكي', async () => { setMenuOpen(false); await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); })}
-        {action(<I.Pencil size={20} />, 'تعديل اسم الوصفة', () => { setMenuOpen(false); setRename(r.title); })}
-        {action(<I.Tag size={20} />, shownTags(r.tags).length ? `الوسوم · ${shownTags(r.tags).map(t => '#' + t).join(' ')}` : 'الوسوم', () => { setMenuOpen(false); setTagRev(r.revision); setTagEdit(shownTags(r.tags)); })}
-        {action(<I.Share size={20} />, 'مشاركة', () => { setMenuOpen(false); void share(); })}
+    <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="تعديل الوصفة"
+      footer={(() => {
+        const bad = busy || !name.trim() || (!!editing && hasErrors(validate(editing))), copyFirst = settingsChanged && !!v && (origPick || notMine);
+        return <div className="stack">
+          {v && editing && settingsChanged && <div className="small"><b>ما تغيّر:</b> {diffSummary(v.params, editing)}</div>}
+          {copyFirst ? <>
+            <button className="btn primary block big" disabled={bad} onClick={saveCopy}><I.Check size={20} />{origPick ? 'حفظ كنسخة · الأصلية تبقى كما هي' : 'حفظ كنسخة باسمي'}</button>
+            {!origPick && <button className="link-btn" style={{ alignSelf: 'center' }} disabled={bad} onClick={() => void saveHere()}>عدّلها لنا الاثنين بدل النسخة</button>}
+          </> : <>
+            <button className="btn primary block big" disabled={bad || (!settingsChanged && !Object.keys(metaPatch()).length)} onClick={() => void saveHere()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />حفظ الوصفة</>}</button>
+            {settingsChanged && !!v && <button className="link-btn" style={{ alignSelf: 'center' }} disabled={bad} onClick={saveCopy}>احفظها كنسخة منفصلة</button>}</>}
+        </div>; })()}>
+      <div className="stack">
+        <Field label="اسم الوصفة *"><input dir="auto" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></Field>
+        {editing ? <RecipeEditor value={editing} onChange={setEditingRaw} /> : <button type="button" className="btn block" onClick={() => setEditingRaw(blankRecipe(d.prefs))}><I.Plus size={18} />أضف الإعدادات</button>}
+        <details className="more" open={moreOpen} onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary><I.Chevron size={18} />المصدر والوسوم</summary>
+          <div className="stack" style={{ marginTop: 6 }}>
+            <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={srcPick === k} onClick={() => setSrcPick(k)}>{SRC_LABEL[k]}</button>)}</div>
+            <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
+              <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>
+            <TagPicker value={tagEdit} onChange={setTagEdit} />
+          </div>
+        </details>
       </div>
-    <div className="center stack" style={{ marginTop: 14 }}>
-      {!r.archived_at
-        ? <button className="link-btn arch" onClick={() => confirm('أرشفة الوصفة؟ تبقى تقييماتها محفوظة.') && run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة')}><I.Archive size={16} />أرشفة الوصفة</button>
-        : <button className="link-btn" onClick={() => run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة')}><I.Undo size={16} />استعادة</button>}
-      {canDelete
-        ? <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => confirm(deleteWarning()) && run(async () => {
-            const { error } = await supabase.rpc('delete_recipe', { p_recipe_id: r.id }); if (error) throw error;
-            await d.reload(['recipes', 'versions', 'favorites', 'xbloomMappings']); go('recipes');
-          }, 'حُذفت الوصفة')}><I.Trash size={16} />حذف الوصفة نهائيًا</button>
-        : <p className="small muted" style={{ margin: 0 }}>الحذف لصاحب الوصفة أو منشئ المنزل.</p>}
-    </div>
-
     </Sheet>
 
-    <Sheet open={rename !== null} onClose={() => setRename(null)} title="اسم الوصفة"
-      footer={<button className="btn primary block big" disabled={busy || !rename?.trim() || rename.trim() === r.title} onClick={() => run(async () => {
-        const { error } = await supabase.from('recipes').update({ title: (rename ?? '').trim().slice(0, 120) }).eq('id', r.id);
-        if (error) throw error; setRename(null); await d.reload(['recipes']);
-      }, 'تم تغيير الاسم')}>حفظ الاسم</button>}>
-      <Field label="الاسم"><input dir="auto" autoFocus maxLength={120} value={rename ?? ''} onChange={e => setRename(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget.closest('.sheet')?.querySelector('.sheet-foot .btn') as HTMLButtonElement | null)?.click(); }} /></Field>
-    </Sheet>
-
-    <Sheet open={srcOpen} onClose={() => setSrcOpen(false)} title="من وين جات الوصفة؟"
-      footer={<button className="btn primary block" disabled={busy} onClick={() => run(async () => {
-        const tags = [...r.tags.filter(t => t !== ORIGINAL_TAG), ...(origPick ? [ORIGINAL_TAG] : [])];
-        const { error } = await supabase.from('recipes').update({ source_label: srcPick ? SRC_LABEL[srcPick] : r.source_label, tags }).eq('id', r.id);
-        if (error) throw error; setSrcOpen(false); await d.reload(['recipes']);
-      }, 'تم الحفظ')}>حفظ</button>}>
-      <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={srcPick === k} onClick={() => setSrcPick(k)}>{SRC_LABEL[k]}</button>)}</div>
-      <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
-        <input type="checkbox" className="switch" checked={origPick} onChange={e => setOrigPick(e.target.checked)} /></label>
-    </Sheet>
-    <Sheet open={tagEdit !== null} onClose={() => setTagEdit(null)} title="الوسوم"
-      footer={<button className="btn primary block big" disabled={busy} onClick={() => run(async () => {
-        const { data, error } = await supabase.from('recipes').update({ tags: [...(tagEdit ?? []).slice(0, 8), ...r.tags.filter(t => t.startsWith('·'))] }).eq('id', r.id).eq('revision', tagRev).select('id');
-        if (error) throw error; if (!data?.length) throw new Error('conflict');
-        setTagEdit(null); await d.reload(['recipes']);
-      }, 'تم الحفظ')}>حفظ</button>}>
-      <TagPicker value={tagEdit ?? []} onChange={setTagEdit} />
-    </Sheet>
+    <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} note={canDelete ? undefined : 'الحذف لصاحب الوصفة أو منشئ المنزل.'} items={[
+      !!v && { icon: <I.Branch />, label: 'نسخة باسمي', disabled: busy, onClick: () => void fork(v.params, myCopyTitle) },
+      !!v && { icon: <I.Copy />, label: 'نسخها لمساعد ذكي', onClick: async () => { await copyText(recipeToJson(v.params, r.title)); toast('تم النسخ — الصقها لمساعدك لو تبي يعدّل عليها'); } },
+      { icon: <I.Share />, label: 'مشاركة', onClick: () => void share() },
+      r.archived_at ? { icon: <I.Undo />, label: 'استعادة الوصفة', onClick: () => void run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'تمت الاستعادة') }
+        : { icon: <I.Archive />, label: 'أرشفة الوصفة', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة الوصفة؟', text: 'تختفي من وصفاتنا، وتبقى تقييماتها محفوظة. تقدر ترجعها من المؤرشفة.', yes: 'أرشفها' }))) return;
+          void run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); go('recipes'); }, 'تمت الأرشفة'); } },
+      canDelete && { icon: <I.Trash />, label: 'حذف الوصفة نهائيًا', danger: true, disabled: busy, onClick: async () => { if (!(await ask({ title: 'حذف الوصفة نهائيًا؟', text: deleteWarning(), yes: 'احذفها' }))) return;
+        void run(async () => { const { error } = await supabase.rpc('delete_recipe', { p_recipe_id: r.id }); if (error) throw error; await d.reload(['recipes', 'versions', 'favorites', 'xbloomMappings']); go('recipes'); }, 'حُذفت الوصفة'); } },
+    ]} />
+    {askSheet}
 
     <Sheet open={!!viewVersion} onClose={() => setViewVersion(null)} title={`الإصدار ${viewVersion?.version_no ?? ''}`}
       footer={viewVersion && viewVersion.id !== r.current_version_id && <button className="btn block" onClick={() => { const p = viewVersion.params; setViewVersion(null); setEditing(p); }}>استخدمه كأساس لإصدار جديد</button>}>
