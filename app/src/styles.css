@@ -2210,8 +2210,9 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .ms.sz-m { height: 50px; } .ms.sz-m button { font-size: 16px; }
 .ms.sz-l { height: 58px; border-radius: 18px; } .ms.sz-l .ms-th { border-radius: 15px; } .ms.sz-l button { font-size: 16px; }
 @keyframes ms-flick { 0% { transform: rotate(0) scale(1); } 25% { transform: rotate(-12deg) scale(1.18); } 55% { transform: rotate(9deg) scale(1.1); } 100% { transform: rotate(0) scale(1); } }
-@keyframes ms-spin { from { transform: rotate(0); } to { transform: rotate(60deg); } }
-.ms button.h.on svg { animation: ms-flick .4s ease-out; } .ms button.c.on svg { animation: ms-spin .45s var(--ease, ease-out) both; }
+.ms button.h.on svg { animation: ms-flick .4s ease-out; } 
+/* the snowflake turns in when chosen and turns back when left: a transition, so it also reverses smoothly half-way */
+.ms button.c svg { transform: rotate(0); transition: opacity .3s, transform .45s var(--ease, ease-out); } .ms button.c.on svg { transform: rotate(60deg); }
 /* filter chips: same language, tinted when chosen */
 .chip.hot[aria-pressed="true"] { background: var(--hot-bg); border-color: #E3BFAE; color: var(--hot); font-weight: 700; }
 .chip.iced[aria-pressed="true"] { background: var(--cold-bg); border-color: #B9D0E3; color: var(--cold); font-weight: 700; }
