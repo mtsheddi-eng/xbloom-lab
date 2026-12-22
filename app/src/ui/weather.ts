@@ -10,7 +10,7 @@ interface Bit { x: number; y: number; s: number; v: number; a: number; w: number
 
 export class Weather {
   private g: CanvasRenderingContext2D; private W = 0; private H = 0; private D = 1; private raf = 0; private last = 0; private t = 0;
-  private p = 0; private boost = 0; private frost?: HTMLCanvasElement; private tmp?: readonly [HTMLCanvasElement, CanvasRenderingContext2D]; private glints: [number, number, number][] = [];
+  private p = 0; private frost?: HTMLCanvasElement; private tmp?: readonly [HTMLCanvasElement, CanvasRenderingContext2D]; private glints: [number, number, number][] = [];
   private steam: Bit[] = []; private embers: Bit[] = []; private snow: Bit[] = []; private fire: Bit[] = []; private due = 0;
   private fires = [[[0, 'rgba(255,214,120,.95)'], [.35, 'rgba(255,160,52,.6)'], [1, 'rgba(255,110,20,0)']], [[0, 'rgba(255,140,40,.9)'], [.4, 'rgba(250,96,20,.5)'], [1, 'rgba(235,60,10,0)']], [[0, 'rgba(232,74,20,.7)'], [.45, 'rgba(215,50,14,.32)'], [1, 'rgba(200,40,10,0)']]].map(s => soft(64, s as [number, string][]));
   private puff = soft(96, [[0, 'rgba(255,255,255,.9)'], [.4, 'rgba(255,255,255,.42)'], [1, 'rgba(255,255,255,0)']]);
@@ -19,8 +19,8 @@ export class Weather {
   private star = this.flake(64);
   constructor(private c: HTMLCanvasElement) { this.g = c.getContext('2d')!; }
 
-  /** −1 … 1; `boost` 0 … 1 carries it over the whole card once the cup is let go at the end */
-  set(p: number, boost = 0) { this.p = p; this.boost = boost; if (!this.raf && Math.abs(p) > .01) { this.size(); this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } }
+  /** −1 … 1 */
+  set(p: number) { this.p = p; if (!this.raf && Math.abs(p) > .01) { this.size(); this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
 
   private size() {
@@ -76,7 +76,7 @@ export class Weather {
   }
   /** real-looking fire: soft drops of light that rise, narrow and cool from yellow to red, added to each other so the heart of the fire is the brightest */
   private fireUp(h: number, dt: number) {
-    const { W, H } = this, reach = W * (.22 + .5 * h + .35 * this.boost); this.due += dt * (30 + 95 * h) * h;
+    const { W, H } = this, reach = W * (.22 + .5 * h); this.due += dt * (30 + 95 * h) * h;
     while (this.due > 1 && this.fire.length < 120) { this.due--; const u = Math.random() ** 1.7, near = 1 - u; this.fire.push({ x: W + 8 - u * reach, y: H + rnd(2, 12), s: rnd(30, 54) * (.5 + .7 * near), v: rnd(80, 165) * (.45 + .75 * near), a: rnd(.5, .95), w: rnd(0, TAU), life: rnd(.55, 1.05) * (.7 + .5 * near), age: 0, k: 0 }); }
     if (this.due > 1) this.due = 0;
   }
@@ -91,8 +91,8 @@ export class Weather {
     const { g, W, H, t } = this, far = Math.hypot(W, H), fl = 1 + .07 * Math.sin(t * 7.3) + .05 * Math.sin(t * 13.1 + 1) + .03 * Math.sin(t * 23);
     if (h > .01) {
       // a fire just out of sight: it breathes
-      const r = far * (.34 + .34 * h + .3 * this.boost) * fl, q = g.createRadialGradient(W, H + 6, 0, W, H + 6, r); q.addColorStop(0, `rgba(255,96,28,${.62 * h})`); q.addColorStop(.35, `rgba(255,128,54,${.36 * h})`); q.addColorStop(1, 'rgba(255,150,80,0)'); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 9; i++) { const k = i / 8, s = (92 - 34 * k) * (1 + .16 * Math.sin(t * (3 + i * .7) + i * 2)); g.globalAlpha = clamp(h * 1.5 - k * .8) * (.42 + .16 * Math.sin(t * (4 + i) + i)); g.drawImage(this.coal, W - k * W * (.72 + .28 * this.boost) - s / 2, H + 8 - s / 2, s, s); }
+      const r = far * (.34 + .34 * h) * fl, q = g.createRadialGradient(W, H + 6, 0, W, H + 6, r); q.addColorStop(0, `rgba(255,96,28,${.62 * h})`); q.addColorStop(.35, `rgba(255,128,54,${.36 * h})`); q.addColorStop(1, 'rgba(255,150,80,0)'); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 9; i++) { const k = i / 8, s = (92 - 34 * k) * (1 + .16 * Math.sin(t * (3 + i * .7) + i * 2)); g.globalAlpha = clamp(h * 1.5 - k * .8) * (.42 + .16 * Math.sin(t * (4 + i) + i)); g.drawImage(this.coal, W - k * W * .8 - s / 2, H + 8 - s / 2, s, s); }
       this.fireUp(h, dt);
       if (this.steam.length < 13 && Math.random() < dt * (3 + 9 * h) * h) this.steam.push({ x: rnd(W * .3, W * .98), y: H - rnd(10, 50), s: rnd(22, 36), v: rnd(34, 58), a: rnd(.5, .85), w: rnd(0, TAU), life: rnd(2, 3.1), age: 0, k: 0 });
       if (this.embers.length < 30 && Math.random() < dt * 26 * h * h) this.embers.push({ x: rnd(W * .35, W), y: H + 4, s: rnd(4, 10), v: rnd(46, 104), a: rnd(.7, 1), w: rnd(0, TAU), life: rnd(1.3, 2.6), age: 0, k: 0 });

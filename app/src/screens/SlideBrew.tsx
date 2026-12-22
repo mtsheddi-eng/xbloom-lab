@@ -1,5 +1,5 @@
-// «حضّرها» on «قهوة اليوم»: one circle. Hold the cup and it opens; slide it to the end, right hot or left cold, and let go there: the card fills with that
-// weather, then the prep page opens out of the circle. Let go anywhere earlier and everything goes back as it was. (The small flame and flake do the same by a tap.)
+// «حضّرها» on «قهوة اليوم»: one circle. Hold the cup and it opens; slide it to the end, right hot or left cold, and let go there:
+// the prep page opens straight out of the circle. Let go anywhere earlier and everything goes back as it was. (The small flame and flake do the same by a tap.)
 // All by hand (refs): a drag never re-renders. The circle is exactly under the finger; the weather comes after it, a little slower.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as I from '../ui/icons';
@@ -8,13 +8,22 @@ import { Weather } from '../ui/weather';
 export type Side = 'hot' | 'iced';
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const END = 0.86;       // letting go counts only from here on
-const FILL = 480;       // ms the card takes to fill once let go, before the page opens
+const RICH = 0.8;       // … and the page waits for the weather to have come at least this far (a quick flick still sees it)
 
-/** the next page opens out of the circle: a wash of its colour spreads over the screen, the page changes under it, and it clears */
+type VT = Document & { startViewTransition?: (f: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } };
+/** the next page itself opens out of the circle, straight over the card: no pause, no plain colour in between */
 function openFrom(el: HTMLElement, side: Side, then: () => void) {
-  const r = el.getBoundingClientRect(), w = document.createElement('div'); w.className = `sb-open ${side}`;
-  w.style.setProperty('--x', `${r.left + r.width / 2}px`); w.style.setProperty('--y', `${r.top + r.height / 2}px`); document.body.append(w); void w.offsetWidth; w.classList.add('on');
-  setTimeout(() => { then(); requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('off'))); setTimeout(() => w.remove(), 700); }, 540);
+  const r = el.getBoundingClientRect(), at = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`, d = document as VT, root = document.documentElement;
+  if (d.startViewTransition) {
+    root.classList.add('sb-vt');
+    // the picture of this page is held until the next one is really there
+    const vt = d.startViewTransition(() => new Promise<void>(ok => { then(); const t0 = performance.now(), look = () => (!el.isConnected || performance.now() - t0 > 300 ? setTimeout(ok, 16) : setTimeout(look, 8)); setTimeout(look, 8); }));
+    vt.ready.then(() => root.animate([{ clipPath: `circle(31px at ${at})` }, { clipPath: `circle(150vmax at ${at})` }], { duration: 520, easing: 'cubic-bezier(.4,0,.15,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => undefined);
+    vt.finished.finally(() => root.classList.remove('sb-vt')); return;
+  }
+  // an older browser: a light veil of the colour, quickly gone
+  const w = document.createElement('div'); w.className = `sb-open ${side}`; document.body.append(w);
+  w.animate([{ opacity: 0 }, { opacity: .55 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { then(); setTimeout(() => { w.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).onfinish = () => w.remove(); }, 30); };
 }
 
 export function SlideCard({ label, last, name, onGo, cup, bag, children }: { label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
@@ -27,7 +36,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
     const k = q<HTMLButtonElement>('.sb-k'), l = q('.sb-lane'), wh = q('.sb-w.h'), wc = q('.sb-w.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag'), sh = q('.sb-say.hot'), sc = q('.sb-say.iced'), rh = q('.sb-ring.h'), rc = q('.sb-ring.c'), kc = q('.sb-k .cup'), kh = q('.sb-k .kh'), ki = q('.sb-k .kc');
     // drawn in full even when the phone asks for less motion: the owner's choice
     const sky = new Weather(q<HTMLCanvasElement>('.sb-sky'));
-    let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; t: number; sent: boolean } | null = null, hold: { id: number; x0: number } | null = null, side: Side | null = null;
+    let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; sent: boolean } | null = null, hold: { id: number; x0: number } | null = null, side: Side | null = null;
     const pose = (n: HTMLElement, o: number, tf: string) => { n.style.opacity = o.toFixed(3); n.style.transform = tf; };
     const paint = () => {
       const p = clamp(x / m, -1.05, 1.05), a = Math.abs(p), h = clamp(w), c = clamp(-w), ease = (t: number) => 1 - (1 - t) ** 2;
@@ -36,24 +45,23 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       const g = clamp((a - .3) / .45); pose(kc, 1 - g, `scale(${1 - .3 * g})`); pose(kh, p > 0 ? g : 0, `scale(${.5 + .5 * g})`); pose(ki, p < 0 ? g : 0, `scale(${.5 + .5 * g}) rotate(${(1 - g) * 60}deg)`);
       rh.style.opacity = String(p > 0 ? g : 0); rc.style.opacity = String(p < 0 ? g : 0);
       eh.style.opacity = p > .45 ? String(clamp(1 - (p - .45) / .3)) : ''; ec.style.opacity = p < -.45 ? String(clamp(1 - (-p - .45) / .3)) : '';
-      const boost = gone ? clamp((performance.now() - gone.t) / FILL) : 0;
-      wh.style.transform = `scale(${ease(h) * (1 + .5 * boost)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c) * (1 + .5 * boost)})`; wc.style.opacity = String(clamp(c * 1.5));
+      wh.style.transform = `scale(${ease(h)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c)})`; wc.style.opacity = String(clamp(c * 1.5));
       pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
       bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
-      sky.set(Math.abs(w) < .01 ? 0 : w, boost);
+      sky.set(Math.abs(w) < .01 ? 0 : w);
       const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; if (s) navigator.vibrate?.(12); }
     };
     const run = () => { if (!raf) { at = performance.now(); raf = requestAnimationFrame(tick); } };
     const tick = (now: number) => {
       const dt = Math.min(.034, (now - at) / 1000); at = now; raf = 0;
       if (!hold) { const to = gone ? (gone.s === 'hot' ? m : -m) : 0; v += ((to - x) * 210 - v * 25) * dt; x += v * dt; if (Math.abs(to - x) < .2 && Math.abs(v) < 4) { x = to; v = 0; } }
-      const want = clamp(x / m, -1, 1); w += (want - w) * (1 - Math.exp(-dt * (gone ? 9 : 7))); if (Math.abs(want - w) < .003) w = want;
+      const want = clamp(x / m, -1, 1); w += (want - w) * (1 - Math.exp(-dt * (gone ? 14 : 7))); if (Math.abs(want - w) < .003) w = want;
       paint();
-      if (gone && !gone.sent && now - gone.t > FILL && Math.abs(w) > .97) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
+      if (gone && !gone.sent && Math.abs(x) > m * .97 && Math.abs(w) > RICH) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
       if (hold || gone || x !== 0 || w !== 0 || v !== 0) { at = now; raf = requestAnimationFrame(tick); }
     };
     const set = (o: boolean) => { if (gone) return; open = o; m = Math.max(1, l.clientWidth / 2 - 31); el.classList.toggle('open', o); el.classList.remove('hint'); k.setAttribute('aria-expanded', String(o)); run(); };
-    const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, t: performance.now(), sent: false }; run(); };
+    const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, sent: false }; run(); };
     api.current = { set, go, isOpen: () => open };
     const dn = (e: PointerEvent) => { if (gone || hold || (e.pointerType === 'mouse' && e.button)) return; try { k.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } v = 0; hold = { id: e.pointerId, x0: e.clientX - x }; set(true); };
     // past the end it gives a little and no more: no jump on the way, no wall at the end
