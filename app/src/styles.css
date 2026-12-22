@@ -2534,3 +2534,8 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .wz-dock.leave { opacity: 0; transform: translateY(14px) translateZ(0); transition: opacity .22s var(--ease), transform .22s var(--ease); animation: none; pointer-events: none; }
 .sd-v { transition: opacity .25s; } .sd-v.off { opacity: .28; } .sd-z:disabled { opacity: .45; cursor: default; }
 .pc-conn { animation: soft-in .32s ease-out backwards; } @keyframes soft-in { from { opacity: 0; } }
+/* «قهوة اليوم» at rest: sand, and the slant of a wall's shadow in the sun (the owner's pick, Salmani). Nothing else on it. */
+.sb { background: #F7EFE1 url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 347 252%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%22.6%22 y2=%221%22%3E%3Cstop stop-color=%22%23FCF8F0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23F1E6D3%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22l%22 x1=%221%22 y1=%220%22 x2=%220%22 y2=%22.4%22%3E%3Cstop stop-color=%22%23C6A574%22 stop-opacity=%22.2%22/%3E%3Cstop offset=%221%22 stop-color=%22%23C6A574%22 stop-opacity=%22.05%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M0 0H347V252H0Z%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M347 0V252H118L298 0Z%22 fill=%22url(%23l)%22/%3E%3Cpath d=%22M0 252V196L69 252Z%22 fill=%22%23C6A574%22 fill-opacity=%22.08%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.sb-end { opacity: .85; } .sb-k { background: #FFFDF8; } .sb-tx .tc-meta { color: #66574B; }
+/* a photo that keeps its white paper lies on the sand as a print */
+.tc-bag .wh img { box-shadow: 0 0 0 4px #FFFEFB, 0 6px 14px 2px rgba(80,58,30,.2); }
