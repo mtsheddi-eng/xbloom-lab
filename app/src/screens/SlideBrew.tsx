@@ -1,66 +1,81 @@
-// «حضّرها» on «قهوة اليوم»: one circle. Hold the cup and slide it right for hot or left for cold (or tap it, then tap a side); letting go opens the prep page.
-// The whole card follows the finger: its colour, steam or snow, the bag's lean, and the recipe that way will make. Moved by hand (refs), so a drag never re-renders.
+// «حضّرها» on «قهوة اليوم»: one circle. Hold the cup and it opens; slide it to the end, right hot or left cold, and let go there: the card fills with that
+// weather, then the prep page opens out of the circle. Let go anywhere earlier and everything goes back as it was. (The small flame and flake do the same by a tap.)
+// All by hand (refs): a drag never re-renders. The circle is exactly under the finger; the weather comes after it, a little slower.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as I from '../ui/icons';
+import { Weather } from '../ui/weather';
 
 export type Side = 'hot' | 'iced';
-const TINT = { hot: '#F9D6C4', iced: '#CFE2F4' } as const;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const END = 0.86;       // letting go counts only from here on
+const FILL = 480;       // ms the card takes to fill once let go, before the page opens
 
-/** the next page opens out of the circle that was let go: a wash of its colour covers the screen, the page changes under it, and it clears */
+/** the next page opens out of the circle: a wash of its colour spreads over the screen, the page changes under it, and it clears */
 function openFrom(el: HTMLElement, side: Side, then: () => void) {
   if (still()) { then(); return; }
-  const r = el.getBoundingClientRect(), w = document.createElement('div'); w.className = 'sb-open'; w.style.background = TINT[side];
+  const r = el.getBoundingClientRect(), w = document.createElement('div'); w.className = `sb-open ${side}`;
   w.style.setProperty('--x', `${r.left + r.width / 2}px`); w.style.setProperty('--y', `${r.top + r.height / 2}px`); document.body.append(w); void w.offsetWidth; w.classList.add('on');
-  setTimeout(() => { then(); w.classList.add('off'); setTimeout(() => w.remove(), 420); }, 360);
+  setTimeout(() => { then(); requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('off'))); setTimeout(() => w.remove(), 700); }, 540);
 }
 
 export function SlideCard({ label, last, name, onGo, cup, bag, children }: { label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
-  const card = useRef<HTMLDivElement>(null), lane = useRef<HTMLDivElement>(null), knob = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false), [side, setSide] = useState<Side | null>(null);
+  const card = useRef<HTMLDivElement>(null);
   const [hint] = useState(() => { try { const n = Number(localStorage.getItem('xbl-slide-hint')) || 0; if (n < 3) localStorage.setItem('xbl-slide-hint', String(n + 1)); return n < 3; } catch { return false; } });   // the circle shows its two ways the first three times
   const cb = useRef(onGo); cb.current = onGo;
-  const api = useRef<{ set: (o: boolean) => void; go: (s: Side) => void }>(null as never);
+  const api = useRef<{ set: (o: boolean) => void; go: (s: Side) => void; isOpen: () => boolean }>(null as never);
   useEffect(() => {
-    const el = card.current!, k = knob.current!, l = lane.current!, q = (s: string) => el.querySelector<HTMLElement>(s)!;
-    const wh = q('.sb-w.h'), wc = q('.sb-w.c'), ah = q('.sb-air.h'), ac = q('.sb-air.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag');
-    let x = 0, to = 0, v = 0, raf = 0, done = false, isOpen = false, now: Side | null = null, down: { id: number; x0: number; sx: number; moved: boolean; was: boolean } | null = null;
-    const max = () => l.clientWidth / 2 - 31, calm = still();
+    const el = card.current!, q = <T extends HTMLElement = HTMLElement>(s: string) => el.querySelector<T>(s)!;
+    const k = q<HTMLButtonElement>('.sb-k'), l = q('.sb-lane'), wh = q('.sb-w.h'), wc = q('.sb-w.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag'), sh = q('.sb-say.hot'), sc = q('.sb-say.iced'), rh = q('.sb-ring.h'), rc = q('.sb-ring.c'), kc = q('.sb-k .cup'), kh = q('.sb-k .kh'), ki = q('.sb-k .kc');
+    const calm = still(), sky = calm ? null : new Weather(q<HTMLCanvasElement>('.sb-sky'));
+    let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; t: number; sent: boolean } | null = null, hold: { id: number; x0: number } | null = null, side: Side | null = null;
+    const pose = (n: HTMLElement, o: number, tf: string) => { n.style.opacity = o.toFixed(3); n.style.transform = tf; };
     const paint = () => {
-      const p = Math.max(-1, Math.min(1, x / max())), h = Math.max(0, p), c = Math.max(0, -p), e = (t: number) => 1 - (1 - t) ** 2;
-      k.style.transform = x ? `translateX(${x}px)` : '';
-      wh.style.transform = `scale(${e(h)})`; wh.style.opacity = String(Math.min(1, h * 1.6)); wc.style.transform = `scale(${e(c)})`; wc.style.opacity = String(Math.min(1, c * 1.6));
-      for (const [a, t] of [[ah, h], [ac, c]] as const) { a.style.opacity = String(Math.max(0, (t - .3) / .7)); a.classList.toggle('run', t > .25); }
-      if (!calm) bg.style.transform = p ? `rotate(${p * 3.5}deg) scale(${1 + Math.abs(p) * .04})` : '';
-      eh.style.opacity = h > .72 ? '0' : ''; ec.style.opacity = c > .72 ? '0' : '';
-      const s: Side | null = h > .62 ? 'hot' : c > .62 ? 'iced' : null; if (s !== now) { now = s; setSide(s); if (s) navigator.vibrate?.(12); }
+      const p = clamp(x / m, -1.05, 1.05), a = Math.abs(p), h = clamp(w), c = clamp(-w), ease = (t: number) => 1 - (1 - t) ** 2;
+      k.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+      // the cup turns into a flame or a flake little by little, with the finger
+      const g = clamp((a - .3) / .45); pose(kc, 1 - g, `scale(${1 - .3 * g})`); pose(kh, p > 0 ? g : 0, `scale(${.5 + .5 * g})`); pose(ki, p < 0 ? g : 0, `scale(${.5 + .5 * g}) rotate(${(1 - g) * 60}deg)`);
+      rh.style.opacity = String(p > 0 ? g : 0); rc.style.opacity = String(p < 0 ? g : 0);
+      eh.style.opacity = p > .45 ? String(clamp(1 - (p - .45) / .3)) : ''; ec.style.opacity = p < -.45 ? String(clamp(1 - (-p - .45) / .3)) : '';
+      const boost = gone ? clamp((performance.now() - gone.t) / FILL) : 0;
+      wh.style.transform = `scale(${ease(h) * (1 + .5 * boost)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c) * (1 + .5 * boost)})`; wc.style.opacity = String(clamp(c * 1.5));
+      pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
+      if (!calm) bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
+      sky?.set(Math.abs(w) < .01 ? 0 : w, boost);
+      const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; if (s) navigator.vibrate?.(12); }
     };
-    const run = () => { if (!raf) raf = requestAnimationFrame(tick); };
-    const tick = () => { raf = 0; if (down?.moved) x += (to - x) * .55; else { v = (v + (to - x) * .16) * .72; x += v; } if (Math.abs(to - x) > .3 || Math.abs(v) > .3) { paint(); run(); } else { x = to; v = 0; paint(); } };
-    const set = (o: boolean) => { if (done) return; isOpen = o; setOpen(o); if (!o) { to = 0; run(); } };
-    const go = (s: Side) => { if (done) return; done = true; down = null; to = (s === 'hot' ? 1 : -1) * max(); run(); setTimeout(() => openFrom(k, s, () => cb.current(s)), calm ? 0 : 230); };
-    api.current = { set, go };
-    const dn = (e: globalThis.PointerEvent) => { if (done || down || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); try { k.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } down = { id: e.pointerId, x0: e.clientX - x, sx: e.clientX, moved: false, was: isOpen }; set(true); };
-    const mv = (e: globalThis.PointerEvent) => { if (!down || e.pointerId !== down.id) return; if (!down.moved && Math.abs(e.clientX - down.sx) < 5) return; down.moved = true; const m = max(); let t = Math.max(-m, Math.min(m, e.clientX - down.x0)); if (Math.abs(t) > m * .8) t = Math.sign(t) * m; to = t; run(); };
-    const up = (e: globalThis.PointerEvent) => { if (!down || e.pointerId !== down.id) return; const g = down; down = null; if (e.type === 'pointercancel') { set(false); return; } if (!g.moved) { if (g.was) set(false); return; } if (Math.abs(to) > max() * .6) go(to > 0 ? 'hot' : 'iced'); else set(false); };
-    const out = (e: globalThis.PointerEvent) => { if (isOpen && !l.contains(e.target as Node)) set(false); };
-    k.addEventListener('pointerdown', dn); k.addEventListener('pointermove', mv); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up); document.addEventListener('pointerdown', out);
-    return () => { cancelAnimationFrame(raf); k.removeEventListener('pointerdown', dn); k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); k.removeEventListener('pointercancel', up); document.removeEventListener('pointerdown', out); };
+    const run = () => { if (!raf) { at = performance.now(); raf = requestAnimationFrame(tick); } };
+    const tick = (now: number) => {
+      const dt = Math.min(.034, (now - at) / 1000); at = now; raf = 0;
+      if (!hold) { const to = gone ? (gone.s === 'hot' ? m : -m) : 0; v += ((to - x) * 210 - v * 25) * dt; x += v * dt; if (Math.abs(to - x) < .2 && Math.abs(v) < 4) { x = to; v = 0; } }
+      const want = clamp(x / m, -1, 1); w += (want - w) * (1 - Math.exp(-dt * (gone ? 9 : 7))); if (Math.abs(want - w) < .003) w = want;
+      paint();
+      if (gone && !gone.sent && now - gone.t > (calm ? 60 : FILL) && Math.abs(w) > .97) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
+      if (hold || gone || x !== 0 || w !== 0 || v !== 0) { at = now; raf = requestAnimationFrame(tick); }
+    };
+    const set = (o: boolean) => { if (gone) return; open = o; m = Math.max(1, l.clientWidth / 2 - 31); el.classList.toggle('open', o); el.classList.remove('hint'); k.setAttribute('aria-expanded', String(o)); run(); };
+    const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, t: performance.now(), sent: false }; run(); };
+    api.current = { set, go, isOpen: () => open };
+    const dn = (e: PointerEvent) => { if (gone || hold || (e.pointerType === 'mouse' && e.button)) return; try { k.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } v = 0; hold = { id: e.pointerId, x0: e.clientX - x }; set(true); };
+    // past the end it gives a little and no more: no jump on the way, no wall at the end
+    const mv = (e: PointerEvent) => { if (!hold || e.pointerId !== hold.id) return; const d = e.clientX - hold.x0, o = Math.abs(d) - m; x = o > 0 ? Math.sign(d) * (m + 5 * (1 - Math.exp(-o / 40))) : d; run(); };
+    const up = (e: PointerEvent) => { if (!hold || e.pointerId !== hold.id) return; hold = null; if (e.type === 'pointerup' && Math.abs(x) >= m * END) go(x > 0 ? 'hot' : 'iced'); else set(false); };
+    const on: [string, (e: PointerEvent) => void][] = [['pointerdown', dn], ['pointermove', mv], ['pointerup', up], ['pointercancel', up]]; on.forEach(([n, f]) => k.addEventListener(n, f as EventListener));
+    paint();
+    return () => { cancelAnimationFrame(raf); sky?.stop(); on.forEach(([n, f]) => k.removeEventListener(n, f as EventListener)); };
   }, []);
-  const tap = (s: Side) => (open ? api.current.go(s) : api.current.set(true));
-  return <div className={`tc sb${open ? ' open' : ''}${hint && !open ? ' hint' : ''}`} ref={card}>
+  return <div className={`tc sb${hint ? ' hint' : ''}`} ref={card}>
     <div className="sb-w h" aria-hidden /><div className="sb-w c" aria-hidden />
-    <div className="sb-air h" aria-hidden>{[8, 24, 41, 58, 74, 90].map((x, i) => <i key={x} style={{ left: `${x}%`, animationDelay: `${-i * .55}s` }} />)}</div>
-    <div className="sb-air c" aria-hidden>{[6, 18, 31, 44, 57, 70, 83, 94].map((x, i) => <i key={x} style={{ left: `${x}%`, animationDelay: `${-i * .62}s` }}><I.Snow size={12 + i % 3 * 5} /></i>)}</div>
-    <div className="sb-tx">{children}<div className={`sb-say${side ? ` on ${side}` : ''}`} aria-live="polite">{side && name[side]}</div></div>
     <div className="sb-bag">{bag}</div>
-    <div className="sb-lane" ref={lane} data-noswipe onContextMenu={e => e.preventDefault()}>
+    <canvas className="sb-sky" aria-hidden />
+    <div className="sb-tx">{children}<div className="sb-says" aria-hidden><div className="sb-say hot">{name.hot}</div><div className="sb-say iced">{name.iced}</div></div></div>
+    <div className="sb-lane" data-noswipe onContextMenu={e => e.preventDefault()}>
       <div className="sb-rail" aria-hidden />
-      <button type="button" className={`sb-end h${last === 'hot' ? ' last' : ''}`} tabIndex={open ? 0 : -1} aria-label="حضّرها حار" onClick={() => tap('hot')}><I.Flame size={24} /><span>حار</span></button>
-      <button type="button" className={`sb-end c${last === 'iced' ? ' last' : ''}`} tabIndex={open ? 0 : -1} aria-label="حضّرها بارد" onClick={() => tap('iced')}><span>بارد</span><I.Snow size={24} /></button>
-      <button type="button" className={`sb-k${side ? ` ${side}` : ''}`} ref={knob} aria-label={label} aria-expanded={open}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.current.set(!open); } else if (open && e.key === 'ArrowRight') api.current.go('hot'); else if (open && e.key === 'ArrowLeft') api.current.go('iced'); else if (e.key === 'Escape') api.current.set(false); }}>
-        <span className="cup">{cup}</span><span className="g kh"><I.Flame size={30} /></span><span className="g kc"><I.Snow size={30} /></span></button>
+      <button type="button" className={`sb-end h${last === 'hot' ? ' last' : ''}`} aria-label="حضّرها حار" onClick={() => api.current.go('hot')}><I.Flame size={24} /><span>حار</span></button>
+      <button type="button" className={`sb-end c${last === 'iced' ? ' last' : ''}`} aria-label="حضّرها بارد" onClick={() => api.current.go('iced')}><span>بارد</span><I.Snow size={24} /></button>
+      <button type="button" className="sb-k" aria-label={label} aria-expanded={false}
+        onKeyDown={e => { const a = api.current; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.set(!a.isOpen()); } else if (a.isOpen() && e.key === 'ArrowRight') a.go('hot'); else if (a.isOpen() && e.key === 'ArrowLeft') a.go('iced'); else if (e.key === 'Escape') a.set(false); }}>
+        <i className="sb-ring h" /><i className="sb-ring c" /><span className="cup">{cup}</span><span className="kh"><I.Flame size={30} /></span><span className="kc"><I.Snow size={30} /></span></button>
     </div>
   </div>;
 }

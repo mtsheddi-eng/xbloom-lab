@@ -80,7 +80,7 @@ function TodayCard({ c }: { c: Coffee }) {
   const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   const t = { hot: targetFor(d, uid, c, 'hot'), iced: targetFor(d, uid, c, 'iced') };
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
-  return <SlideCard label={`حضّر ${baseName(c.name)}: اضغط ثم اختر حار أو بارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
+  return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
     bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
       {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
     <span className="tc-eb">قهوة اليوم</span>
