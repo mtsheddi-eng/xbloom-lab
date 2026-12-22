@@ -8,7 +8,8 @@ import { Weather } from '../ui/weather';
 export type Side = 'hot' | 'iced';
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const END = 0.86;       // letting go counts only from here on
-const RICH = 0.8;       // … and the page waits for the weather to have come at least this far (a quick flick still sees it)
+const STAY = 800;       // ms to enjoy the weather at the end before the page opens. Time already spent holding there counts, so it never waits twice …
+const REST = 220;       // … but letting go is always followed by at least this much
 
 type VT = Document & { startViewTransition?: (f: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } };
 /** the next page itself opens out of the circle, straight over the card: no pause, no plain colour in between */
@@ -36,7 +37,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
     const k = q<HTMLButtonElement>('.sb-k'), l = q('.sb-lane'), wh = q('.sb-w.h'), wc = q('.sb-w.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag'), sh = q('.sb-say.hot'), sc = q('.sb-say.iced'), rh = q('.sb-ring.h'), rc = q('.sb-ring.c'), kc = q('.sb-k .cup'), kh = q('.sb-k .kh'), ki = q('.sb-k .kc');
     // drawn in full even when the phone asks for less motion: the owner's choice
     const sky = new Weather(q<HTMLCanvasElement>('.sb-sky'));
-    let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; sent: boolean } | null = null, hold: { id: number; x0: number } | null = null, side: Side | null = null;
+    let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; t: number; sent: boolean } | null = null, there = 0, hold: { id: number; x0: number } | null = null, side: Side | null = null;
     const pose = (n: HTMLElement, o: number, tf: string) => { n.style.opacity = o.toFixed(3); n.style.transform = tf; };
     const paint = () => {
       const p = clamp(x / m, -1.05, 1.05), a = Math.abs(p), h = clamp(w), c = clamp(-w), ease = (t: number) => 1 - (1 - t) ** 2;
@@ -49,7 +50,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
       bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
       sky.set(Math.abs(w) < .01 ? 0 : w);
-      const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; if (s) navigator.vibrate?.(12); }
+      const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; there = s ? performance.now() : 0; if (s) navigator.vibrate?.(12); }
     };
     const run = () => { if (!raf) { at = performance.now(); raf = requestAnimationFrame(tick); } };
     const tick = (now: number) => {
@@ -57,11 +58,11 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       if (!hold) { const to = gone ? (gone.s === 'hot' ? m : -m) : 0; v += ((to - x) * 210 - v * 25) * dt; x += v * dt; if (Math.abs(to - x) < .2 && Math.abs(v) < 4) { x = to; v = 0; } }
       const want = clamp(x / m, -1, 1); w += (want - w) * (1 - Math.exp(-dt * (gone ? 14 : 7))); if (Math.abs(want - w) < .003) w = want;
       paint();
-      if (gone && !gone.sent && Math.abs(x) > m * .97 && Math.abs(w) > RICH) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
+      if (gone && !gone.sent && there && now - there > STAY && now - gone.t > REST && Math.abs(x) > m * .97) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
       if (hold || gone || x !== 0 || w !== 0 || v !== 0) { at = now; raf = requestAnimationFrame(tick); }
     };
     const set = (o: boolean) => { if (gone) return; open = o; m = Math.max(1, l.clientWidth / 2 - 31); el.classList.toggle('open', o); el.classList.remove('hint'); k.setAttribute('aria-expanded', String(o)); run(); };
-    const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, sent: false }; run(); };
+    const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, t: performance.now(), sent: false }; run(); };
     api.current = { set, go, isOpen: () => open };
     const dn = (e: PointerEvent) => { if (gone || hold || (e.pointerType === 'mouse' && e.button)) return; try { k.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } v = 0; hold = { id: e.pointerId, x0: e.clientX - x }; set(true); };
     // past the end it gives a little and no more: no jump on the way, no wall at the end
