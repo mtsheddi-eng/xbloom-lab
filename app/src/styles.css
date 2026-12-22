@@ -2242,7 +2242,7 @@ dd > a[target="_blank"]{display:inline-block;padding-block:12px;margin-block:-12
 .wz-mode button svg { opacity: .55; transition: opacity .3s; } .wz-mode button.h svg { color: var(--hot); } .wz-mode button.c svg { color: var(--cold); }
 .wz-mode button[aria-checked="true"] { font-weight: 700; } .wz-mode button[aria-checked="true"] svg { opacity: 1; }
 .wz-mode button.h[aria-checked="true"] { color: var(--hot); } .wz-mode button.c[aria-checked="true"] { color: var(--cold); }
-.wz-mode button.h[aria-checked="true"] svg { animation: ms-flick .4s ease-out; } .wz-mode button.c[aria-checked="true"] svg { animation: ms-spin .45s var(--ease, ease-out) both; }
+.wz-mode button.h[aria-checked="true"] svg { animation: ms-flick .4s ease-out; } .wz-mode button.c svg { transform: rotate(0); transition: opacity .3s, transform .45s var(--ease, ease-out); } .wz-mode button.c[aria-checked="true"] svg { transform: rotate(60deg); }
 /* filter chips حار/بارد: unselected stays neutral (only the icon carries the colour), as in the approved look */
 .chip.hot:not([aria-pressed="true"]), .chip.iced:not([aria-pressed="true"]) { color: var(--text); border-color: #E5DCCB; font-weight: 400; }
 /* journal: the opinion is the only heavy text; name, time and coffee name are lighter, with air between name and time */
