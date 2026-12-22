@@ -1,5 +1,6 @@
 import { HOT_W, ICED_W } from '../lib/ar';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { after as tileAfter, before as tileBefore } from '../ui/tileOpen';
 import { NavBook } from '../ui/navIcons';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
@@ -132,11 +133,15 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
   const first: Step = S ? 'own' : initialWay === 'lab' && coffeeId ? 'lab' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
-  const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
+  const dir = useRef<'f' | 'b' | 'n' | 't'>('n');   // 't': out of / back into a tile of «الطريقة». 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
   const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
-  const pop = () => { dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
+  /** a tile of «الطريقة»: its page is there at once and opens out of the tile */
+  const fromTile = useRef<Step | null>(null);
+  const pushTile = (x: Step, el: HTMLElement) => { tileBefore(el); fromTile.current = null; push(x); dir.current = 't'; };
+  useLayoutEffect(() => { if (dir.current !== 't') return; tileAfter(step === 'method' && fromTile.current ? document.querySelector<HTMLElement>(`.mt-${WAY_K[fromTile.current] ?? 'x'}`) : null); fromTile.current = null; }, [step]);
+  const pop = () => { const fold = stack.length > 1 && stack[stack.length - 2] === 'method' && !!WAY_K[step]; if (fold) { tileBefore(); fromTile.current = step; } dir.current = fold ? 't' : 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
   const openPre = (v: { id: string; params: RecipeParams }) => { dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
   const closePre = () => { dir.current = 'b'; setSheet(null); setPrepBusy(false); };
   const [prepBusy, setPrepBusy] = useState(false);
@@ -762,7 +767,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
       {!inPre && step === 'method' && (() => {
         const o = coffeeObj ? originOf(coffeeObj) : null;
-        const ownGo = () => { pickBase(() => { setForceRef(true); setPickId(null); }); push('own'); };
+        const ownGo = (el: HTMLElement) => { pickBase(() => { setForceRef(true); setPickId(null); }); pushTile('own', el); };
         return <>
           {coffeeObj && <div className="ph mh">
             <div className="ph-t">
@@ -773,10 +778,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
             </div>
           </div>}
           <div className="mt-grid" role="list">
-            <MethodTile k="ours" off={!ours.length} title="وصفاتنا" sub="اختر من وصفاتك الجاهزة" icon={<NavBook h={42} />} onClick={() => push('recipes')} onOff={() => toast('ما عندكم وصفات لهذا المحصول بعد', 'info')} />
-            <MethodTile k="lab" title="معمل الابتكار" sub="التطبيق يبتكر لك وصفة" icon={<LabIc />} onClick={() => push('lab')} />
+            <MethodTile k="ours" off={!ours.length} title="وصفاتنا" sub="اختر من وصفاتك الجاهزة" icon={<NavBook h={42} />} onClick={el => pushTile('recipes', el)} onOff={() => toast('ما عندكم وصفات لهذا المحصول بعد', 'info')} />
+            <MethodTile k="lab" title="معمل الابتكار" sub="التطبيق يبتكر لك وصفة" icon={<LabIc />} onClick={el => pushTile('lab', el)} />
             <MethodTile k="own" title="بجهزها بنفسي" sub="كل الخيارات على ذوقك" icon={<span className="mt-self" aria-hidden />} onClick={ownGo} />
-            <MethodTile k="imp" title="وصفة خارجية" sub="ألصق رابطها هنا" icon={<LinkIc />} onClick={() => push('imp')} />
+            <MethodTile k="imp" title="وصفة خارجية" sub="ألصق رابطها هنا" icon={<LinkIc />} onClick={el => pushTile('imp', el)} />
           </div>
           <div className="wz-pad" aria-hidden />
         </>;
@@ -829,9 +834,11 @@ function LinkIc() {
   return <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 13.5a4.6 4.6 0 0 0 6.9.5l3-3a4.6 4.6 0 0 0-6.5-6.5l-1.7 1.7" /><path d="M14 10.5a4.6 4.6 0 0 0-6.9-.5l-3 3a4.6 4.6 0 0 0 6.5 6.5l1.7-1.7" /></svg>;
 }
 
+const WAY_K: Partial<Record<string, string>> = { recipes: 'ours', lab: 'lab', own: 'own', imp: 'imp' };   // step → its tile
+
 /** one tile of «كيف تحضّر»: a square card, same size for all four, centred: icon, title, short line; one tap goes straight to its page */
-function MethodTile({ k, title, sub, icon, off, onClick, onOff }: { k: 'ours' | 'lab' | 'own' | 'imp'; title: string; sub: string; icon: ReactNode; off?: boolean; onClick: () => void; onOff?: () => void }) {
-  return <button type="button" role="listitem" className={`mt mt-${k}${off ? ' off' : ''}`} aria-disabled={off} onClick={() => (off ? onOff?.() : onClick())}>
+function MethodTile({ k, title, sub, icon, off, onClick, onOff }: { k: 'ours' | 'lab' | 'own' | 'imp'; title: string; sub: string; icon: ReactNode; off?: boolean; onClick: (el: HTMLElement) => void; onOff?: () => void }) {
+  return <button type="button" role="listitem" className={`mt mt-${k}${off ? ' off' : ''}`} aria-disabled={off} onClick={e => (off ? onOff?.() : onClick(e.currentTarget))}>
     <span className="mt-ic" aria-hidden>{icon}</span>
     <span className="mt-tx"><b>{title}</b><small>{sub}</small></span>
   </button>;

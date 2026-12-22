@@ -2556,3 +2556,8 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sd { position: relative; } .sd .sd-u { position: absolute; top: 0; inset-inline-end: -4px; margin: 0; width: 58px; min-height: 44px; font-size: 13px; line-height: 1.35; white-space: normal; z-index: 2; }
 .dk-rz .dx-scale.plain { flex: 1; justify-content: center; }
 .ph-tags.four { gap: 5px; } .ph-tags.four .ph-tag { padding: 0 8px; gap: 3px; }   /* four chips stay on one line once their ticks arrive: the page must not jump */
+
+/* «الطريقة» opens at once, out of the tapped tile (ui/tileOpen): the name stays, what is under it is simply there */
+.mt { touch-action: manipulation; } .mt .mt-ic { transition: transform .16s var(--ease-spring); } .mt:active .mt-ic { transform: scale(1.16); }
+.wz-pg[data-dir="t"], .page[data-enter] > .wz-pg[data-dir="t"] { animation: none; } .wz-pg[data-dir="t"] > *:nth-child(n) { animation: mt-there .17s ease-out both; animation-delay: 0s; } .wz-pg[data-dir="t"] > .ph:nth-child(n) { animation: none; } @keyframes mt-there { from { opacity: .25; } }
+.mt-fly { position: fixed; z-index: 30; pointer-events: none; } .mt-fly > .mt { position: absolute; inset: 0; aspect-ratio: auto; width: 100%; height: 100%; padding: 0; transition: none; will-change: transform, opacity; } .mt-fly > .mt-pic { background: none; box-shadow: none; overflow: visible; }
