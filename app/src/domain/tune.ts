@@ -141,10 +141,12 @@ export function learnFrom(descs: string[][]): Learned | null {
   const n = (k: string[]) => recent.filter(d => d.some(x => k.includes(x))).length;
   const BIT = ['مرّة', 'جفاف', 'تجفّف الفم'];
   const sour = recent.filter(d => d.includes('حامضة بزيادة') || (d.includes('ناقصة حلاوة') && !d.some(x => BIT.includes(x)))).length, bitter = n(BIT), weak = n(['خفيفة', 'نكهات ضعيفة']), heavy = n(['ثقيلة']);
+  // the note repeats the word that was really tapped most, not a stand-in for it
+  const most = (ks: string[]) => ks.map(k => [k, n([k])] as const).sort((a, b) => b[1] - a[1])[0][0];
   const out: Learned = { grind: 0, cupPct: 0, notes: [] };
-  if (sour >= 2 && sour > bitter) { out.grind = sour >= 3 ? -2 : -1; out.notes.push('قلت أكثر من مرة إنها حامضة: طحن أنعم'); }
-  else if (bitter >= 2 && bitter > sour) { out.grind = bitter >= 3 ? 2 : 1; out.notes.push('قلت أكثر من مرة إنها مرّة: طحن أخشن'); }
-  if (weak >= 2 && weak > heavy) { out.cupPct = -0.03; out.notes.push('قلت أكثر من مرة إنها خفيفة: ماء أقل قليلًا'); }
+  if (sour >= 2 && sour > bitter) { out.grind = sour >= 3 ? -2 : -1; out.notes.push(`قلت أكثر من مرة إنها ${most(['حامضة بزيادة', 'ناقصة حلاوة'])}: طحن أنعم`); }
+  else if (bitter >= 2 && bitter > sour) { out.grind = bitter >= 3 ? 2 : 1; out.notes.push(`قلت أكثر من مرة إنها ${most(BIT)}: طحن أخشن`); }
+  if (weak >= 2 && weak > heavy) { out.cupPct = -0.03; out.notes.push(`قلت أكثر من مرة إنها ${most(['خفيفة', 'نكهات ضعيفة'])}: ماء أقل قليلًا`); }
   else if (heavy >= 2 && heavy > weak) { out.cupPct = 0.03; out.notes.push('قلت أكثر من مرة إنها ثقيلة: ماء أكثر قليلًا'); }
   return out.notes.length ? out : null;
 }

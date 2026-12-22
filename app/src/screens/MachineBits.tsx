@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as I from '../ui/icons';
 import { getSession, machine, useMachine } from '../machine/store';
-import { scaleView } from '../machine/scale';import { classifyState, sendBlock } from '../machine/status';
+import { LIFTED_G, restingZero, scaleView, type RestTrack } from '../machine/scale';
+import { classifyState, sendBlock } from '../machine/status';
 import { rinseRecipe, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useToast } from '../ui/kit';
 import { useTick } from './LiveBrew';
@@ -73,13 +74,15 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   const s = getSession();
   const [zero, setZero] = useState(0);
   const v0 = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
-  // the machine zeroes its scale with the cup on: lifted off, it reads about minus the cup's weight. That is «no cup», not a weight
-  const v = v0.net != null && v0.net < -30 ? { ...v0, state: 'none' as const, net: null, diff: null, status: null } : v0;
+  // far below zero = the vessel the machine zeroed with is gone: «no cup» for a moment, then the empty platform becomes the zero (restingZero), so any cup reads at once
+  const v = v0.net != null && v0.net < LIFTED_G ? { ...v0, state: 'none' as const, net: null, diff: null, status: null } : v0;
   const stale = v.state === 'stale';
   useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
   // a new thing to weigh (beans → ice): the cup was swapped, so the app-side zero starts over
   const stable = useRef<{ v: number; t: number } | null>(null), fired = useRef(false);
   useEffect(() => { setZero(0); stable.current = null; fired.current = false; }, [resetKey]);
+  const rest = useRef<RestTrack | null>(null);
+  useEffect(() => { const z = restingZero(v0.raw, v0.state === 'live', zero, rest.current, Date.now()); rest.current = z.track; if (z.zero != null) { setZero(z.zero); stable.current = null; } });
   const hasT = target != null && target > 0;
   // on target and still for a moment → confirmed by itself (the button is always there too)
   useEffect(() => {

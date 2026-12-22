@@ -144,7 +144,6 @@ function ExpCard({ b }: { b: Brew }) {
   const tastes = d.tastings.filter(t => t.brew_session_id === b.id);
   const people = ([d.me, d.partner].filter(Boolean) as Profile[]);
   const rated = people.filter(pp => tastes.some(t => t.user_id === pp.id));
-  const waiting = people.filter(pp => !tastes.some(t => t.user_id === pp.id));
   const open = () => go(`exp/${b.id}`);
   return (
     <div className="lc xc" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open(); }}>
@@ -155,7 +154,7 @@ function ExpCard({ b }: { b: Brew }) {
         {P && <> · <bdi dir="ltr">{P.doseG} g</bdi> · <bdi dir="ltr">{cupMl(P)} ml</bdi></>}</span>
         <span className="lc-rt">{b.status === 'pending' ? <span className="muted">ما تأكد التحضير</span>
           : <>{rated.map(pp => { const t = tastes.find(x => x.user_id === pp.id)!; return <span key={pp.id} className="lc-rr"><Avatar p={pp} /><Stars verdict={t.verdict} size={12} /></span>; })}
-            {waiting.length > 0 && <span className="muted">{waiting.length > 1 ? 'بانتظار رأيكم' : `بانتظار رأي ${waiting[0]!.display_name}`}</span>}</>}</span></div>
+            {!rated.length && <span className="muted">ما تقيّمت بعد</span>}</>}</span></div>
     </div>
   );
 }

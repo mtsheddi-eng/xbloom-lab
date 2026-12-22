@@ -15,3 +15,17 @@ export function scaleView(raw: number | null, rawAt: number, now: number, zero: 
   const diff = Math.round((net - target) * 10) / 10;
   return { state: live ? 'live' : 'stale', raw, net, diff, status: Math.abs(diff) <= tol ? 'ok' : diff < 0 ? 'under' : diff > highAt ? 'high' : 'over' };
 }
+
+/** Below this (g, against the current zero) the reading cannot be a slip of the scale: the vessel the machine zeroed itself with has been taken away. */
+export const LIFTED_G = -30;
+export interface RestTrack { v: number; t: number }
+/**
+ * The machine zeroes its scale with the server on it, so once that is lifted the EMPTY platform reads about minus its weight (−201 g seen after a brew)
+ * and a lighter cup put there still reads far below zero. When a reading rests below LIFTED_G for `restMs`, that resting value becomes the app-side zero.
+ * Returns the new zero, or the tracker to pass in next time.
+ */
+export function restingZero(raw: number | null, live: boolean, zero: number, prev: RestTrack | null, now: number, restMs = 1000): { zero?: number; track: RestTrack | null } {
+  if (raw == null || !live || raw - zero >= LIFTED_G) return { track: null };
+  if (!prev || Math.abs(prev.v - raw) > 0.5) return { track: { v: raw, t: now } };
+  return now - prev.t >= restMs ? { zero: raw, track: null } : { track: prev };
+}
