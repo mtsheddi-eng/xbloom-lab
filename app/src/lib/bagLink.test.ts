@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { original, pageImages, privateIp, safeUrl } from '../../../supabase/functions/bagphoto/extract';
+import { cleanPage, original, pageImages, privateIp, safeUrl } from '../../../supabase/functions/bagphoto/extract';
 import { linkIn } from './linkIn';
-import { backdrop, place, whiten } from './bagStudio';
+import { floodPaper, mainBox, onPaper, place, unlikeEdge } from './bagStudio';
 
 describe('product page → photos', () => {
   it('zid and salla resizers give the original file', () => {
@@ -23,8 +23,11 @@ describe('product page → photos', () => {
 
 const img = (W: number, H: number, bg: number[], bag: [number, number, number, number, number[]]) => { const data = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [x0, y0, w, h, c] = bag, p = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h ? c : bg; data.set([...p, 255], (y * W + x) * 4); } return { data, width: W, height: H }; };
 describe('one look for every bag', () => {
-  it('light plain backdrop: whitened and the bag box found', () => { const p = img(100, 100, [236, 234, 230], [30, 20, 40, 60, [40, 60, 40]]), bg = backdrop(p); expect(bg).toEqual([236, 234, 230]); expect(whiten(p, bg!)).toEqual({ x: 30, y: 20, w: 40, h: 60 }); expect([...p.data.slice(0, 3)]).toEqual([255, 255, 255]); });
-  it('a small print beside the bag is not part of it', () => { const p = img(100, 100, [255, 255, 255], [30, 30, 40, 50, [20, 20, 20]]); for (let x = 85; x < 95; x++) for (let y = 4; y < 9; y++) p.data.set([0, 0, 0, 255], (y * 100 + x) * 4); expect(whiten(p, [255, 255, 255])).toEqual({ x: 30, y: 30, w: 40, h: 50 }); expect(p.data[(6 * 100 + 90) * 4]).toBe(255); });
-  it('a dark design is left alone', () => expect(backdrop(img(60, 60, [70, 80, 80], [20, 20, 20, 20, [255, 255, 255]]))).toBeNull());
-  it('any bag shape is centred inside the same margins', () => { for (const b of [{ w: 40, h: 60 }, { w: 90, h: 40 }]) { const p = place(b); expect(p.x + p.w / 2).toBeCloseTo(480); expect(p.y + p.h / 2).toBeCloseTo(600); expect(p.x).toBeGreaterThanOrEqual(67); expect(p.y).toBeGreaterThanOrEqual(67); } });
+  const set = (p: ReturnType<typeof img>, x0: number, y0: number, w: number, h: number, c: number[]) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p.data.set([...c, 255], (y * p.width + x) * 4); return p; };
+  it('plain light backdrop: the bag is found wherever it stands', () => { const p = img(100, 100, [236, 234, 230], [5, 20, 40, 60, [40, 60, 40]]); expect(onPaper(p)).toBe(true); expect(mainBox(floodPaper(p), 100, 100)).toEqual({ x: 5, y: 20, w: 40, h: 60 }); });
+  it('a soft shadow beside the bag does not push it off centre', () => { const p = img(100, 100, [255, 255, 255], [30, 20, 30, 60, [40, 60, 40]]); for (let i = 0; i < 25; i++) set(p, 60 + i, 60, 1, 20, [190 + i * 2.6, 190 + i * 2.6, 190 + i * 2.6]); for (let i = 0; i < 10; i++) set(p, 60, 50 + i, 25, 1, [255 - i * 6, 255 - i * 6, 255 - i * 6]); const b = mainBox(floodPaper(p), 100, 100)!; expect(b.x).toBe(30); expect(b.w).toBeLessThan(34); });
+  it('print beside the bag is dropped', () => { const p = set(img(100, 100, [255, 255, 255], [30, 30, 40, 50, [20, 20, 20]]), 85, 4, 10, 5, [0, 0, 0]), bg = floodPaper(p); expect(mainBox(bg, 100, 100)).toEqual({ x: 30, y: 30, w: 40, h: 50 }); expect(bg[6 * 100 + 90]).toBe(1); });
+  it('a scene: the bag is what does not look like the edges', () => { const p = set(img(100, 100, [190, 160, 130], [8, 30, 35, 55, [20, 70, 50]]), 0, 80, 100, 20, [150, 120, 95]); set(p, 8, 30, 35, 55, [20, 70, 50]); expect(onPaper(p)).toBe(false); expect(mainBox(unlikeEdge(p), 100, 100)).toEqual({ x: 8, y: 30, w: 35, h: 55 }); });
+  it('any bag shape is centred; a nudge moves it, zoom keeps its middle', () => { for (const b of [{ w: 40, h: 60 }, { w: 90, h: 40 }]) { const p = place(b), z = place(b, { dx: 0, dy: 0, zoom: 2 }), m = place(b, { dx: 0.1, dy: 0, zoom: 1 }); for (const q of [p, z]) { expect(q.x + q.w / 2).toBeCloseTo(480); expect(q.y + q.h / 2).toBeCloseTo(600); } expect(m.x - p.x).toBeCloseTo(96); } });
+  it('ad tails are not kept in the link', () => expect(cleanPage('https://x.sa/p/1?gad_source=1&gclid=abc&v=2#r')).toBe('https://x.sa/p/1?v=2'));
 });

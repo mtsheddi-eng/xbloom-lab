@@ -3,7 +3,7 @@
 //  { action: "get",  url }  → the picture's bytes
 // Signed-in household members only. Nothing is stored here: the app trims the photo, shows it, and uploads it only after «اعتمد».
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { original, pageImages, privateIp, safeUrl } from "./extract.ts";
+import { cleanPage, original, pageImages, privateIp, safeUrl } from "./extract.ts";
 
 const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 class Fail extends Error { constructor(public code: string, public status = 400) { super(code); } }
@@ -57,11 +57,11 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>, url = String(b.url ?? "").trim().slice(0, 2000);
     if (b.action === "find") {
       const r = await grab(url, 8_000_000);
-      if (PIC.test(r.type)) return json({ ok: true, images: [original(r.url)] });
+      if (PIC.test(r.type)) return json({ ok: true, images: [original(r.url)], page: cleanPage(r.url) });
       if (!/html/.test(r.type)) throw new Fail("no_photo", 404);
       const images = pageImages(new TextDecoder().decode(r.bytes), r.url);
       if (!images.length) throw new Fail("no_photo", 404);
-      return json({ ok: true, images });
+      return json({ ok: true, images, page: cleanPage(r.url) });
     }
     if (b.action === "get") {
       const r = await grab(url, 12_000_000);

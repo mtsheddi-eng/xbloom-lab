@@ -53,3 +53,9 @@ export function pageImages(html: string, pageUrl: string, max = 8): string[] {
   for (const m of html.matchAll(/<img\b[^>]*>/gi)) { if (JUNK.test(attr(m[0], "alt") + " " + attr(m[0], "class"))) continue; add(attr(m[0], "data-src") || attr(m[0], "src")); }
   return found.slice(0, max);
 }
+
+/** The shop's page address without ad / tracking tails. */
+export function cleanPage(url: string): string {
+  const u = new URL(url); for (const k of [...u.searchParams.keys()]) if (/^(utm_|gad|gcl|gbraid|wbraid|fbclid|srsltid|ttclid|sca|ref$)/i.test(k)) u.searchParams.delete(k);
+  u.hash = ""; return u.href;
+}

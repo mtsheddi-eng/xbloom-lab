@@ -7,7 +7,8 @@ async function call(body: Record<string, unknown>) {
   if (error) { let code = 'server_error'; try { const j = await (error as { context?: Response }).context?.json(); if (j?.code) code = j.code; } catch { /* keep default */ } throw new Error(code); }
   return data;
 }
-export const findPhotos = async (url: string): Promise<string[]> => ((await call({ action: 'find', url })) as { images: string[] }).images;
+/** `page` = the shop's own address after any redirects (a search-ad link must not be what we keep) */
+export const findPhotos = async (url: string): Promise<{ images: string[]; page: string }> => { const r = await call({ action: 'find', url }) as { images: string[]; page?: string }; return { images: r.images, page: r.page ?? url }; };
 export const getPhoto = async (url: string): Promise<Blob> => { const d = await call({ action: 'get', url }); return d instanceof Blob ? d : new Blob([d as ArrayBuffer]); };
 
 const MSG: Record<string, string> = {
