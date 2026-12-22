@@ -8,6 +8,7 @@ import { classifyState, sendBlock } from '../machine/status';
 import { rinseRecipe, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useToast } from '../ui/kit';
 import { useTick } from './LiveBrew';
+import { Pile, pieces } from '../ui/pile';
 
 /** remembered device → try to reconnect without the picker, once */
 export function useAutoConnect(enabled = true) {
@@ -65,9 +66,10 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 2000, box, live = true }: {
+export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 2000, box, live = true, fill }: {
   target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number;
   box?: boolean;   // the prep page's calm version: one number, the target under it, two small buttons (colour follows beans / ice)
+  fill?: { current: number };   // how full it is (0–1), for whatever around it follows the weight
   live?: boolean;  // false while the step is closing: nothing may auto-confirm any more
 }) {
   useTick(150, true);
@@ -88,24 +90,30 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   useEffect(() => {
     if (!onConfirm || !hasT || fired.current || !live) return;
     if (v.state !== 'live' || v.status !== 'ok' || v.net == null) { stable.current = null; return; }
-    if (!stable.current || Math.abs(stable.current.v - v.net) > 0.15) { stable.current = { v: v.net, t: Date.now() }; return; }
+    if (!stable.current || Math.abs(stable.current.v - v.net) > 0.25) { stable.current = { v: v.net, t: Date.now() }; return; }
     if (Date.now() - stable.current.t >= autoMs) { fired.current = true; onConfirm(v.net); }
   });
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
   const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · يُعتمد تلقائيًا' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
+  // the beans / the ice in the dial
+  const cv = useRef<HTMLCanvasElement>(null), pile = useRef<Pile | null>(null), kind = tone === 'ice' ? 'ice' as const : 'beans' as const;
+  useEffect(() => { if (!cv.current) return; const p = new Pile(cv.current, kind); pile.current = p; return () => { p.stop(); pile.current = null; }; }, [kind]);
+  useEffect(() => { const n = pieces(v.net, target, kind); pile.current?.set(n); if (fill) fill.current = n && target ? Math.min(1, v.net! / target) : 0; });
   const LEDS = 24, lit = Math.round(frac * LEDS);
   const canOk = !!onConfirm && v.state === 'live' && v.net != null && v.net > 0;
   if (box) {
     // the prep page's dial: a ring that fills clockwise from the top up to the target, the number in the middle, one hint under it
-    const st = v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
+    const st = v.net != null && hasT && v.net > target! * 1.5 ? 'over' : v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
     const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
     const hint = v.state === 'none' ? <>ضع الكوب على المنصة</> : !hasT ? null
       : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · يعتمد تلقائيًا' : ''}</>
+      : v.net != null && v.net > target! * 1.5 ? <>وزن الكوب؟ اضغط صفّر</>
       : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
       : v.diff != null ? <>باقي <bdi dir="ltr">{Math.abs(v.diff).toFixed(1)} g</bdi></> : null;
     return (
       <div className={`sd ${tone === 'ice' ? 'i' : 'b'} ${st}${stale ? ' stale' : ''}${live ? '' : ' gone'}`}>
         <div className="sd-ring">
+          <canvas ref={cv} className="sd-pile" aria-hidden />
           <svg viewBox="0 0 184 184" aria-hidden>
             {Array.from({ length: 60 }, (_, i) => <line key={i} x1="92" y1="2" x2="92" y2={i % 5 ? 6 : 9} className={i % 5 ? '' : 'm'} transform={`rotate(${i * 6} 92 92)`} />)}
             <circle className="sd-trk" cx="92" cy="92" r={R} />
@@ -158,7 +166,8 @@ export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · $
  * «ترطيب الفلتر»: the service recipe (water only, grinder off) through the normal load path. The tap that opens this panel is the confirmation (load + start at once).
  * It is never logged as a brew, never touches stock/ratings/learning. When it finishes: reminder to empty the rinse water and add the beans.
  */
-export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFinished: () => void; onCancel: () => void }) {
+export function RinsePanel({ cfg, onFinished, onCancel, plain }: { plain?: boolean;   // the prep page draws the water itself: words only here
+  cfg: RinseCfg; onFinished: () => void; onCancel: () => void }) {
   useTick(400, true);
   const toast = useToast();
   const [ph, setPh] = useState<'fail' | 'sending' | 'running' | 'done' | 'stopped'>('sending');   // opened by the person's own tap on «رطّب الفلتر»: it starts at once, no second question
@@ -201,7 +210,7 @@ export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFin
   const poured = s.run?.kind === 'rinse' && s.run.brewingT != null ? s.water : null;
 
   return (
-    <div className="dx-scale">
+    <div className={`dx-scale${plain ? ' plain' : ''}`}>
       <b>ترطيب الفلتر</b>
       {ph === 'fail' && <>
         <div className="small">{rinseLine(c)}. الفلتر في القمع والكوب فارغ.</div>
@@ -210,9 +219,9 @@ export function RinsePanel({ cfg, onFinished, onCancel }: { cfg: RinseCfg; onFin
           <button className="btn grow" onClick={onCancel}>رجوع</button>
         </div>
       </>}
-      {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>نرسل وصفة الترطيب ونبدأ…</span></div>}
+      {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>{plain ? 'نجهّز الجهاز…' : 'نرسل وصفة الترطيب ونبدأ…'}</span></div>}
       {ph === 'running' && <>
-        <div className="small">{classifyState(s.lastState).ar} {poured != null && <>· مصبوب <b className="num">{poured.toFixed(1)}</b> من <bdi dir="ltr">{c.ml} ml</bdi></>}</div>
+        <div className="small">{plain ? 'الماء ينزل على الفلتر' : classifyState(s.lastState).ar} {poured != null && <>· {plain ? '' : 'مصبوب '} <b className="num">{poured.toFixed(1)}</b> من <bdi dir="ltr">{c.ml} ml</bdi></>}</div>
         <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void stop()}>إيقاف الترطيب</button>
       </>}
       {ph === 'done' && <>

@@ -1,7 +1,7 @@
 // «التحضير المباشر»: connect to the machine over Bluetooth, weigh the beans, (optionally) rinse, then ONE confirmation on the same page:
 // «موافق» sends the recipe, starts it and moves to the live screen; it is logged ONCE when the machine itself says it is brewing / ready.
 // The xBloom-cloud path in BrewSheet stays untouched and keeps working (it is only a quieter second button here).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as I from '../ui/icons';
 import { useToast } from '../ui/kit';
@@ -12,6 +12,7 @@ import { sendBlock } from '../machine/status';
 import { LiveBrew, useTick } from './LiveBrew';
 import { chime, readySound, useAwake } from '../lib/awake';
 import { ConnRow, RinsePanel, ScalePanel, useAutoConnect } from './MachineBits';
+import { Cold, RinseArt, StartRing, openFromRing } from './PrepMotion';
 import { useStore } from '../lib/store';
 import { classifyState } from '../machine/status';
 import { sanitizeRinse } from '../machine/rinse';
@@ -44,6 +45,7 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const toast = useToast();
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const cold = useRef(0), from = useRef<DOMRect | null>(null);   // how much ice is in; the circle the live screen opens from
   const readyAt = useRef(0);   // when the last step was done: a tap in the first 0.6 s is ignored (a weight confirms by itself; a finger already on the screen must not start the brew)
   const [show, setShow] = useState(false);
   const [extra, setExtra] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   useTick(500, m.status === 'connected' && phase === 'idle');
 
   useAutoConnect();
+  useLayoutEffect(() => { if (show && from.current) { openFromRing(from.current); from.current = null; } }, [show]);
   useEffect(() => { onBusy?.(phase !== 'idle' || rinsing); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [phase, rinsing]);
 
   // follow the machine once a recipe is armed
@@ -132,7 +135,7 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
     finally { setStarting(false); }
   };
   /** «ابدأ التحضير»: send + start in one go (the tap on the ready button is the explicit confirmation) */
-  const begin = async () => { if (await send()) await startNow(true); };
+  const begin = async () => { if (invalid) return; if (await send()) await startNow(true); };
   const stopNow = async () => {
     try { stopped.current = true; const ok = await getSession().cancelBrew(); if (!ok) { stopped.current = false; setNote('لا يوجد تحضير جارٍ لإيقافه.'); } else setNote('أُرسل أمر الإيقاف. ننتظر الجهاز…'); }
     catch { stopped.current = false; setNote('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); }
@@ -147,8 +150,8 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { onWeights?.(wt, k => setWt(x => { const n = { ...x }; delete n[k]; return n; })); }, [wt.beans, wt.ice]);
 
-  // «ابدأ التحضير» comes up only when every step is done (as «التالي» does once a recipe is chosen), and goes down again if one is reopened
-  const wantDock = phase !== 'idle' || active === null;
+  // the start itself is the circle in the last card; the dock only holds the way back to the live screen
+  const wantDock = phase !== 'idle' && phase !== 'sending';
   const [dockOn, setDockOn] = useState(wantDock);
   useEffect(() => { if (wantDock) { setDockOn(true); return; } const id = window.setTimeout(() => setDockOn(false), 240); return () => window.clearTimeout(id); }, [wantDock]);
 
@@ -163,10 +166,6 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const nextK = active ? order[order.indexOf(active) + 1] : undefined;
   const actions = connected && check.ok && dockOn ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
-      {phase === 'idle' && (
-        <button className="pg-go ready" disabled={invalid || rinsing || !allDone} onClick={() => { if (Date.now() - readyAt.current < 600) return; setMsg(null); void begin(); }}>
-          <b>ابدأ التحضير</b><span className="pg-go-c" aria-hidden><I.Play size={20} /></span></button>)}
-      {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
       {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
       {phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
       {alt}
@@ -180,21 +179,24 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
           {(phase === 'idle' || phase === 'sending') && <>
             <div className="dk">
               {active ? <div key={active} className={`dk-card ${active}`}>
+                {active === 'ice' && <Cold of={cold} />}
                 <div className="dk-top">
                   <span className="dk-ic" aria-hidden>{active === 'beans' ? <I.Bean size={26} /> : active === 'ice' ? <I.Ice size={26} /> : <I.Drop size={26} />}</span>
                   <div className="dk-h"><small>الخطوة {order.indexOf(active) + 1} من {order.length}</small><b>{STEP_T[active]}</b></div>
                   {!(active === 'rinse' && rinsing) && <button type="button" className="dk-skip" onClick={() => active === 'rinse' ? setRinseSkip(true) : setWt(x => ({ ...x, [active]: 'skip' }))}>تخطّي</button>}
                 </div>
                 <div className="dk-body">
-                  {active !== 'rinse' && <ScalePanel box live={phase === 'idle'} target={active === 'ice' ? P.iceG : P.doseG} tone={active === 'ice' ? 'ice' : undefined} resetKey={active}
+                  {active !== 'rinse' && <ScalePanel box live={phase === 'idle'} target={active === 'ice' ? P.iceG : P.doseG} tone={active === 'ice' ? 'ice' : undefined} resetKey={active} fill={active === 'ice' ? cold : undefined}
                     onConfirm={n => setWt(x => ({ ...x, [active]: n }))} />}
-                  {active === 'rinse' && (rinsing
-                    ? <RinsePanel cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
-                    : <>
-                      <p className="dk-p">تأكد إن الفلتر في القمع والكوب فارغ</p>
-                      <RinseArt />
-                      <button type="button" className="dk-go" onClick={() => { setMsg(null); setRinsing(true); }}><I.Drop size={19} />رطّب الفلتر</button>
-                    </>)}
+                  {active === 'rinse' && <>
+                    <RinseArt on={rinsing} ml={rinseCfg.ml} />
+                    <div className="dk-rz">{rinsing
+                      ? <RinsePanel plain cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
+                      : <>
+                        <p className="dk-p">تأكد إن الفلتر في القمع والكوب فارغ</p>
+                        <button type="button" className="dk-go" onClick={() => { setMsg(null); setRinsing(true); }}><I.Drop size={19} />رطّب الفلتر</button>
+                      </>}</div>
+                  </>}
                 </div>
               </div>
               : <div key="ready" className="dk-card ready">
@@ -203,38 +205,27 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
                   <div className="dk-h"><b>خلصت الخطوات</b></div>
                 </div>
                 <div className="dk-body">
-                  <svg className="dk-ok" viewBox="0 0 110 110" aria-hidden><circle cx="55" cy="55" r="52" /><circle cx="55" cy="55" r="38" /><path d="M38 56l11 11 23-25" /></svg>
-                  <b className="dk-big">كل شي جاهز</b>
-                  {rinsed && <p className="dk-p">أفرغ ماء الترطيب من الكوب ورجّعه مكانه</p>}
+                  <StartRing iced={needIce} sending={phase === 'sending'} onStart={r => { from.current = r; setMsg(null); void begin(); }} />
+                  <p className="dk-p st-n" role="status">{phase === 'sending' ? 'نجهّز الجهاز…' : msg && !msg.ok ? <span className="bad">{msg.text}</span> : rinsed ? 'أفرغ ماء الترطيب من الكوب ورجّعه مكانه' : 'كل شي جاهز'}</p>
                   <div className="dk-list">{order.map(k => { const sk = k === 'rinse' ? rinseSkip : wt[k] === 'skip'; const val = k === 'rinse' ? null : wt[k];
                     return <div key={k}>
                       <span className={sk ? 'sk' : ''}><i aria-hidden>{sk ? <I.Minus size={13} /> : <I.Check size={13} />}</i>{SHORT[k]}</span>
                       <span><em>{sk ? (k === 'rinse' ? 'تخطّيته' : 'لم يُوزن') : typeof val === 'number' ? <bdi dir="ltr">{val.toFixed(1)} g</bdi> : 'تم'}</em>
-                        <button type="button" className="dk-re" onClick={() => redo(k)}>إعادة</button></span>
+                        <button type="button" className="dk-re" disabled={busy} onClick={() => redo(k)}>إعادة</button></span>
                     </div>; })}</div>
                 </div>
               </div>}
               {nextK && <div className="dk-tuck" aria-hidden><span><i>{order.indexOf(nextK) + 1}</i><b>{SHORT[nextK]}</b></span><span>التالي</span></div>}
             </div>
+            {allDone && phase === 'idle' && alt}
             {fold}
           </>}
           {actions && (dock ? createPortal(<div className={`wz-dock${wantDock ? '' : ' leave'}`} aria-hidden={!wantDock}>{actions}</div>, document.body) : actions)}
         </>
         : <div className="issue warning"><I.Info size={18} /><span>لا يمكن الإرسال المباشر لهذه الوصفة: {check.blockers.join('؛ ')}. استخدم تطبيق xBloom.</span></div>)}
       {connected && !check.ok && alt}
-      {msg && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
+      {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
     {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
-}
-
-/** filter cone over an empty cup, three drops above it */
-function RinseArt() {
-  return <svg className="dk-art" viewBox="0 0 210 190" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="105" cy="178" rx="66" ry="7" fill="#EFE6D6" />
-    <path d="M40 72h130l-40 70H80z" fill="#FFFDF8" stroke="#5E4634" strokeWidth="3" />
-    <path d="M53 80h104l-33 55H86z" fill="#F5EBD4" stroke="#C9A86A" strokeWidth="2" />
-    <path d="M70 142h70v26a8 8 0 0 1-8 8H78a8 8 0 0 1-8-8z" fill="#FFFDF8" stroke="#5E4634" strokeWidth="3" />
-    <g fill="#B79A78" className="dk-drops"><path d="M105 18c6 9 9 14 9 18a9 9 0 0 1-18 0c0-4 3-9 9-18z" /><path d="M80 40c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" opacity=".6" /><path d="M130 40c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" opacity=".6" /></g>
-  </svg>;
 }

@@ -272,7 +272,7 @@ function PrepHead({ P, names, coffee, w, redo }: { P: RecipeParams; names: [stri
   const tag = (k: 'beans' | 'ice', label: string, target: number) => {
     const v = w[k];
     return typeof v === 'number'
-      ? <button type="button" className="ph-tag ok" aria-label={`${label} ${v.toFixed(1)} g، اضغط للوزن من جديد`} onClick={() => redo?.(k)}><I.Check size={14} />{label} <bdi dir="ltr">{v.toFixed(1)} g</bdi></button>
+      ? <button type="button" className="ph-tag ok" aria-label={`${label} ${v.toFixed(1)} g، اضغط للوزن من جديد`} onClick={() => redo?.(k)}><I.Check size={14} />{label} <bdi dir="ltr">{k === 'ice' ? Math.round(v) : v.toFixed(1)} g</bdi></button>
       : <span className="ph-tag">{label} <bdi dir="ltr">{target} g</bdi></span>;
   };
   return <div className="ph">
@@ -280,7 +280,7 @@ function PrepHead({ P, names, coffee, w, redo }: { P: RecipeParams; names: [stri
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
       <div className="ph-n"><small>بسم الله نبدأ نجهّز</small><h2 dir="auto">{main}{sub && <span> · <RName t={sub} /></span>}</h2></div>
     </div>
-    <div className="ph-tags fade-x">
+    <div className={`ph-tags fade-x${P.mode === 'iced' ? ' four' : ''}`}>
       <span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>
       {tag('beans', 'البن', P.doseG)}
       <span className="ph-tag">الماء <bdi dir="ltr">{P.brewWaterMl} ml</bdi></span>
