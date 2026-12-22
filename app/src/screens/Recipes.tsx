@@ -42,9 +42,9 @@ function refData(d: ReturnType<typeof useStore>, coffeeId: string, want: 'hot' |
   const modeOf = new Map(d.recipes.map(r => [r.id, r.mode]));
   const brewRecipe = new Map(d.brews.filter(b => { const m = (b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode; return !m || m === modeOf.get(b.recipe_id); }).map(b => [b.id, b.recipe_id]));
   const tastings: RefTasting[] = d.tastings.flatMap(t => { const rid = brewRecipe.get(t.brew_session_id); return rid ? [{ recipe_id: rid, user_id: t.user_id, verdict: t.verdict, descriptors: t.descriptors, created_at: t.created_at }] : []; });
-  // what I keep saying about THIS coffee in THIS mode (never other coffees), newest first
+  // what I keep saying about THIS coffee in THIS mode (never other coffees), newest first. A cup I loved asks for no change: «ثقيلة» there is praise
   const since = d.prefs.learnReset?.[coffeeId] ?? '';   // «تصفير»: tastings before this are not learned from
-  const mineHere = tastings.filter(t => t.user_id === d.uid && t.created_at > since && recipes.find(r => r.id === t.recipe_id && r.coffee_id === coffeeId && (r.params?.mode ?? 'hot') === want))
+  const mineHere = tastings.filter(t => t.user_id === d.uid && t.verdict !== 'great' && t.created_at > since && recipes.find(r => r.id === t.recipe_id && r.coffee_id === coffeeId && (r.params?.mode ?? 'hot') === want))
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(t => t.descriptors);
   return { target, coffees: [...d.coffees, ...S.coffees] as RefCoffee[], recipes, tastings, learned: learnFrom(mineHere) };
 }

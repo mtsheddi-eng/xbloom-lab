@@ -10,6 +10,7 @@ import { toMachine } from '../machine/map';
 import { getSession, machine, useMachine } from '../machine/store';
 import { sendBlock } from '../machine/status';
 import { LiveBrew, useTick } from './LiveBrew';
+import { chime, readySound, useAwake } from '../lib/awake';
 import { ConnRow, RinsePanel, ScalePanel, useAutoConnect } from './MachineBits';
 import { useStore } from '../lib/store';
 import { classifyState } from '../machine/status';
@@ -49,6 +50,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
   const [starting, setStarting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const logged = useRef(false), confirmed = useRef(false), started = useRef(false), stopped = useRef(false);
+  const soundOn = useRef(true); soundOn.current = d.prefs.doneSound !== false;
   const check = toMachine(P);
   useTick(500, m.status === 'connected' && phase === 'idle');
 
@@ -73,6 +75,7 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
       if (ev.kind === 'complete' && !confirmed.current) {
         confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
         try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+        if (soundOn.current) void chime();
         void (async () => {
           if (!logged.current) { logged.current = true; await log(); }   // brewing frame was missed (link dropped): the brew still really happened
           const c = await confirm();
@@ -85,6 +88,10 @@ export function DirectBrew({ P, orig, title, label, flag, invalid, log, confirm,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+
+  // from weighing until the cup is ready the screen stays on; the first tap here also gives the page the right to make its sound later
+  useAwake(m.status === 'connected' && phase !== 'done');
+  useEffect(() => { window.addEventListener('pointerup', readySound); return () => window.removeEventListener('pointerup', readySound); }, []);
 
   // the machine's own «ready» can wait until the cup is lifted: end the brew from what it sent (all water out, cup steady)
   useEffect(() => {

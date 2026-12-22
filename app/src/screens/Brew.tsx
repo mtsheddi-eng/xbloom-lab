@@ -1,3 +1,4 @@
+import { readNote } from '../domain/noteWords';
 import { HOT_W, ICED_W } from '../lib/ar';
 import { isOriginal, ORIGINAL_TAG, sourceOf, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { useEffect, useRef, useState } from 'react';
@@ -275,6 +276,9 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
   const canTweak = !!verdict && !high && !!label && !!feedbackTweak(desc);
   const addsToLib = high && !!r && r.in_library === false;
 
+  // words in the note that match a chip not chosen yet: one tap makes them count for the next recipe
+  const said = verdict ? readNote(note).filter(x => (high ? HIGH_CHIPS : LOW_CHIPS).includes(x) && !desc.includes(x)).slice(0, 3) : [];
+
   const pick = (i: number) => {
     const v = STAR_V[i];
     setVerdict(v);
@@ -320,6 +324,7 @@ export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; on
           <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات قهوتنا</small></span>
           <textarea className="rt-note" dir="auto" rows={2} value={note} maxLength={1000} placeholder={high ? 'وش عجبك فيها؟ كلمتين تكفي' : 'وش ودك يتغيّر المرة الجاية؟'} onChange={e => setNote(e.target.value)} />
         </label>}
+        {said.length > 0 && <div className="rt-said" aria-live="polite"><span>قصدك؟</span>{said.map(x => <button key={x} type="button" onClick={() => setDesc(s => [...s, x])}><I.Plus size={14} />{x}</button>)}</div>}
         {addsToLib && r && <button type="button" className="rt-lib" onClick={() => setLibOpen(true)}><span className="grow"><small>تنضاف لوصفاتنا باسم</small><b dir="auto">{libName.trim() || r.title}</b></span><span className="rt-lib-s">المصدر: {SRC_LABEL[libSrc]}{libOrig ? ' · الأصلية' : ''}</span><I.Chevron size={16} /></button>}
         <button className="btn primary rt-go" disabled={!verdict || busy} onClick={() => save(canTweak)}>
           {busy ? <span className="spinner" /> : canTweak ? `طبّق: ${label}` : addsToLib ? 'حفظ · تنضاف لوصفاتنا' : mine ? 'تحديث تقييمي' : 'حفظ'}</button>

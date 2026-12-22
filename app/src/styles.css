@@ -2509,3 +2509,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .jc-ds { margin-top: 8px; gap: 5px 6px; max-height: 54px; } .jc-ds span { font-size: 13px; line-height: 1.6; padding: 1px 10px; }
 /* the same room for tails and dots wherever a name is cut to one or two lines */
 #root .wz-cf-in b, #root .rr-t b { line-height: 1.6; } #root .bp-cof > span, #root .bp-cof-o em { line-height: 1.6; } #root .jc.jc2 .jc-q { line-height: 1.55; padding-bottom: 1px; }
+
+.rt-said { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; color: var(--text-2); } .rt-said button { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 13px; border: 1.5px dashed #C9A861; border-radius: 99px; background: var(--gold-bg); color: var(--gold-ink); font: inherit; font-size: 14px; font-weight: 500; }

@@ -9,6 +9,7 @@ import { classifyState } from '../machine/status';
 import { deviceReport } from '../machine/report';
 import { RINSE_LIMITS, sanitizeRinse, type RinseCfg } from '../machine/rinse';
 import { useTick } from './LiveBrew';
+import { awakeReport } from '../lib/awake';
 import { ConnRow, DeviceDetails, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
 
 const firmware = (t?: string[]) => t?.find(x => /^V\d/.test(x)) ?? null;
@@ -56,7 +57,7 @@ export function MachineTools() {
       {connected && <details className="more"><summary><I.Chevron size={18} />معلومات الجهاز والتشخيص</summary><div className="stack" style={{ marginTop: 8 }}>
         <div className="dx-row small"><span className="muted">إصدار النظام:</span><b className="num">{fw ?? (s.info ? s.info.text.join(' | ') : '—')}</b></div>
         <DeviceDetails />
-        <button className="btn block" onClick={async () => { await copyText(deviceReport(s, { name: m.name, ua: navigator.userAgent })); toast('نُسخ تقرير الجهاز'); }}><I.Copy size={16} />انسخ تقرير الجهاز</button>
+        <button className="btn block" onClick={async () => { await copyText(deviceReport(s, { name: m.name, ua: navigator.userAgent, app: awakeReport() })); toast('نُسخ تقرير الجهاز'); }}><I.Copy size={16} />انسخ تقرير الجهاز</button>
       </div></details>}
       <p className="muted small" style={{ margin: 0 }}>الميزان: التصفير هنا داخل التطبيق فقط، ولا يصفّر ميزان الجهاز. لا نعرف أمرًا موثّقًا لتفعيل «وضع الميزان» في الجهاز نفسه.</p>
     </div>

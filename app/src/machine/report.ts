@@ -6,8 +6,9 @@ import { classifyState } from './status';
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(1).padStart(4, '0')}`;
 const hx = (n: number) => '0x' + n.toString(16).padStart(2, '0');
 
-export function deviceReport(s: Session, extra: { name?: string; ua?: string } = {}): string {
+export function deviceReport(s: Session, extra: { name?: string; ua?: string; app?: string } = {}): string {
   const L: string[] = ['xBloom Lab — تقرير الجهاز', `الجهاز: ${extra.name || '—'}`, `المتصفح: ${extra.ua ?? '—'}`];
+  if (extra.app) L.push(extra.app);
   if (s.info) L.push(`معلومات الجهاز: ${s.info.text.join(' | ') || '—'}`);
   const cur = classifyState(s.lastState);
   L.push(`الحالة الآن: ${cur.ar}`, '', 'تسلسل الحالات (الأحدث آخرًا، حتى 60):');

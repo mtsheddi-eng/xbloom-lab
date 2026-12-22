@@ -15,6 +15,7 @@ import { ICE } from '../domain/brew';
 import { CITIES, cityOf } from '../domain/cities';
 import { strengthOf } from '../domain/strength';
 import { Stepper } from './BrewBits';
+import { chime } from '../lib/awake';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 
 function PushToggle() {
@@ -65,7 +66,7 @@ function Main() {
       <Row icon={<I.House />} tone="bl" title={d.household?.name ?? 'المنزل'} sub={d.partner ? `أنت و${d.partner.display_name}` : 'أنت لحالك · ادعُ شخص يشاركك'} to="home" />
     </div>
     <div className="sx-c">
-      <Row icon={<I.Bell />} tone="go" title="التنبيهات والذكاء" sub="تذكير التقييم وقراءة صورة الكيس" to="alerts" />
+      <Row icon={<I.Bell />} tone="go" title="التنبيهات والذكاء" sub="صوت الانتهاء، التذكير، وقراءة الكيس" to="alerts" />
       <Row icon={<I.Help />} tone="gy" title="المساعدة والخصوصية" sub="كيف يشتغل، ووين تنحفظ بياناتك" to="help" />
     </div>
     <div className="sx-c red"><button type="button" className="sx-r" onClick={async () => { if (await ask({ title: 'تسجيل الخروج؟', text: 'وصفاتك وتقييماتك محفوظة في حسابك، وترجع لك لما تدخل مرة ثانية.', yes: 'خروج' })) void d.signOut(); }}><span className="sx-i"><I.Out /></span><span className="grow"><b>تسجيل الخروج</b></span></button></div>
@@ -213,9 +214,13 @@ function OurHome() {
 }
 
 function Alerts() {
+  const d = useStore(), toast = useToast(), sound = d.prefs.doneSound !== false;
   const labOn = useLabEnabled();
   const push = import.meta.env.VITE_PUSH === '1';
   return <>
+    <div className="card stack"><label className="row between" style={{ cursor: 'pointer' }}><b>صوت لما تخلص القهوة</b><input type="checkbox" className="switch" checked={sound} onChange={e => { void d.savePrefs({ doneSound: e.target.checked }).catch(() => toast('تعذر الحفظ. جرّب مرة ثانية.', 'err')); }} /></label>
+      <p className="muted small" style={{ margin: 0 }}>نغمة هادية وقت التحضير المباشر، والتطبيق مفتوح. إذا الجوال على الصامت ممكن ما تسمعها.</p>
+      <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void chime().then(ok => { if (!ok) toast('المتصفح ما سمح بالصوت.', 'err'); })}><I.Play size={16} />اسمعها</button></div>
     <div className="card stack"><b>تذكير التقييم</b><p className="muted small" style={{ margin: 0 }}>بعد التحضير بربع ساعة تقريبًا، يطلع لك «ينتظرك» في الرئيسية عشان تقيّم كوبك.</p>{push && <PushToggle />}</div>
     <div className="card stack"><div className="row between"><b>الذكاء الاصطناعي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'شغّال' : 'غير مفعّل'}</span></div>
       <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول، ويقترح تحسين بسيط للوصفة. الباقي كله يشتغل بدونه.' : 'يحتاج مفتاح من صاحب التطبيق. كل شيء ثاني يشتغل بدونه.'}</p></div>
