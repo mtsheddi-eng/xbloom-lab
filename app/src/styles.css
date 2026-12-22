@@ -2522,7 +2522,6 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sb-end.last::after { content: ""; position: absolute; bottom: 8px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0; transition: opacity .3s; } .sb-end.h.last::after { right: 28px; } .sb-end.c.last::after { left: 28px; } .open .sb-end.last::after { opacity: .8; }
 .sb-k { position: absolute; z-index: 2; left: 50%; top: 0; width: 62px; height: 62px; margin-left: -31px; border: 0; padding: 0; border-radius: 50%; background: var(--bg); color: var(--primary); display: grid; place-items: center; box-shadow: 0 0 0 1.5px #C9A96A, 0 12px 20px -10px rgba(64,49,40,.45); touch-action: none; cursor: grab; will-change: transform; -webkit-tap-highlight-color: transparent; }
 .sb.hint .sb-k { animation: sb-nudge 1.5s .9s ease-in-out; } @keyframes sb-nudge { 0%, 100% { transform: none; } 22% { transform: translateX(15px); } 55% { transform: translateX(-15px); } 80% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .sb.hint .sb-k, .tc-bag.in > span { animation: none !important; } }
 
 .sb-w.h { left: 100%; background: radial-gradient(circle, #F39A69 0, #F8B994 24%, #FCD9C6 48%, rgba(253,232,221,.95) 66%, rgba(253,232,221,0) 78%); }
 .sb-w.c { left: 0; background: radial-gradient(circle, #5E9BD2 0, #8DBCE4 24%, #BAD8F0 48%, rgba(220,236,249,.95) 66%, rgba(220,236,249,0) 78%); }

@@ -6,14 +6,12 @@ import * as I from '../ui/icons';
 import { Weather } from '../ui/weather';
 
 export type Side = 'hot' | 'iced';
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const END = 0.86;       // letting go counts only from here on
 const FILL = 480;       // ms the card takes to fill once let go, before the page opens
 
 /** the next page opens out of the circle: a wash of its colour spreads over the screen, the page changes under it, and it clears */
 function openFrom(el: HTMLElement, side: Side, then: () => void) {
-  if (still()) { then(); return; }
   const r = el.getBoundingClientRect(), w = document.createElement('div'); w.className = `sb-open ${side}`;
   w.style.setProperty('--x', `${r.left + r.width / 2}px`); w.style.setProperty('--y', `${r.top + r.height / 2}px`); document.body.append(w); void w.offsetWidth; w.classList.add('on');
   setTimeout(() => { then(); requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('off'))); setTimeout(() => w.remove(), 700); }, 540);
@@ -27,7 +25,8 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
   useEffect(() => {
     const el = card.current!, q = <T extends HTMLElement = HTMLElement>(s: string) => el.querySelector<T>(s)!;
     const k = q<HTMLButtonElement>('.sb-k'), l = q('.sb-lane'), wh = q('.sb-w.h'), wc = q('.sb-w.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag'), sh = q('.sb-say.hot'), sc = q('.sb-say.iced'), rh = q('.sb-ring.h'), rc = q('.sb-ring.c'), kc = q('.sb-k .cup'), kh = q('.sb-k .kh'), ki = q('.sb-k .kc');
-    const calm = still(), sky = calm ? null : new Weather(q<HTMLCanvasElement>('.sb-sky'));
+    // drawn in full even when the phone asks for less motion: the owner's choice
+    const sky = new Weather(q<HTMLCanvasElement>('.sb-sky'));
     let x = 0, v = 0, w = 0, raf = 0, at = 0, m = 1, open = false, gone: { s: Side; t: number; sent: boolean } | null = null, hold: { id: number; x0: number } | null = null, side: Side | null = null;
     const pose = (n: HTMLElement, o: number, tf: string) => { n.style.opacity = o.toFixed(3); n.style.transform = tf; };
     const paint = () => {
@@ -40,8 +39,8 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       const boost = gone ? clamp((performance.now() - gone.t) / FILL) : 0;
       wh.style.transform = `scale(${ease(h) * (1 + .5 * boost)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c) * (1 + .5 * boost)})`; wc.style.opacity = String(clamp(c * 1.5));
       pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
-      if (!calm) bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
-      sky?.set(Math.abs(w) < .01 ? 0 : w, boost);
+      bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
+      sky.set(Math.abs(w) < .01 ? 0 : w, boost);
       const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; if (s) navigator.vibrate?.(12); }
     };
     const run = () => { if (!raf) { at = performance.now(); raf = requestAnimationFrame(tick); } };
@@ -50,7 +49,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
       if (!hold) { const to = gone ? (gone.s === 'hot' ? m : -m) : 0; v += ((to - x) * 210 - v * 25) * dt; x += v * dt; if (Math.abs(to - x) < .2 && Math.abs(v) < 4) { x = to; v = 0; } }
       const want = clamp(x / m, -1, 1); w += (want - w) * (1 - Math.exp(-dt * (gone ? 9 : 7))); if (Math.abs(want - w) < .003) w = want;
       paint();
-      if (gone && !gone.sent && now - gone.t > (calm ? 60 : FILL) && Math.abs(w) > .97) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
+      if (gone && !gone.sent && now - gone.t > FILL && Math.abs(w) > .97) { gone.sent = true; const s = gone.s; openFrom(k, s, () => cb.current(s)); }
       if (hold || gone || x !== 0 || w !== 0 || v !== 0) { at = now; raf = requestAnimationFrame(tick); }
     };
     const set = (o: boolean) => { if (gone) return; open = o; m = Math.max(1, l.clientWidth / 2 - 31); el.classList.toggle('open', o); el.classList.remove('hint'); k.setAttribute('aria-expanded', String(o)); run(); };
@@ -62,7 +61,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
     const up = (e: PointerEvent) => { if (!hold || e.pointerId !== hold.id) return; hold = null; if (e.type === 'pointerup' && Math.abs(x) >= m * END) go(x > 0 ? 'hot' : 'iced'); else set(false); };
     const on: [string, (e: PointerEvent) => void][] = [['pointerdown', dn], ['pointermove', mv], ['pointerup', up], ['pointercancel', up]]; on.forEach(([n, f]) => k.addEventListener(n, f as EventListener));
     paint();
-    return () => { cancelAnimationFrame(raf); sky?.stop(); on.forEach(([n, f]) => k.removeEventListener(n, f as EventListener)); };
+    return () => { cancelAnimationFrame(raf); sky.stop(); on.forEach(([n, f]) => k.removeEventListener(n, f as EventListener)); };
   }, []);
   return <div className={`tc sb${hint ? ' hint' : ''}`} ref={card}>
     <div className="sb-w h" aria-hidden /><div className="sb-w c" aria-hidden />
