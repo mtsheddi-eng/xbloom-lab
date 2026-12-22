@@ -54,8 +54,9 @@ export const machine = {
     try {
       await transport!.connect({ silent, knownId: snap.remembered?.id });
       const mem = { id: transport!.deviceId, name: transport!.name || 'XBLOOM' }; writeMem(mem);
+      if (!busyBrew) s.clear();   // before anyone sees «connected»: the last visit's weight must not flash on the new dial
       set({ status: 'connected', name: mem.name, remembered: mem, error: null }); retry = 0;
-      if (!busyBrew) { s.clear(); await s.open(); }
+      if (!busyBrew) await s.open();
       return true;
     } catch (e) { set({ status: 'off', error: silent ? null : msg(e) }); return false; }
   },

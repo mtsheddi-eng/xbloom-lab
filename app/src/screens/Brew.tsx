@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
-import { machine, useMachine } from '../machine/store';
+import { getSession, machine, useMachine } from '../machine/store';
 import { activeLot, fmtG } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
@@ -20,6 +20,18 @@ import { DirectBrew, type ConfirmResult, type PrepDone } from './Direct';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import type { Coffee } from '../lib/supabase';
+
+/** true once the machine has sent a weight since it connected (at most 1.6 s of waiting), until it disconnects */
+function useScaleUp(connected: boolean): boolean {
+  const [up, setUp] = useState(() => connected && getSession().coffeeAt >= 0);
+  useEffect(() => {
+    if (!connected) { setUp(false); return; }
+    if (getSession().coffeeAt >= 0) { setUp(true); return; }
+    const t = window.setTimeout(() => setUp(true), 1600), off = getSession().subscribe(e => { if (e.kind === 'coffee') setUp(true); });
+    return () => { window.clearTimeout(t); off(); };
+  }, [connected]);
+  return up;
+}
 
 /**
  * Brew flow without a proven xBloom link: we never fake a send.
@@ -122,11 +134,13 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   // or after a lost connection (nothing would have been brewed, so no experiment, no coffee deducted, no memory, no rating)
   const notReady = connected && !(shown?.status === 'synced_verified' || (shown?.status === 'synced_unverified' && !mismatch));
   // Bluetooth path available: the device button is the main action; the xBloom-cloud path is a quieter second button and never blocks it
-  const bleMode = m.supported && m.status === 'connected' && !invalid;
+  // the steps open together with the scale's first number (or after a moment if it stays quiet), never as an empty dial that fills in later
+  const scaleUp = useScaleUp(m.status === 'connected');
+  const bleMode = m.supported && m.status === 'connected' && !invalid && (scaleUp || !page);
   // prep page, device not connected yet: a calm «connect» card; the xBloom-app path stays one tap away (and is the only one without Bluetooth)
   const [manual, setManual] = useState(false);
   const waitDevice = page && !bleMode && m.supported && !invalid && !manual;
-  const connecting = m.status === 'connecting' || m.status === 'lost';
+  const connecting = m.status !== 'off';
   const foldEl = (
 <div className="stack" style={{ gap: 6 }}>
           <details className="fold">
@@ -149,7 +163,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         {page && <PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
-          <b>{connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
+          <b>{m.status === 'connected' ? 'نجهّز الميزان…' : connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
           <small>{connecting ? 'ثواني ويكون جاهز للتجهيز' : 'شغّل الجهاز وقرّب الجوال منه'}</small>
           {!connecting && <button type="button" className="btn primary pc-go" onClick={() => { void machine.connect(false); }}>اتصل</button>}
         </div>}

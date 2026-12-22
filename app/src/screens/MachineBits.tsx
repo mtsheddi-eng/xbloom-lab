@@ -70,7 +70,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   box?: boolean;   // the prep page's calm version: one number, the target under it, two small buttons (colour follows beans / ice)
   live?: boolean;  // false while the step is closing: nothing may auto-confirm any more
 }) {
-  useTick(400, true);
+  useTick(150, true);
   const s = getSession();
   const [zero, setZero] = useState(0);
   const v0 = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
@@ -99,7 +99,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     // the prep page's dial: a ring that fills clockwise from the top up to the target, the number in the middle, one hint under it
     const st = v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
     const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-    const hint = !hasT || v.state === 'none' ? null
+    const hint = v.state === 'none' ? <>ضع الكوب على المنصة</> : !hasT ? null
       : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · يعتمد تلقائيًا' : ''}</>
       : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
       : v.diff != null ? <>باقي <bdi dir="ltr">{Math.abs(v.diff).toFixed(1)} g</bdi></> : null;
@@ -113,14 +113,13 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
             <circle className="sd-tg" cx="92" cy="12" r="4.5" />
           </svg>
           <div className="sd-c">
-            {v.state === 'none'
-              ? <span className="sd-none">ضع الكوب على منصة الجهاز</span>
-              : <><div className="sd-v num" dir="ltr">{v.net?.toFixed(1)}<em>g</em></div>{hasT && <div className="sd-t"><span>الهدف</span> <bdi dir="ltr">{target} g</bdi></div>}</>}
+            {/* the same places from the first moment (number, target, hint, both buttons): only the number changes */}
+            <div className={`sd-v num${v.state === 'none' ? ' off' : ''}`} dir="ltr">{v.state === 'none' ? '0.0' : v.net?.toFixed(1)}<em>g</em></div>{hasT && <div className="sd-t"><span>الهدف</span> <bdi dir="ltr">{target} g</bdi></div>}
           </div>
         </div>
         {hint && <span className="sd-hint" aria-live="polite">{hint}</span>}
         <div className="sd-ctl">
-          {v.state !== 'none' && <button type="button" className="sd-z" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر</button>}
+          {<button type="button" className="sd-z" disabled={v.state === 'none'} onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر</button>}
           {onConfirm && <button type="button" className="sd-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد</button>}
         </div>
         {zero !== 0 && <button className="link-btn sd-u" onClick={() => setZero(0)}>إلغاء التصفير</button>}

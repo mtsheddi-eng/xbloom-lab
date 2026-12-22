@@ -2512,9 +2512,9 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sb-bag { position: absolute; z-index: 3; left: 22px; bottom: 86px; width: 146px; height: 150px; transform-origin: 50% 100%; }
 .tc-bag { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tc-bag > span { position: relative; display: block; line-height: 0; isolation: isolate; } .tc-bag img { width: 100%; height: 100%; display: block; pointer-events: none; }
-.tc-bag > span::after { content: ""; position: absolute; inset-inline: 8%; bottom: -5px; height: 10px; border-radius: 50%; background: rgba(64,49,40,.36); filter: blur(6px); z-index: -1; } .tc-bag.art > span::after { content: none; }
+.tc-bag > span::after { content: ""; position: absolute; inset-inline: 2%; bottom: -8px; height: 16px; background: radial-gradient(50% 50% at 50% 50%, rgba(64,49,40,.34), rgba(64,49,40,.14) 55%, rgba(64,49,40,0)); z-index: -1; pointer-events: none; } .tc-bag.art > span::after { content: none; }
 .tc-bag .wh img { border-radius: 10px; object-fit: cover; }
-.tc-bag.in > span { animation: bag-up .45s var(--ease-soft) both; } @keyframes bag-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tc-bag.in > span { animation: bag-in-soft .35s ease-out both; } @keyframes bag-in-soft { from { opacity: 0; } }
 .sb-lane { position: absolute; z-index: 6; left: 14px; right: 14px; bottom: 13px; height: 62px; touch-action: none; }
 .sb-rail { position: absolute; inset: 0; border-radius: 31px; background: rgba(255,255,255,.34); box-shadow: inset 0 0 0 1.5px rgba(201,168,97,.55), inset 0 2px 8px rgba(64,49,40,.07); clip-path: inset(0 calc(50% - 31px) round 31px); opacity: 0; transition: clip-path .42s cubic-bezier(.22,1,.36,1), opacity .18s; } .open .sb-rail { clip-path: inset(0 0 round 31px); opacity: 1; }
 .sb-end { position: absolute; top: 0; height: 62px; width: 104px; display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0 18px; font: inherit; font-size: 17px; font-weight: 500; opacity: .5; cursor: pointer; transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .3s; -webkit-tap-highlight-color: transparent; }
@@ -2532,3 +2532,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sb-open { position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0; } .sb-open.hot { background: #FBD9C7; } .sb-open.iced { background: #D8E9F8; }
 .sb-vt::view-transition-old(root), .sb-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; } .sb-vt::view-transition-new(root) { z-index: 1; clip-path: circle(0); }
 .wz-dock.leave { opacity: 0; transform: translateY(14px) translateZ(0); transition: opacity .22s var(--ease), transform .22s var(--ease); animation: none; pointer-events: none; }
+.sd-v { transition: opacity .25s; } .sd-v.off { opacity: .28; } .sd-z:disabled { opacity: .45; cursor: default; }
+.pc-conn { animation: soft-in .32s ease-out backwards; } @keyframes soft-in { from { opacity: 0; } }
