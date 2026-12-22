@@ -144,35 +144,47 @@ function CardCanvas({ p, n, onChange }: { p: Prep; n: Nudge; onChange: (n: Nudge
   return <canvas ref={ref} width={480} height={600} role="img" aria-label="الصورة بعد التوسيط. حرّكها بإصبعك" onPointerDown={e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* old browser */ } pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />;
 }
 
-/** «صورة من الرابط»: product link → the store's own photos → the picked one centred on the app's card (adjustable by hand) → «اعتمدها» */
-function LinkPhoto({ start, full, onPick }: { start: string; full: boolean; onPick: (f: File, link: string) => void }) {
-  const [open, setOpen] = useState(false), [link, setLink] = useState(start), [list, setList] = useState<string[]>([]), [at, setAt] = useState(0);
+/** What «حفظ المحصول» asks the link box for: the photo on show (it waits for one still loading). */
+type TakeLink = () => Promise<{ file: File; link: string } | null>;
+/** «صورة من الرابط»: paste a product link → the store's photo appears, centred (adjustable by hand). No separate confirm: it is saved with the coffee and takes the old photo's place. */
+function LinkPhoto({ saved, replaces, take, onFound }: { saved: string; replaces: boolean; take: { current: TakeLink | null }; onFound?: (f: File) => void }) {
+  const [open, setOpen] = useState(false), [link, setLink] = useState(''), [list, setList] = useState<string[]>([]), [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [prep, setPrep] = useState<Prep | null>(null), [n, setN] = useState<Nudge>(NO_NUDGE);
-  const seq = useRef(0);
-  const show = async (l: string[], i: number) => {
-    const me = ++seq.current; setAt(i); setBusy(true); setErr('');
-    try { const p = await prepare(await getPhoto(l[i])); if (me === seq.current) { setPrep(p); setN(NO_NUDGE); } }
-    catch (e) { if (me === seq.current) { setPrep(null); setErr(linkMessage(e)); } } finally { if (me === seq.current) setBusy(false); }
+  const seq = useRef(0), job = useRef<Promise<void> | null>(null), asked = useRef(''), now = useRef({ prep, n, link }), input = useRef<HTMLInputElement>(null);
+  now.current = { prep, n, link };
+  useEffect(() => {
+    take.current = async () => { await job.current; const c = now.current; return c.prep ? { file: new File([await finish(c.prep, c.n)], 'bag.jpg', { type: 'image/jpeg' }), link: c.link } : null; };
+    return () => { take.current = null; };
+  }, [take]);
+  const put = (p: Prep | null) => { now.current.prep = p; now.current.n = NO_NUDGE; setPrep(p); setN(NO_NUDGE); };
+  const show = async (l: string[], i: number, me: number) => {
+    setAt(i); setBusy(true); setErr('');
+    try { const p = await prepare(await getPhoto(l[i])); if (me === seq.current) { put(p); if (i === 0) onFound?.(new File([await finish(p, NO_NUDGE)], 'bag.jpg', { type: 'image/jpeg' })); } }
+    catch (e) { if (me === seq.current) { put(null); setErr(linkMessage(e)); } } finally { if (me === seq.current) setBusy(false); }
   };
-  const find = async () => {
-    const u = linkIn(link); if (!u) { setErr('الصق رابط صفحة المحصول من متجر المحمصة.'); return; }
-    setLink(u); setBusy(true); setErr(''); setPrep(null); setList([]);
-    try { const r = await findPhotos(u); setLink(r.page); setList(r.images); await show(r.images, 0); } catch (e) { setErr(linkMessage(e)); setBusy(false); }
+  const find = (text: string) => {
+    const u = linkIn(text); if (!u) { if (text.trim()) setErr('الصق رابط صفحة المحصول من متجر المحمصة.'); return; }
+    if (u === asked.current && (busy || prep)) return;
+    const me = ++seq.current; asked.current = u; setLink(u); setBusy(true); setErr(''); put(null); setList([]);
+    job.current = (async () => { try { const f = await findPhotos(u); if (me !== seq.current) return; asked.current = f.page; now.current.link = f.page; setLink(f.page); setList(f.images); await show(f.images, 0, me); } catch (e) { if (me === seq.current) { setErr(linkMessage(e)); setBusy(false); } } })();
   };
-  const take = async () => { if (!prep) return; setBusy(true); try { onPick(new File([await finish(prep, n)], 'bag.jpg', { type: 'image/jpeg' }), link); setOpen(false); setPrep(null); setList([]); } catch (e) { setErr(linkMessage(e)); } finally { setBusy(false); } };
+  const next = () => { job.current = show(list, (at + 1) % list.length, ++seq.current); };
+  const close = () => { seq.current++; asked.current = ''; job.current = null; setOpen(false); setBusy(false); setErr(''); setLink(''); setList([]); put(null); };
   const moved = n.dx !== 0 || n.dy !== 0 || n.zoom !== 1;
-  if (!open) return <button type="button" className="btn soft lkp-b" disabled={full} onClick={() => setOpen(true)}><I.LinkI size={18} />{full ? 'احذف صورة عشان تضيف من الرابط' : 'صورة من الرابط'}</button>;
+  if (!open) return <button type="button" className="btn soft lkp-b" onClick={() => { setOpen(true); setTimeout(() => input.current?.focus(), 60); }}><I.LinkI size={18} />صورة من الرابط</button>;
   return <div className="lkp">
-    <div className="lkp-r"><input dir="ltr" inputMode="url" placeholder="https://" aria-label="رابط المحصول في متجر المحمصة" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void find(); } }} />
-      <button type="button" className="btn sm primary" disabled={busy || !link.trim()} onClick={() => void find()}>جيبها</button></div>
+    <div className="lkp-r"><input ref={input} dir="ltr" inputMode="url" placeholder="الصق رابط المنتج" aria-label="رابط المحصول في متجر المحمصة" value={link}
+      onChange={e => { setLink(e.target.value); setErr(''); }} onPaste={e => { const t = e.clipboardData.getData('text'); if (linkIn(t)) { e.preventDefault(); find(t); } }} onBlur={() => { if (link.trim() && linkIn(link) !== asked.current) find(link); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); find(link); } }} />
+      <button type="button" className="icon-btn" aria-label="إلغاء الصورة من الرابط" onClick={close}><I.Close size={18} /></button></div>
+    {saved && !link && <button type="button" className="link-btn lkp-s" onClick={() => find(saved)}>استخدم الرابط المحفوظ</button>}
     {err && <div className="issue warning"><I.Alert size={18} /><span>{err}</span></div>}
+    {prep && <p className="lkp-ok"><I.Check size={15} />{replaces ? 'بتحل محل الصورة الحالية لما تحفظ المحصول' : 'بتنحفظ مع المحصول'}</p>}
     {(busy || prep) && <div className={`lkp-v${busy ? ' dim' : ''}`}>{prep && <CardCanvas p={prep} n={n} onChange={setN} />}{busy && <span className="spinner" />}</div>}
     {prep && <>
       <p className="lkp-n">{prep.small ? 'الصورة صغيرة في الموقع، ممكن ما تطلع واضحة.' : 'حرّكها بإصبعك إذا ما جت بالنص.'}</p>
       <label className="lkp-z"><span>الحجم</span><input type="range" min={0.5} max={3} step={0.02} value={n.zoom} disabled={busy} onChange={e => setN({ ...n, zoom: Number(e.target.value) })} />
         <button type="button" className="link-btn" disabled={!moved || busy} onClick={() => setN(NO_NUDGE)}>رجّعها</button></label>
-      <div className="lkp-a">{list.length > 1 && <button type="button" className="btn sm" disabled={busy} onClick={() => void show(list, (at + 1) % list.length)}>صورة ثانية <bdi dir="ltr">{at + 1}/{list.length}</bdi></button>}
-        <button type="button" className="btn sm primary" disabled={busy || full} onClick={() => void take()}><I.Check size={16} />اعتمدها</button></div></>}
+      {list.length > 1 && <div className="lkp-a"><button type="button" className="btn sm" disabled={busy} onClick={next}>صورة ثانية <bdi dir="ltr">{at + 1}/{list.length}</bdi></button></div>}</>}
   </div>;
 }
 
@@ -227,21 +239,23 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
     setSrcs(s => ({ ...s, ...Object.fromEntries(found.filter(k => keep(k === 'flavor_notes' ? 'notes' : k)).map(k => [k === 'flavor_notes' ? 'notes' : k, src])) }));
   };
   // smart lab: read the bag photo automatically as soon as it is added (fields stay editable; nothing is saved until «حفظ»)
+  const takeLink = useRef<TakeLink | null>(null);
   const photoSig = photos.map(p => p.url).join('|');
   useEffect(() => {
     if (!labOn || method !== 'photo' || !photos.length || coffee || photoSig === readFor) return;
-    setReadFor(photoSig); setReadInfo({ busy: true });
-    (async () => {
+    setReadFor(photoSig); void readBag(photos.map(p => p.file));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labOn, method, photoSig]);
+  async function readBag(files: File[]) {
+      setReadInfo({ busy: true });
       try {
-        const images = await Promise.all(photos.map(p => toBase64Jpeg(p.file)));
+        const images = await Promise.all(files.map(x => toBase64Jpeg(x)));
         const r = await lab<{ fields: CoffeeFields }>({ action: 'read_bag', images });
         const found = Object.keys(r.fields);
         fillFields(r.fields, found, 'bag', true);
         setReadInfo({ msg: found.length ? `قرأت ${found.length} معلومة من الكيس. راجعها قبل الحفظ.` : 'ما لقيت بيانات واضحة في الصورة. اكتبها تحت.' });
       } catch (e) { setReadInfo({ msg: labMessage(e), err: true }); }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [labOn, method, photoSig]);
+  }
   const applyPaste = (text: string) => {
     setPaste(text);
     const r = parseCoffee(text);
@@ -288,10 +302,14 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       const same = findSameCoffee({ name: f.name, roaster: f.roaster, country: f.country }, d.coffees.filter(x => !x.archived_at));
       if (same) { setDupOf(same as Coffee); return false; }
     }
-    const paths: string[] = [];
-    for (const p of photos) paths.push(await uploadBagPhoto(d.household.id, p.file));
+    // the photo from the link is first, in place of the one that was first (the back of the bag stays)
+    const linked = await takeLink.current?.() ?? null, room = linked ? 1 : 2;
+    const keepNow = linked ? kept.slice(1) : kept, addNow = linked && !kept.length ? photos.slice(1) : photos;
+    const link = linked && /^https?:/i.test(linked.link) ? { source_url: linked.link } : {};
+    const paths: string[] = linked ? [await uploadBagPhoto(d.household.id, linked.file)] : [];
+    for (const p of addNow.slice(0, Math.max(0, room - keepNow.length))) paths.push(await uploadBagPhoto(d.household.id, p.file));
     if (!coffee) {
-      const { data, error } = await supabase.from('coffees').insert({ household_id: d.household.id, ...payload(), photo_paths: paths }).select('id').single();
+      const { data, error } = await supabase.from('coffees').insert({ household_id: d.household.id, ...payload(), ...link, photo_paths: paths }).select('id').single();
       if (error) throw error;
       if (f.roast_date || f.bag_weight_g) {
         const { error: e2 } = await supabase.rpc('add_lot', { p_coffee_id: data.id, p_roast_date: f.roast_date || null, p_bag_weight_g: f.bag_weight_g ? Number(f.bag_weight_g) : null, p_remaining_g: null });
@@ -302,8 +320,8 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       if (onCreated) onCreated(data.id); else go(`coffee/${data.id}`);
     } else {
       const base = force ?? opened ?? coffee;
-      const removed = (opened ?? coffee).photo_paths.filter(x => !kept.includes(x));
-      const { data, error } = await supabase.from('coffees').update({ ...payload(base), photo_paths: [...paths, ...base.photo_paths.filter(x => !removed.includes(x))] })
+      const removed = (opened ?? coffee).photo_paths.filter(x => !keepNow.includes(x));
+      const { data, error } = await supabase.from('coffees').update({ ...payload(base), ...link, photo_paths: [...paths, ...base.photo_paths.filter(x => !removed.includes(x))] })
         .eq('id', coffee.id).eq('revision', base.revision).select('id');
       if (error) throw error;
       if (!data?.length) { // someone else saved first → never overwrite silently
@@ -360,7 +378,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
           </div>
           : <label className="drop"><I.Camera size={28} />صوّر الكيس أو اختر صورة<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
-          <LinkPhoto key={coffee?.id ?? 'new'} start={f.source_url} full={photos.length + kept.length >= 2} onPick={(file, link) => { setPhotos(p => [{ file, url: URL.createObjectURL(file) }, ...p]); if (link) set('source_url', link); }} />
+          <LinkPhoto key={`${coffee?.id ?? 'new'}${open}`} saved={f.source_url} replaces={photos.length + kept.length > 0} take={takeLink} onFound={coffee ? undefined : file => { if (labOn && method === 'photo' && !photos.length) void readBag([file]); }} />
           {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'أقرأ الكيس…' : readInfo.msg}</span></div>}
           {method === 'photo' && labOn && !photos.length && <div className="banner info small"><I.Sparkle size={18} /><span>صوّر الكيس ونعبّي البيانات تلقائيًا.</span></div>}
           {method === 'photo' && !labOn && <div className="banner info small"><I.Info size={18} /><span>القراءة التلقائية للكيس تأتي مع المختبر الذكي. الحين: اكتب الاسم تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}

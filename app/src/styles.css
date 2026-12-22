@@ -2472,3 +2472,6 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .lkp-r input { min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); border: 1.5px solid var(--sand); border-radius: 12px; }
 .lkp-r input:focus { outline: none; border-color: var(--primary); }
 .lkp-z { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); } .lkp-z input { flex: 1; min-width: 0; height: 32px; accent-color: var(--primary); } .lkp-z .link-btn { padding: 0; }
+.lkp-s { align-self: flex-start; padding: 0 2px; min-height: 32px; }
+.lkp-ok { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ok); }
+.lkp-r .icon-btn { flex: none; }
