@@ -32,3 +32,17 @@ describe('الترحيب بحسب الشمس (الدلم)', () => {
     expect(greetingAt(riyadh('2026-12-21T18:00:00')).sun).toBe(false);
   });
 });
+
+import { CITIES, cityOf } from './cities';
+describe('other cities', () => {
+  it('the sun reaches the east first, each on its own clock', () => {
+    const at = (k: string) => sunTimes(2026, 12, 22, cityOf(k));
+    expect(at('dammam').sunset).toBeLessThan(at('riyadh').sunset); expect(at('riyadh').sunset).toBeLessThan(at('jeddah').sunset);
+    expect(at('dubai').sunset).toBeGreaterThan(17.3); expect(at('dubai').sunset).toBeLessThan(17.8);
+  });
+  it('noon and midnight follow the city clock', () => { const t = new Date('2026-12-22T08:30:00Z'); expect(greetingAt(t, cityOf('riyadh')).word).toBe('صباح الخير'); expect(greetingAt(t, cityOf('dubai')).word).toBe('مساء الخير'); });
+  it('unknown or unset stays on the first city; keys are unique', () => { expect(cityOf(undefined).key).toBe('dilam'); expect(cityOf('x').key).toBe('dilam'); expect(new Set(CITIES.map(c => c.key)).size).toBe(CITIES.length); });
+});
+
+import { strengthOf } from './strength';
+it('ratio in words', () => { expect(strengthOf(288 / 18)).toEqual({ word: 'قوة متوازنة', ratio: 16 }); expect(strengthOf(14).word).toBe('قوة عالية'); expect(strengthOf(18).word).toBe('قوة خفيفة'); });

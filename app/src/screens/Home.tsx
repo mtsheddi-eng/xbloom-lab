@@ -16,6 +16,7 @@ import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
 import { greetingAt } from '../domain/dayPart';
+import { cityOf } from '../domain/cities';
 
 const PUSH_SNOOZE = 'xbl-push-snooze';
 
@@ -146,7 +147,7 @@ export function HomeScreen() {
   const pending = pendingMine(d, uid);
   const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
   const available = d.coffees.filter(c => !c.archived_at);
-  const gr = greetingAt();
+  const gr = greetingAt(new Date(), cityOf(d.prefs.city));
   const day = new Date().toLocaleDateString('ar', { weekday: 'long' });
 
   return (<>

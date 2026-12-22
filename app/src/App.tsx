@@ -139,7 +139,7 @@ function Shell() {
       screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
     case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
-    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen /></Suspense>; tab = 'settings'; break;
+    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }
 

@@ -163,3 +163,8 @@ export const Play = ({ size, ...rest }: P) => <svg {...base(size, { ...rest, fil
 export const Swap = mk(<><path d="M7 4 3.5 7.5 7 11" /><path d="M3.5 7.5H18a2.5 2.5 0 0 1 2.5 2.5" /><path d="M17 13l3.5 3.5L17 20" /><path d="M20.5 16.5H6A2.5 2.5 0 0 1 3.5 14" /></>);
 
 export const Flame = (p: P) => <span className="i-flame" style={{ display: 'inline-flex' }}><FlameBase {...p} /></span>;
+
+export const Help = mk(<><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" /></>);
+export const Out = mk(<><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" /><path d="M10 8l-4 4 4 4M6 12h9" /></>);
+export const User = mk(<><circle cx="12" cy="8" r="4" /><path d="M4.500 20c1.300-3.700 4.200-5.300 7.500-5.300s6.200 1.600 7.500 5.300" /></>);
+export const Lock = mk(<><rect x="5" y="11" width="14" height="9" rx="2.500" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);

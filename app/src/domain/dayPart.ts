@@ -1,11 +1,13 @@
-// Greeting by the sun, for Ad-Dilam (no network): «صباح الخير» from midnight to noon, «مساء الخير» from noon to midnight;
+import { CITIES, type City } from './cities';
+
+// Greeting by the sun, for the person's city (Ad-Dilam until they pick one; no network): «صباح الخير» from midnight to noon, «مساء الخير» from noon to midnight;
 // the icon is the sun between Fajr and sunset (Umm al-Qura: 18.5° below the horizon) and the moon otherwise.
-const LAT = 23.9921, LNG = 47.1612, TZ = 3;        // الدلم، توقيت الرياض
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 const fix = (a: number, m: number) => ((a % m) + m) % m;
 
-/** hours (Riyadh time) of Fajr and sunset on the given civil date */
-export function sunTimes(y: number, m: number, d: number): { fajr: number; sunset: number } {
+/** hours (the city's own clock) of Fajr and sunset on the given civil date */
+export function sunTimes(y: number, m: number, d: number, city: City = CITIES[0]): { fajr: number; sunset: number } {
+  const { lat: LAT, lng: LNG, tz: TZ } = city;
   const jd = Date.UTC(y, m - 1, d, 12) / 86400000 + 2440587.5;   // noon UTC of that date
   const D = jd - 2451545;
   const g = fix(357.529 + 0.98560028 * D, 360), q = fix(280.459 + 0.98564736 * D, 360);
@@ -21,9 +23,9 @@ export function sunTimes(y: number, m: number, d: number): { fajr: number; sunse
   return { fajr: mid - t(18.5), sunset: mid + t(0.833) };
 }
 
-export function greetingAt(now: Date = new Date()): { word: 'صباح الخير' | 'مساء الخير'; sun: boolean } {
-  const r = new Date(now.getTime() + TZ * 3600000);           // wall clock in Riyadh, read through the UTC getters
+export function greetingAt(now: Date = new Date(), city: City = CITIES[0]): { word: 'صباح الخير' | 'مساء الخير'; sun: boolean } {
+  const r = new Date(now.getTime() + city.tz * 3600000);           // wall clock in the city, read through the UTC getters
   const h = r.getUTCHours() + r.getUTCMinutes() / 60;
-  const { fajr, sunset } = sunTimes(r.getUTCFullYear(), r.getUTCMonth() + 1, r.getUTCDate());
+  const { fajr, sunset } = sunTimes(r.getUTCFullYear(), r.getUTCMonth() + 1, r.getUTCDate(), city);
   return { word: h < 12 ? 'صباح الخير' : 'مساء الخير', sun: h >= fajr && h < sunset };
 }
