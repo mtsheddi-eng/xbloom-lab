@@ -67,6 +67,35 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', stars, src, o
   </div>;
 }
 
+const titleIn = (d: ReturnType<typeof useStore>, items: Creation[], c: Creation): string => { const r = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined, n = r && labelOf(d, r, d.coffees.find(x => x.id === r.coffee_id)); if (n && r!.in_library !== false) return n; const w = promiseOf(c); return items.some(x => x !== c && items.indexOf(x) < items.indexOf(c) && promiseOf(x) === w) ? `${w} · ${c.name}` : w; };
+const whyOf = (c: Creation) => { if (c.key === 'lab') return c.basisAr; const h = (c.contrast?.hypothesis ?? '').split('. فرضية')[0].split('، ')[0]; return h.includes(': ') ? h.split(': ').slice(1).join(': ') : h; };
+
+/** a recipe in one short card inside «الطريقة»: a tap (or a finger that slid on to it) goes straight to the prep */
+export function WayRow({ name, p, note, tag, why, stars, busy, onPick }: { name: string; p: RecipeParams; note?: string; tag?: string; why?: string; stars?: number; busy?: boolean; onPick: () => void }) {
+  const ice = p.mode === 'iced';
+  return <button type="button" data-slide className="wo" aria-busy={busy} onClick={onPick}>
+    <span className="wo-1"><b dir="auto"><RName t={name} /></b>{busy ? <span className="spinner" /> : tag ? <small className="wo-tag">{tag}</small> : note ? <small>{note}</small> : null}</span>
+    {why && <span className="wo-w" dir="auto">{why}</span>}
+    <span className="wo-2"><em className={ice ? 'c' : 'h'}>{ice ? ICED_W : HOT_W}</em><span><bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null}</span>{stars ? <Stars n={stars} /> : null}</span>
+  </button>;
+}
+
+export const TASTES: [Goal, string][] = [['متوازنة', 'متوازنة'], ...(TASTE_TILES as [Goal, string][])];
+/** the lab inside its card on «الطريقة»: hot or cold, the taste, and one suggestion that answers every change by itself */
+export function LabQuick({ init, make, onDraft, onPick, busy }: { init: CreateDraft; make: (o: CreateDraft) => Creation[]; onDraft: (d: CreateDraft) => void; onPick: (c: Creation) => void; busy?: boolean }) {
+  const d = useStore();
+  const [draft, setDraft] = useState<CreateDraft>(init), [n, setN] = useState(0);
+  const items = useMemo(() => make(draft), /* eslint-disable-next-line react-hooks/exhaustive-deps */ [draft, d.recipes, d.versions, d.tastings]);
+  const set = (p: Partial<CreateDraft>) => { const x = { ...draft, ...p }; setDraft(x); setN(0); onDraft(x); };
+  const at = items.length ? n % items.length : 0, c = items[at], t = c && at ? tagVs(c.params, items[0].params) : null;
+  return <>
+    <ModeSwitch size="l" value={draft.mode} onChange={m => set({ mode: m })} />
+    <div className="wy-ch" role="radiogroup" aria-label="المذاق">{TASTES.map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={draft.goal === g} onClick={() => set({ goal: g })}>{l}</button>)}</div>
+    {c && <div className="wy-in" key={`${draft.mode}|${draft.goal}|${c.key}`}><WayRow name={titleIn(d, items, c)} p={c.params} why={whyOf(c) || undefined} tag={at === 0 ? TAG_AR.best : t ? TAG_AR[t] : undefined} busy={busy} onPick={() => onPick(c)} /></div>}
+    {items.length > 1 && <button type="button" className="wy-mo" onClick={() => setN(at + 1)}>{at + 1 < items.length ? 'اقتراح ثاني' : 'رجّع الأنسب لك'}</button>}
+  </>;
+}
+
 /** «ابتكر لي»: what I want in the cup on top (hot/cold, taste, amounts behind «تعديل»); the lab's suggestions follow every change at once, the best one already chosen */
 export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = true }: { init: CreateDraft; make: (o: CreateDraft) => Creation[]; onUse: (c: Creation) => void; picked?: string | null; onDraft?: (d: CreateDraft) => void; autoPick?: boolean }) {
   const d = useStore();
@@ -85,9 +114,8 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
   const set = (p: Partial<CreateDraft>) => setDraft(x => ({ ...x, ...p }));
 
   // a suggestion is called by what it promises in the cup; one that is already ours keeps its name
-  const titleOf = (c: Creation) => { const r = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined, n = r && labelOf(d, r, d.coffees.find(x => x.id === r.coffee_id)); if (n && r!.in_library !== false) return n; const w = promiseOf(c); return items.some(x => x !== c && items.indexOf(x) < items.indexOf(c) && promiseOf(x) === w) ? `${w} · ${c.name}` : w; };
+  const titleOf = (c: Creation) => titleIn(d, items, c);
   // the one line under the name: the lab's basis for its pick; for another, what its method is expected to do
-  const whyOf = (c: Creation) => { if (c.key === 'lab') return c.basisAr; const h = (c.contrast?.hypothesis ?? '').split('. فرضية')[0].split('، ')[0]; return h.includes(': ') ? h.split(': ').slice(1).join(': ') : h; };
   const STR = { '-1': 'خفيفة', '0': 'متوسطة', '1': 'قوية' } as const;
 
   return <div className="stack cr">

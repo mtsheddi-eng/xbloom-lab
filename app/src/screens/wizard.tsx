@@ -12,11 +12,11 @@ import { Thumb } from './Coffees';
 /** the owner wants the motion on for everyone, also with the system's «reduce motion» setting */
 export const reducedMotion = () => false;
 
-export const STEP_NAMES = ['المحصول', 'الطريقة', 'الوصفة', 'التجهيز', 'التحضير'] as const;
+export const STEP_NAMES = ['المحصول', 'الطريقة', 'التجهيز', 'التحضير'] as const;
 
-/** 5 thin bars (done / now / to come) and the current step's name under them */
+/** 4 thin bars (done / now / to come) and the current step's name under them */
 export function StepsBar({ n }: { n: number }) {
-  return <div className="wz-bars" role="img" aria-label={`الخطوة ${n} من 5: ${STEP_NAMES[n - 1]}`}>
+  return <div className="wz-bars" role="img" aria-label={`الخطوة ${n} من 4: ${STEP_NAMES[n - 1]}`}>
     <span className="wz-bars-r wz-nums" aria-hidden>{STEP_NAMES.map((t, i) => <span key={t} className="wz-nd-w">{i > 0 && <u className={i < n ? 'd' : ''} />}<i className={i + 1 < n ? 'd' : i + 1 === n ? 'n' : ''}>{i + 1}</i></span>)}</span>
     <small aria-hidden><b key={n}>{STEP_NAMES[n - 1]}</b></small>
   </div>;
@@ -37,10 +37,10 @@ export function WzHead({ title, n, onBack, backOff, action, bare }: { title: str
     <div className="wz-hd">
       <button type="button" className="icon-btn soft wz-back" aria-label="رجوع" disabled={backOff} onClick={onBack}><I.Back /></button>
       <StepsBar n={n} />
-      {n >= 4 ? <ConnPill /> : <span className="wz-side" aria-hidden />}
+      {n >= 3 ? <ConnPill /> : <span className="wz-side" aria-hidden />}
     </div>
     {n === 1 ? <div className="wz-ttl e" key={title}><div className="grow"><small>وش ودك تحضّر اليوم</small><h1>{title}</h1></div>{action}</div>
-      : !bare && n !== 4 && n !== 2 && <h1 className="wz-ttl" key={title}>{title}</h1>}
+      : !bare && n < 3 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }
 

@@ -1,7 +1,7 @@
 import { HOT_W, ICED_W } from '../lib/ar';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { after as tileAfter, before as tileBefore } from '../ui/tileOpen';
-import { NavBook } from '../ui/navIcons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { WayStage, type Way } from './WayStage';
+import type { WayK } from './WayIcons';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
 import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee } from '../lib/insights';
@@ -27,7 +27,7 @@ import { labelOf, nextCup } from '../lib/loop';
 import { promiseOf, starsOf } from '../domain/taste';
 import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { ORIGINAL_NAME, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
-import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
+import { CreatePanel, LabQuick, RCard, WayRow, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
 import type { Creation } from '../domain/create';
@@ -128,27 +128,26 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; params: RecipeParams } | null>(null);   // brewed exactly as shown
 
-  // ───── the wizard: المحصول ← الطريقة ← الوصفة (one of four pages) ← التجهيز ← التحضير. `saveOnly` («+ وصفة») keeps the single page ─────
-  type Step = 'cof' | 'method' | 'recipes' | 'lab' | 'own' | 'imp';
+  // ───── the wizard: المحصول ← الطريقة (its four cards hold the recipe too) ← التجهيز ← التحضير. `saveOnly` («+ وصفة») keeps the single page ─────
+  type Step = 'cof' | 'method' | 'recipes' | 'lab' | 'own';   // the last three: the full page of a way («الكل» / «المزيد» in its card)
   // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
-  const first: Step = S ? 'own' : initialWay === 'lab' && coffeeId ? 'lab' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
+  const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
-  const dir = useRef<'f' | 'b' | 'n' | 't'>('n');   // 't': out of / back into a tile of «الطريقة». 'n': the page just opened (no slide); then forward / back between steps
+  const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
   const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
-  /** a tile of «الطريقة»: its page is there at once and opens out of the tile */
-  const fromTile = useRef<Step | null>(null);
-  const pushTile = (x: Step, el: HTMLElement) => { tileBefore(el); fromTile.current = null; push(x); dir.current = 't'; };
-  useLayoutEffect(() => { if (dir.current !== 't') return; tileAfter(step === 'method' && fromTile.current ? document.querySelector<HTMLElement>(`.mt-${WAY_K[fromTile.current] ?? 'x'}`) : null); fromTile.current = null; }, [step]);
-  const pop = () => { const fold = stack.length > 1 && stack[stack.length - 2] === 'method' && !!WAY_K[step]; if (fold) { tileBefore(); fromTile.current = step; } dir.current = fold ? 't' : 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
+  const pop = () => { dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
   const openPre = (v: { id: string; params: RecipeParams }) => { dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
   const closePre = () => { dir.current = 'b'; setSheet(null); setPrepBusy(false); };
   const [prepBusy, setPrepBusy] = useState(false);
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
-  const [, setWay] = useState<'ours' | 'lab' | 'own' | 'imp' | null>(initialWay ?? null);   // the method card shown big (null: the natural one); «قهوة اليوم» without a recipe of that way opens on «ابتكر لي»
+  const [way, setWay] = useState<WayK | null>(initialWay ?? null);   // the open card of «الطريقة» (null: all four closed); «قهوة اليوم» without a recipe of that way opens on the lab
+  const [warm, setWarm] = useState(false);   // the closed cards get their content a moment after the page is in, so opening one costs nothing
+  useEffect(() => { const t = window.setTimeout(() => setWarm(true), 350); return () => window.clearTimeout(t); }, []);
+  const [going, setGoing] = useState<string | null>(null);   // the recipe being started from its card
   const wayFor = useRef(coffee);
   useEffect(() => { if (wayFor.current !== coffee) { wayFor.current = coffee; setWay(null); } }, [coffee]);   // another coffee starts again from its natural way
   const [coffeeQ, setCoffeeQ] = useState('');
@@ -537,20 +536,26 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const shownCoffees = coffeeQ.trim() ? coffees.filter(c => matches(coffeeQ, coffeeHaystack(c))) : coffees;
   const nameOf = baseName(coffeeObj?.name);
   const whoRow = coffeeObj && <div className="wz-who"><Thumb c={coffeeObj} size="xs" /><span className="grow" dir="auto"><b>{nameOf}</b>{coffeeObj.roaster ? <small> · {coffeeObj.roaster}</small> : null}</span>
-    <button type="button" className="link-btn" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button></div>;
+    <button type="button" className="link-btn" onClick={() => { walked.current = true; dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button></div>;
 
   /** the coffee as the page's title (flag, a small gold word saying what this page does, the name, «تغيير») — as on «كيف تحضّر» */
-  const coffeeHead = (eyebrow: string) => { const o = coffeeObj ? originOf(coffeeObj) : null; return coffeeObj && <div className="ph mh rk-hd">
+  const coffeeHead = (eyebrow: string, full = false) => { const o = coffeeObj ? originOf(coffeeObj) : null; return coffeeObj && <div className="ph mh rk-hd">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
-      <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}</h2></div>
-      <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
+      <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}</h2>
+        {full && (coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}</div>
+      <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button>
     </div></div>; };
 
   /** a card was chosen: a ✓ circle on it; the page moves on only when «التالي» is pressed */
   const choose = (r: Recipe) => { wantGo.current = null; setPicking(r.id); setPickKind('ours'); setChangeOpen(false); pickRecipe(r); };
   const pickedCr = useRef<Creation | null>(null);
   const chooseCreated = (c: Creation) => { wantGo.current = null; pickedCr.current = c; setPicking(c.key); setPickKind('created'); useCreated(c); };
+  /** one tap on a recipe inside «الطريقة» → the prep page */
+  const startOurs = (r: Recipe) => { if (busy) return; setGoing(r.id); choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); };
+  const startCreated = (c: Creation) => { if (busy) return; setGoing(c.key); chooseCreated(c); const id = c.existingRecipeId; wantGo.current = id && d.recipes.some(r => r.id === id && !r.archived_at) ? { kind: 'ours', id } : { kind: 'created' }; setGoTick(t => t + 1); };
+  /** a card opens; «بجهزها بنفسي» starts from the suggested recipe, and keeps what I already set there */
+  const openWay = (k: WayK | null) => { if (busy) return; wantGo.current = null; setPicking(null); if (k === 'own' && !(forceRef && !pasted && !pickId)) pickBase(() => { setForceRef(true); setPickId(null); }); if (k === 'imp' && !(pasted?.kind === 'link' || pasted?.kind === 'reply')) { setPasteTxt(''); setPasteErr(null); } setWay(k); };
   const goNext = () => {
     if (!picking || !pickKind) return;
     // a candidate that is really one of our saved recipes continues as that recipe (it is not a pasted one)
@@ -585,6 +590,16 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
   })();
 
+  const askUi = (
+      <div className="bp-ai">
+        <button type="button" className="bp-ai-t" aria-expanded={askOpen} onClick={() => setAskOpen(o => !o)}>اطلب وصفة من مساعد ذكي<I.Chevron size={16} style={{ transform: askOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }} /></button>
+        {askOpen && <div className="bp-ask">
+          <input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمساعد" aria-label="ملاحظة للمساعد" />
+          <button type="button" className="bp-mini dark" onClick={() => void copyAsk()}><I.Copy size={16} />انسخ الطلب</button>
+          <small className="muted">انسخ الطلب وأرسله لأي مساعد ذكي، ثم الصق رده في الحقل فوق. الطلب ياخذ معه المحصول والجرامات والماء {brewMode === 'iced' ? 'وتوزيع الثلج ' : ''}والمذاق والقوة، فالملاحظة للشيء الخاص بس.</small>
+        </div>}
+      </div>);
+
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */
   const importUi = (
     <div className="stack">
@@ -603,14 +618,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         {stillMissing.length > 0 && <small className="bp-note">ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. تكمله في الخطوة التالية، ما نخمّن.</small>}
         {pasted.warnings.map(w => <small key={w} className="bp-note">{WARN_AR(w)}</small>)}
       </div>}
-      <div className="bp-ai">
-        <button type="button" className="bp-ai-t" aria-expanded={askOpen} onClick={() => setAskOpen(o => !o)}>اطلب وصفة من مساعد ذكي<I.Chevron size={16} style={{ transform: askOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }} /></button>
-        {askOpen && <div className="bp-ask">
-          <input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمساعد" aria-label="ملاحظة للمساعد" />
-          <button type="button" className="bp-mini dark" onClick={() => void copyAsk()}><I.Copy size={16} />انسخ الطلب</button>
-          <small className="muted">انسخ الطلب وأرسله لأي مساعد ذكي، ثم الصق رده في الحقل فوق. الطلب ياخذ معه المحصول والجرامات والماء {brewMode === 'iced' ? 'وتوزيع الثلج ' : ''}والمذاق والقوة، فالملاحظة للشيء الخاص بس.</small>
-        </div>}
-      </div>
+      {askUi}
     </div>);
 
   /** «اصنع وصفتك بنفسك»: amounts, hot / iced (with the cold split), strength + taste, and the details of pours and grind */
@@ -672,6 +680,50 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         </div></div></div>}
   </>);
 
+  /** the four cards of «الطريقة» and what each holds. The everyday choices are here; «الكل» / «المزيد» opens the way's full page */
+  const ways = (): Way[] => {
+    const show = (k: WayK) => warm || way === k, partner = d.partner?.display_name ?? 'الطرف الآخر', top = ours.slice(0, 3), got = pasted && (pasted.kind === 'link' || pasted.kind === 'reply') ? pasted : null;
+    return [
+      { k: 'ours', title: 'وصفاتنا', sub: 'اختر من وصفاتك الجاهزة', off: !ours.length && !others.length, onOff: () => toast('ما عندكم وصفات بعد', 'info'), more: ours.length > 3 || (ours.length === 3 && others.length > 0) ? { label: 'الكل', onClick: () => push('recipes') } : undefined,
+        body: show('ours') && <>
+          {top.map(({ recipe: r, why, stars, pinned }) => { const v = d.versions.find(x => x.id === r.current_version_id); return v && <WayRow key={r.id} name={labelOf(d, r, coffeeObj)} p={v.params} stars={stars} busy={busy && going === r.id}
+            note={pinned ? 'معتمدتك' : stars ? (why === 'other' ? `تقييم ${partner}` : 'تقييمك') : 'ما جربتوها بعد'} onPick={() => startOurs(r)} />; })}
+          {!top.length && <p className="wy-p">ما عندكم وصفات لهذا المحصول بعد</p>}
+          {top.length < 3 && others.length > 0 && <button type="button" className="wy-rw dash" onClick={() => setChangeOpen(true)}><b>وصفات محاصيل أخرى</b><small className="num">{others.length}</small><I.Chevron size={17} /></button>}
+        </> },
+      { k: 'lab', title: 'معمل الابتكار', sub: 'التطبيق يبتكر لك وصفة', off: !coffeeObj, onOff: () => toast('اختر المحصول أولًا', 'info'), more: { label: 'المزيد', onClick: () => push('lab') },
+        body: coffeeObj && show('lab') && <LabQuick key={coffeeObj.id} init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; }} make={o => createFor(d, coffeeObj.id, o)} onPick={startCreated} busy={busy} /> },
+      { k: 'own', title: 'بجهزها بنفسي', sub: 'كل الخيارات على ذوقك', more: { label: 'المزيد', onClick: () => push('own') },
+        body: show('own') && <>
+          <ModeSwitch size="l" value={brewMode === 'iced' ? 'iced' : 'hot'} onChange={m => { touch('mode'); setBrewMode(m); }} />
+          <div className="bp-amounts">
+            <Stepper label="البن بالجرام" unit="g" value={doseNow} step={1} lo={SAFE.doseG.min} hi={SAFE.doseG.max} onChange={setDose} />
+            <Stepper label={iced ? 'الكوب بالملّي (ماء + ثلج)' : 'الماء بالملّي'} unit="ml" value={cupNow} step={5} lo={cupLo} hi={cupHi} onChange={setCup} />
+          </div>
+          {iced && P && !iceNeeded && <p className="wy-p ice"><bdi dir="ltr">{P.brewWaterMl} ml</bdi> ماء حار · <bdi dir="ltr">{P.iceG} g</bdi> ثلج</p>}
+          <button type="button" className="wy-rw" onClick={() => setDetailsOpen(true)}><b>الصبات والطحنة</b><small>{facts}</small><I.Chevron size={17} /></button>
+          {way === 'own' && P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
+          <Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} />
+        </> },
+      { k: 'imp', title: 'وصفة خارجية', sub: 'ألصق رابطها هنا',
+        body: show('imp') && <>
+          <div className={`wy-ln${pasteTxt.trim() ? ' has' : ''}${pasteErr ? ' err' : ''}`}>
+            <textarea rows={1} value={pasteTxt} dir={/^\s*(https?:|www\.|share)/i.test(pasteTxt) ? 'ltr' : 'rtl'} aria-label="الصق رابط الوصفة" placeholder="الصق الرابط هنا" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => void processPaste(e.target.value)} />
+            {pasteTxt.trim() ? <button type="button" aria-label="امسح" onClick={() => void processPaste('')}><I.Close size={18} /></button> : <button type="button" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={19} /></button>}
+          </div>
+          {reading ? <div className="wy-rd" role="status"><span className="spinner" />نقرأ الوصفة…</div> : pasteErr ? <p className="wy-er" role="alert">{pasteErr}</p> : got ? <>
+            <div className="wo still wy-in"><span className="wo-1"><b dir="auto">{got.title.trim() || (got.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>{got.kind === 'link' ? 'من الرابط' : 'من مساعدك'}</small></span>
+              <span className="wo-2"><em className={got.params.mode === 'iced' ? 'c' : 'h'}>{modeWord(got.params.mode)}</em>{P && <span><bdi dir="ltr">{Number.isFinite(P.doseG) ? P.doseG : '—'} g</bdi> · <bdi dir="ltr">{Number.isFinite(P.brewWaterMl) ? P.brewWaterMl : '—'} ml</bdi>{P.mode === 'iced' && !iceNeeded ? <> · ثلج <bdi dir="ltr">{P.iceG} g</bdi></> : null}</span>}</span></div>
+            {got.warnings.map(w => <p key={w} className="wy-p">{WARN_AR(w)}</p>)}
+            {iceNeeded && <button type="button" className="wy-rw" onClick={pickLab}><b>الثلج ناقص في الوصفة</b><small>كمّله من المختبر</small><I.Snow size={18} /></button>}
+            {!iceNeeded && stillMissing.length > 0 && <p className="wy-p">ناقص: {stillMissing.map(missingLabel).join('، ')}</p>}
+            {canGo ? <Cta label="التالي" busy={busy} onClick={onGo} /> : !iceNeeded ? <Cta label="أكمل الناقص" onClick={() => setDetailsOpen(true)} /> : null}
+          </> : null}
+          {!pasteTxt.trim() && askUi}
+        </> },
+    ];
+  };
+
   const sheets = (<>
     <Sheet open={importOpen} onClose={() => setImportOpen(false)} title="استيراد وصفة">{importUi}</Sheet>
 
@@ -696,7 +748,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="وصفات محاصيل أخرى">
       <div className="stack" role="radiogroup" aria-label="الوصفة" style={{ gap: 8 }}>
-        {others.map(x => { const cf = d.coffees.find(k => k.id === x.coffee_id), t = d.uid ? ratingsByUser(d, x.id)[d.uid] : undefined; return <button key={x.id} type="button" className="pick-row oth" onClick={() => choose(x)}>{cf && <Thumb c={cf} size="xs" />}<span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{cf ? baseName(cf.name) : x.title}</b><span className="small muted">{cf ? <><RName t={labelOf(d, x, cf)} /> · </> : ''}{x.mode === 'iced' ? ICED_W : HOT_W}</span></span>{t && <Stars n={starsOf(t)} size={13} />}</button>; })}
+        {others.map(x => { const cf = d.coffees.find(k => k.id === x.coffee_id), t = d.uid ? ratingsByUser(d, x.id)[d.uid] : undefined; return <button key={x.id} type="button" className="pick-row oth" onClick={() => { if (step === 'method') { setChangeOpen(false); startOurs(x); } else choose(x); }}>{cf && <Thumb c={cf} size="xs" />}<span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{cf ? baseName(cf.name) : x.title}</b><span className="small muted">{cf ? <><RName t={labelOf(d, x, cf)} /> · </> : ''}{x.mode === 'iced' ? ICED_W : HOT_W}</span></span>{t && <Stars n={starsOf(t)} size={13} />}</button>; })}
         {!others.length && <div className="wz-empty">ما فيه وصفات ثانية.</div>}
       </div>
     </Sheet>
@@ -733,8 +785,8 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── the wizard ─────
   const inPre = !!sheet && !!sheetRec && !!sheetVer && !!sheetP;
-  const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : step === 'own' ? 'بجهزها بنفسي' : 'وصفة خارجية';
-  const n = inPre ? 4 : step === 'cof' ? 1 : step === 'method' ? 2 : 3;
+  const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : 'بجهزها بنفسي';
+  const n = inPre ? 3 : step === 'cof' ? 1 : 2;
   // a shortcut that opened the wizard part-way (a recipe / «حضّرها» from home or a coffee, «ابتكر لي» from home) goes back to where it came from,
   // never through wizard steps the person did not walk through
   const enteredPre = !!(recipeId || rebrewId), enteredAt = first;
@@ -749,7 +801,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} bare={!inPre && (step === 'recipes' || step === 'lab' || ((step === 'own' || step === 'imp') && !!coffeeObj))} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="btn soft sm hd-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
+    <WzHead title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="btn soft sm hd-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
@@ -765,27 +817,11 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           <div className="wz-pad" aria-hidden />
         </>)}
 
-      {!inPre && step === 'method' && (() => {
-        const o = coffeeObj ? originOf(coffeeObj) : null;
-        const ownGo = (el: HTMLElement) => { pickBase(() => { setForceRef(true); setPickId(null); }); pushTile('own', el); };
-        return <>
-          {coffeeObj && <div className="ph mh">
-            <div className="ph-t">
-              {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
-              <div className="ph-n grow"><small>كيف ودك تحضّر</small><h2 dir="auto">{nameOf}</h2>
-                {(coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}</div>
-              <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setStack(['cof']); }}>تغيير</button>
-            </div>
-          </div>}
-          <div className="mt-grid" role="list">
-            <MethodTile k="ours" off={!ours.length} title="وصفاتنا" sub="اختر من وصفاتك الجاهزة" icon={<NavBook h={42} />} onClick={el => pushTile('recipes', el)} onOff={() => toast('ما عندكم وصفات لهذا المحصول بعد', 'info')} />
-            <MethodTile k="lab" title="معمل الابتكار" sub="التطبيق يبتكر لك وصفة" icon={<LabIc />} onClick={el => pushTile('lab', el)} />
-            <MethodTile k="own" title="بجهزها بنفسي" sub="كل الخيارات على ذوقك" icon={<span className="mt-self" aria-hidden />} onClick={ownGo} />
-            <MethodTile k="imp" title="وصفة خارجية" sub="ألصق رابطها هنا" icon={<LinkIc />} onClick={el => pushTile('imp', el)} />
-          </div>
-          <div className="wz-pad" aria-hidden />
-        </>;
-      })()}
+      {!inPre && step === 'method' && <>
+        {coffeeHead('كيف ودك تحضّر', true)}
+        <WayStage ways={ways()} open={way} onOpen={openWay} />
+        <div className="wz-pad" aria-hidden />
+      </>}
 
       {!inPre && step === 'recipes' && <>
         {coffeeHead('وصفاتنا')}
@@ -807,39 +843,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         {ownUi}
         <div className="wz-pad" aria-hidden />
       </>}
-
-      {!inPre && step === 'imp' && <>
-        {coffeeObj ? coffeeHead('وصفة خارجية') : whoRow}
-        {importUi}
-        <div className="wz-pad" aria-hidden />
-      </>}
     </div>
 
     {!inPre && (step === 'recipes' || step === 'lab') && picking && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (() => { const id = step === 'lab' ? pickedCr.current?.existingRecipeId : picking, r = id ? d.recipes.find(x => x.id === id) : undefined; return r && r.in_library !== false ? labelOf(d, r, coffeeObj) : pickedCr.current ? promiseOf(pickedCr.current) : undefined; })() : undefined} /></Dock>}
     {!inPre && step === 'own' && <Dock><Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} /></Dock>}
-    {!inPre && step === 'imp' && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <Dock>{canGo
-      ? <Cta label="التالي" busy={busy} onClick={onGo} />
-      : <Cta label="أكمل التفاصيل" onClick={() => push('own')} />}</Dock>}
     {sheets}
   </>);
-}
-
-/** the xBloom Lab logo, traced from the original artwork as one-colour vector */
-function LabIc() {
-  return <svg width="50" height="50" viewBox="0 0 888 881" fill="currentColor" fillRule="evenodd" aria-hidden><path d="M250.0 878.3C169.1 872.6 121.8 810.6 137.6 731.3C142.7 705.4 151.0 686.9 193.2 607.2C215.9 564.2 269.6 464.5 287.4 432.1C318.1 376.6 320.1 369.1 320.8 311.0C321.3 259.8 320.0 254.7 304.8 249.0C271.7 236.7 268.4 192.9 299.3 176.6C308.3 171.9 307.0 171.9 448.0 172.2L581.5 172.5L588.2 175.7C619.3 190.4 619.8 232.8 589.2 247.1C585.5 248.8 580.9 250.9 579.0 251.8C570.0 256.2 567.4 270.9 568.4 312.0C569.8 372.0 570.2 372.9 622.9 470.5C684.1 583.7 727.8 667.9 737.9 691.9C757.4 738.5 758.6 779.8 741.4 814.3C722.6 852.2 688.3 873.8 640.5 877.9C629.7 878.9 262.7 879.2 250.0 878.3ZM442.3 767.5C461.3 764.6 475.1 758.9 505.6 741.4C549.4 716.1 572.0 708.3 603.7 707.3C639.0 706.2 668.3 715.6 693.8 736.2C702.1 742.9 701.6 744.0 697.3 726.6C693.3 710.2 681.2 682.5 661.3 644.0C656.6 634.9 649.1 620.5 644.7 612.0C632.4 588.1 602.2 531.2 587.7 504.5C541.4 418.9 536.4 409.1 530.6 391.5C522.9 367.9 520.3 341.8 521.3 295.5C522.1 260.3 524.2 249.8 533.1 235.9C534.7 233.4 536.0 231.1 536.0 230.8C536.0 230.5 495.1 230.3 445.0 230.3C394.9 230.3 354.0 230.6 354.0 231.1C354.0 231.5 355.5 234.1 357.4 236.9C366.6 250.5 368.2 261.7 368.2 309.5C368.2 356.7 366.9 368.4 359.0 392.0C353.0 410.1 348.4 419.4 306.0 497.0C251.3 597.2 205.7 685.3 197.0 707.7C190.9 723.1 183.9 753.0 186.2 753.0C186.5 753.0 189.8 750.9 193.6 748.4C228.6 724.9 271.4 718.8 311.1 731.6C316.9 733.5 331.2 739.7 343.1 745.6C387.0 767.4 409.8 772.4 442.3 767.5ZM388.5 745.5C375.9 743.1 357.0 735.4 357.0 732.7C357.0 730.0 367.3 710.7 372.5 703.8C381.0 692.5 393.2 680.7 408.0 669.7C436.3 648.6 449.7 631.9 465.4 598.1C477.2 572.8 480.3 567.4 489.0 556.1C500.5 541.3 516.4 529.9 533.9 524.0L540.3 521.9L546.7 528.2C574.3 555.4 579.4 597.5 560.5 641.8C540.7 688.2 497.6 726.6 448.9 741.4C430.1 747.0 405.6 748.7 388.5 745.5ZM337.5 719.9C298.0 682.5 299.2 620.6 340.5 565.1C380.0 512.0 446.0 485.9 500.9 501.6C509.2 504.0 527.0 511.7 527.0 512.9C527.0 513.3 523.5 514.3 519.2 515.3C502.9 519.0 483.3 530.7 470.2 544.4C460.0 555.3 453.2 565.6 441.1 588.8C425.8 618.4 416.8 629.6 391.8 650.3C366.6 671.3 353.4 690.2 346.6 715.1C345.2 720.1 343.9 724.5 343.6 724.7C343.3 725.0 340.6 722.8 337.5 719.9ZM763.7 699.7C762.2 698.5 751.4 674.8 750.3 670.3C749.9 668.7 751.2 666.2 754.7 661.3C782.6 623.3 804.9 575.7 814.5 533.5C818.1 517.7 818.9 516.8 828.9 518.0C832.9 518.4 838.8 518.6 841.9 518.3C849.9 517.6 850.6 519.3 848.4 533.3C840.9 580.8 817.4 634.4 784.9 678.0C770.0 698.1 766.4 701.8 763.7 699.7ZM117.5 691.8C90.1 661.5 62.7 615.0 49.0 575.4C41.8 554.6 35.1 524.5 36.9 521.2C38.1 519.1 65.6 518.9 67.5 521.0C68.2 521.8 70.5 528.5 72.5 535.9C84.8 580.8 108.0 626.4 135.2 659.3C137.8 662.5 140.0 665.4 140.0 665.8C140.0 668.1 125.9 697.5 124.7 697.8C123.9 698.0 120.7 695.3 117.5 691.8ZM35.8 501.1C1.3 490.0 -9.2 447.0 16.4 421.4C42.6 395.3 87.3 407.1 97.2 442.9C107.1 478.8 71.6 512.5 35.8 501.1ZM823.0 499.6C797.9 492.8 782.1 466.2 788.5 441.5C798.3 404.1 845.9 392.7 872.7 421.3C888.7 438.5 889.9 462.4 875.6 481.3C863.6 497.4 842.1 504.8 823.0 499.6ZM466.8 466.4C458.0 463.7 450.0 452.8 450.0 443.5C450.0 422.9 475.4 410.9 491.2 424.0C512.2 441.4 493.1 474.5 466.8 466.4ZM425.5 399.6C411.7 393.6 408.5 374.4 419.5 363.7C436.3 347.4 463.5 366.1 454.4 387.8C449.9 398.6 436.1 404.2 425.5 399.6ZM58.0 390.9C55.5 390.4 49.7 390.1 45.0 390.2L36.5 390.5L36.2 387.4C35.3 378.6 42.9 343.7 51.2 318.1C95.1 182.5 218.8 73.5 357.7 48.0C372.5 45.3 373.0 45.5 373.0 54.1C373.0 57.3 373.5 63.4 374.1 67.5C375.6 77.2 374.7 78.2 363.8 80.5C219.3 110.1 97.0 235.6 69.9 382.0C67.9 392.6 67.7 392.8 58.0 390.9ZM815.8 389.3C814.9 388.3 813.7 384.8 813.0 381.5C801.2 321.0 771.1 255.8 733.5 209.0C681.9 144.8 602.5 96.4 523.7 81.0C516.5 79.6 515.6 78.2 517.0 69.8C517.5 66.3 518.0 60.9 518.0 57.8C518.0 53.0 518.4 51.9 520.5 50.2C522.9 48.3 523.1 48.3 533.3 50.1C650.7 71.2 758.7 157.0 811.6 271.2C829.2 309.2 845.3 361.7 846.3 384.1L846.5 389.1L833.5 389.3C826.4 389.5 819.8 389.9 818.9 390.3C818.0 390.8 816.8 390.4 815.8 389.3ZM454.3 334.0C442.8 327.0 447.8 309.0 461.2 309.0C472.4 309.0 479.0 318.9 474.3 328.7C471.0 335.6 461.2 338.3 454.3 334.0ZM430.0 110.1C401.4 100.9 385.2 72.1 392.6 43.6C399.3 17.6 425.9 -0.7 451.8 3.0C502.6 10.2 517.5 75.1 474.8 103.4C462.3 111.7 443.6 114.5 430.0 110.1Z" /></svg>;
-}
-
-/** a chain link: the «outside recipe» tile */
-function LinkIc() {
-  return <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 13.5a4.6 4.6 0 0 0 6.9.5l3-3a4.6 4.6 0 0 0-6.5-6.5l-1.7 1.7" /><path d="M14 10.5a4.6 4.6 0 0 0-6.9-.5l-3 3a4.6 4.6 0 0 0 6.5 6.5l1.7-1.7" /></svg>;
-}
-
-const WAY_K: Partial<Record<string, string>> = { recipes: 'ours', lab: 'lab', own: 'own', imp: 'imp' };   // step → its tile
-
-/** one tile of «كيف تحضّر»: a square card, same size for all four, centred: icon, title, short line; one tap goes straight to its page */
-function MethodTile({ k, title, sub, icon, off, onClick, onOff }: { k: 'ours' | 'lab' | 'own' | 'imp'; title: string; sub: string; icon: ReactNode; off?: boolean; onClick: (el: HTMLElement) => void; onOff?: () => void }) {
-  return <button type="button" role="listitem" className={`mt mt-${k}${off ? ' off' : ''}`} aria-disabled={off} onClick={e => (off ? onOff?.() : onClick(e.currentTarget))}>
-    <span className="mt-ic" aria-hidden>{icon}</span>
-    <span className="mt-tx"><b>{title}</b><small>{sub}</small></span>
-  </button>;
 }
