@@ -2447,3 +2447,16 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sd-t span { font-weight: 500; color: var(--text-2); }
 /* today's coffee: a thin gold frame, the same gold as the nav's brew ring */
 .tc { box-shadow: 0 26px 44px -28px rgba(46,35,28,.6), 0 0 0 1.5px rgba(179,133,42,.6); }
+
+/* step bar: a numbered node per step; the current one is larger and so is its number */
+.wz-bars-r.wz-nums { gap: 0; align-items: center; width: 196px; max-width: 100%; }
+.wz-nd-w { display: flex; align-items: center; flex: 0 0 auto; }
+.wz-nd-w:not(:first-child) { flex: 1 1 0; }
+.wz-nd-w u { flex: 1; height: 2px; border-radius: 1px; background: #E3D9C8; transition: background-color .45s; } .wz-nd-w u.d { background: #A9B394; }
+.wz-bars-r.wz-nums i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 500; line-height: 1; color: #6B5F54; background: #E3D9C8; transition: width .45s var(--ease), height .45s var(--ease), font-size .45s var(--ease), background-color .45s, color .45s; }
+.wz-bars-r.wz-nums i.d { background: #A9B394; color: #fff; }
+.wz-bars-r.wz-nums i.n { width: 34px; height: 34px; font-size: 17px; font-weight: 700; color: #fff; background: var(--primary); box-shadow: 0 4px 10px -3px rgba(82,96,68,.55); }
+/* «+ محصول» / «+ وصفة»: a quiet text action, not a filled button */
+.hd-add { background: transparent; font-size: 13px; padding: 0 6px; }
+.hd-add svg { width: 14px; height: 14px; }
+.btn.soft.hd-add, .btn.hd-add { background: transparent; box-shadow: none; font-size: 13px; padding: 0 6px; }
