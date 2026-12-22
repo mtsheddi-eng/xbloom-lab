@@ -1,3 +1,4 @@
+import { STAR_WORD } from '../domain/taste';
 import { HOT_W, ICED_W } from '../lib/ar';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { arError } from '../lib/errors';
@@ -186,10 +187,12 @@ export function ModeSwitch({ value, onChange, size = 'm', label = 'حار أو �
 }
 
 /** Verdict as three stars (great 3 · ok 2 · needs_work 1) — the one way ratings are drawn everywhere */
-export function Stars({ verdict, size = 13 }: { verdict: 'great' | 'ok' | 'needs_work'; size?: number }) {
-  const n = ({ great: 3, ok: 2, needs_work: 1 } as const)[verdict];
-  const label = ({ great: 'ممتازة', ok: 'جيدة', needs_work: 'تحتاج تعديل' } as const)[verdict];
-  return <span className="mw-st" role="img" aria-label={label}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
+export function Stars({ n, size = 13 }: { n: number; size?: number }) {
+  return <span className="mw-st" role="img" aria-label={`${n} من 5، ${STAR_WORD[n]}`}>{[0, 1, 2, 3, 4].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
+}
+/** five stars to tap (home, journal, the tasting sheet) */
+export function StarPick({ n = 0, size, className, onPick }: { n?: number; size: number; className: string; onPick: (n: number) => void }) {
+  return <div className={`${className} s${n}`} role="radiogroup" aria-label="التقييم">{[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={`${i} من 5، ${STAR_WORD[i]}`} className={i <= n ? 'on' : ''} onClick={() => onPick(i)}><I.Star size={size} filled={i <= n} /></button>)}</div>;
 }
 
 // ───────── one way to edit anything (coffee, recipe, experiment) ─────────

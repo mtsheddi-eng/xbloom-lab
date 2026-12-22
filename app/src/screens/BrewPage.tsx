@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavBook } from '../ui/navIcons';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
-import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
+import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
@@ -16,13 +16,15 @@ import { applyOverrides, editsFrom, hasOverrides, type Overrides } from '../doma
 import { originOf } from '../domain/origin';
 import { Flag } from '../ui/Origin';
 import { importIce, importMissing, importParams, WARN_AR, xb, xbMessage, type ImportResult } from '../lib/xbloom';
-import { ModeSwitch, Sheet, back, copyText, go, useAction, useToast } from '../ui/kit';
+import { ModeSwitch, Sheet, Stars, back, copyText, go, useAction, useToast } from '../ui/kit';
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
-import { OurRow, baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
+import { labelOf, nextCup } from '../lib/loop';
+import { promiseOf, starsOf } from '../domain/taste';
+import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { isOriginal, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, RCard, tagVs, type CreateDraft } from './Create';
 import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
@@ -31,15 +33,18 @@ import type { Creation } from '../domain/create';
 
 /** What was pasted: an xBloom share link (read from xBloom) or an assistant's reply. */
 type Pasted = { kind: 'link' | 'reply' | 'brew' | 'created'; created?: Creation; params: RecipeParams; orig: RecipeParams; title: string; url?: string; warnings: string[]; missing: string[]; format?: string;
-  parentId?: string; partial?: boolean;
+  parentId?: string; partial?: boolean; tweak?: string;   // tweak: what my last rating asked to change
   iceUnknown?: boolean; iceFrom?: 'name' | 'description' | 'reply' };   // iced source that never said its ice: we don't invent it, you choose it   // 'brew': an earlier brew's final settings («أعدها»); partial = rebuilt from what an older brew recorded
 type Start = { coffee: string; mode: 'hot' | 'iced'; pickId?: string; pasted?: Pasted } | null;
 
 /** Where an explicit entry starts: a saved recipe as written, or an earlier brew with the settings it was brewed with. */
-function startOf(d: ReturnType<typeof useStore>, recipeId?: string, rebrewId?: string): Start {
+function startOf(d: ReturnType<typeof useStore>, recipeId?: string, rebrewId?: string, next?: boolean): Start {
   if (rebrewId) {
     const f = brewFinal(d, rebrewId); if (!f) return null;
     const coffee = f.recipe.coffee_id ?? '';
+    // my last cup with the change I asked for: a trial made from its recipe
+    const nx = next && d.uid && coffee ? nextCup(d, d.uid, coffee, f.params.mode) : null;
+    if (nx && nx.brewId === rebrewId) return { coffee, mode: nx.params.mode, pasted: { kind: 'brew', title: f.recipe.title, parentId: f.recipe.id, warnings: [], missing: [], params: nx.params, orig: nx.params, tweak: nx.words } };
     // brewed exactly as the recipe is now → just that recipe (keeps its xBloom link)
     if (f.asRecipe) return { coffee, mode: f.params.mode, pickId: f.recipe.id };
     return { coffee, mode: f.params.mode, pasted: { kind: 'brew', title: f.recipe.title, parentId: f.recipe.id, warnings: [], missing: [], params: f.params, orig: f.params, ...(f.partial ? { partial: true } : {}) } };
@@ -64,27 +69,25 @@ function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: s
   const c = d.coffees.find(x => x.id === r.coffee_id);
   const o = c ? originOf(c) : null;
   const iced = r.mode === 'iced';
-  const parts = r.title.split(/\s+[—–-]\s+/);
-  const name = c ? `${baseName(c.name)}${parts.length > 1 ? ' · ' + parts.slice(1).join(' — ') : ''}` : r.title;
+  const name = c ? `${baseName(c.name)} · ${labelOf(d, r, c)}` : r.title;
   const t = d.tastings.find(x => x.brew_session_id === brewId && x.user_id === d.uid) ?? (d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined);
-  const n = t ? ({ great: 3, ok: 2, needs_work: 1 } as const)[t.verdict] : 0;
   return <button type="button" className="rr" onClick={onOpen}>
     {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
     <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b><span className="grow" /><span className="lc-so">{relTime(at)}</span></span>
       <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}
-        {n > 0 && <span className="mw-st" aria-label={VERDICT_AR[t!.verdict]}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={13} filled={i < n} /></i>)}</span>}</small></span>
+        {t && <Stars n={starsOf(t)} size={12} />}</small></span>
     <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
   </button>;
 }
 
-export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, autoConfirm, initialWay }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; autoConfirm?: boolean; initialWay?: 'lab' }) {
+export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, next, autoConfirm, initialWay }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; next?: boolean; autoConfirm?: boolean; initialWay?: 'lab' }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
   const { busy, run } = useAction();
   // an explicit recipe / earlier brew wins over memory and suggestions, and nothing earlier is applied to it
   const start0 = useRef<Start | undefined>(undefined);
-  if (start0.current === undefined) start0.current = recipeId || rebrewId ? startOf(d, recipeId, rebrewId) : null;
+  if (start0.current === undefined) start0.current = recipeId || rebrewId ? startOf(d, recipeId, rebrewId, next) : null;
   const S = start0.current;
 
   const [coffee, setCoffee] = useState<string>(() => coffeeId ?? S?.coffee ?? (saveOnly ? '' : d.uid ? suggestCoffee(d, d.uid, d.prefs, launchRot)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? '');
@@ -308,7 +311,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // name: given by itself (an experiment); typed only when creating a recipe from «وصفاتنا ← + وصفة»
   const autoName = (() => {
     const cf = baseName(coffeeObj?.name) || 'وصفة';
-    const base = kind === 'ours' ? (oursRec?.title ?? cf) : kind === 'pasted' ? (pasted?.title.trim() || `${cf} — ${pasted?.kind === 'link' ? 'من رابط' : 'من مساعد'}`) : `${cf} — ${tuneWords || 'مقترحة'}`;
+    const base = !saveOnly && (kind === 'ours' || pasted?.kind === 'brew') ? `${cf} — معدّلة` : kind === 'ours' ? (oursRec?.title ?? cf) : kind === 'pasted' ? (pasted?.title.trim() || `${cf} — ${pasted?.kind === 'link' ? 'من رابط' : 'من مساعد'}`) : `${cf} — ${tuneWords || 'مقترحة'}`;
     const t = kind !== 'ref' && tuneWords ? `${base} — ${tuneWords}` : base;
     return P?.mode === 'iced' && !/بارد/.test(t) ? `${t} · بارد` : t;
   })();
@@ -431,7 +434,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       : kind === 'ours' && oursRec
         ? { source_type: 'fork', parent_recipe_id: oursRec.id, source_label: 'معدّلة', explanation: `معدّلة من «${oursRec.title}»: ${[tuneWords, edited ? 'تعديل يدوي' : ''].filter(Boolean).join(' + ')}` }
         : pasted!.kind === 'created' && pasted!.created ? { source_type: 'manual', parent_recipe_id: null, source_label: 'مبتكرة', explanation: [pasted!.created.basisAr, ...pasted!.created.reasons, ...pasted!.created.derived].join('\n') }
-        : pasted!.kind === 'brew' ? { source_type: 'fork', parent_recipe_id: pasted!.parentId, source_label: 'إعادة تجربة', explanation: `إعادة تجربة من «${pasted!.title}»` }
+        : pasted!.kind === 'brew' ? { source_type: 'fork', parent_recipe_id: pasted!.parentId, source_label: pasted!.tweak ? 'معدّلة' : 'إعادة تجربة', explanation: pasted!.tweak ? `حسب تقييمك لآخر كوب: ${pasted!.tweak}` : `إعادة تجربة من «${pasted!.title}»` }
         : { source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text',
             // in the library (from «+ وصفة») a link is kept once; an experiment only remembers where it came from
             ...(pasted!.kind === 'link' && pasted!.url ? { source_url: pasted!.url, source_label: 'xBloom', ...(saveOnly ? { source_url_norm: normalizeUrl(pasted!.url) } : {}) } : {}) };
@@ -457,7 +460,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const autoDone = useRef(!(autoConfirm || S || recipeId || rebrewId));
   useEffect(() => {
     if (autoDone.current) { if (booting) setBooting(false); return; }
-    if (d.loaded && !d.fromCache && !S && !startOf(d, recipeId, rebrewId)) { autoDone.current = true; setBooting(false); return; }
+    if (d.loaded && !d.fromCache && !S && !startOf(d, recipeId, rebrewId, next)) { autoDone.current = true; setBooting(false); return; }
     if (!P || busy || sheet) return;
     if (pasted?.partial || !canGo) { autoDone.current = true; setBooting(false); return; }
     if (kind === 'ref') return;   // the brew's recipe isn't on screen yet
@@ -467,7 +470,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const lateStart = useRef(!S && !!(recipeId || rebrewId));
   useEffect(() => {
     if (!lateStart.current) return;
-    const st = startOf(d, recipeId, rebrewId); if (!st) return;
+    const st = startOf(d, recipeId, rebrewId, next); if (!st) return;
     lateStart.current = false; touched.current = new Set(ALL); baseTouched.current = true; interacted.current = true;
     setCoffee(st.coffee); setBrewMode(st.mode); setPickId(st.pickId ?? null); setPasted(st.pasted ?? null); setForceRef(false); setOv(null);
     setDoseUser(null); setCupUser(null); setIceShareUser(null); setStrength(0); setGoal('متوازنة');
@@ -506,10 +509,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     : kind === 'pasted' && !iceLab && iceShareUser == null && pasted?.iceFrom === 'name' ? 'ثلج · من اسم الوصفة'
     : kind === 'pasted' && !iceLab && iceShareUser == null && pasted?.iceFrom === 'description' ? 'ثلج · من وصف الوصفة'
     : 'ثلج';
-  const shortTitle = (t: string) => {   // «شلشلي — متوازنة» under «وصفات شلشلي ضحى» reads «متوازنة»; a name that does not start with the coffee's is shown as written
-    const m = t.match(/^(.+?)\s[—–-]\s(.+)$/), cn = baseName(coffeeObj?.name), a = m?.[1].trim() ?? '';
-    return m && a.length > 1 && cn && (a === cn || cn.startsWith(a) || a.startsWith(cn)) ? m[2].trim() : t;
-  };
   const baseMode = kind === 'ours' ? oursV?.params.mode : kind === 'pasted' ? pasted?.params.mode : undefined;
   const modeChanged = !!baseMode && !!P && baseMode !== P.mode;
   const modified = !saveOnly && (customized || modeChanged);
@@ -574,11 +573,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (!list.length) return <div className="wz-empty">{ours.length ? 'ما فيه وصفات بهذا النوع. جرّب «الكل».' : 'ما عندكم وصفات لهذا المحصول بعد. ابتكر وصفة أو استورد وصفة.'}</div>;
     const base = d.versions.find(x => x.id === list[0]?.recipe.current_version_id)?.params;
     const partner = d.partner?.display_name ?? 'الطرف الآخر';
-    return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
-      const rated = /^قيّمتها|^جرّبها/.test(why);
-      const w = why.startsWith('جرّبها الطرف الآخر: ') ? `${partner} قيّمتها ${why.split(': ')[1]}` : why === 'لم تُجرّب بعد' ? 'ما جربتوها بعد' : why;
-      return <RCard key={r.id} i={i} name={shortTitle(r.title)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)}
-        why={w} whyKind={rated ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} orig={isOriginal(r)} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
+    return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why, stars, pinned }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
+      const w = stars ? (why === 'other' ? `${partner} قيّمتها` : pinned ? 'معتمدتك، تقييمك' : 'تقييمك') : pinned ? 'معتمدتك' : 'ما جربتوها بعد';
+      return <RCard key={r.id} i={i} name={labelOf(d, r, coffeeObj)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)} stars={stars}
+        why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} orig={isOriginal(r)} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
   })();
 
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */
@@ -692,7 +690,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
     <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="وصفات محاصيل أخرى">
       <div className="stack" role="radiogroup" aria-label="الوصفة" style={{ gap: 8 }}>
-        {others.map(x => <OurRow key={x.id} r={x} withCoffee on={false} onPick={() => choose(x)} />)}
+        {others.map(x => { const cf = d.coffees.find(k => k.id === x.coffee_id), t = d.uid ? ratingsByUser(d, x.id)[d.uid] : undefined; return <button key={x.id} type="button" className="pick-row oth" onClick={() => choose(x)}>{cf && <Thumb c={cf} size="xs" />}<span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" dir="auto">{cf ? baseName(cf.name) : x.title}</b><span className="small muted">{cf ? `${labelOf(d, x, cf)} · ` : ''}{x.mode === 'iced' ? ICED_W : HOT_W}</span></span>{t && <Stars n={starsOf(t)} size={13} />}</button>; })}
         {!others.length && <div className="wz-empty">ما فيه وصفات ثانية.</div>}
       </div>
     </Sheet>
@@ -811,7 +809,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
     </div>
 
-    {!inPre && (step === 'recipes' || step === 'lab') && picking && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (step === 'lab' ? (pickedCr.current ? (pickedCr.current.key === 'lab' ? (() => { const r = d.recipes.find(x => x.id === pickedCr.current?.existingRecipeId); return r ? shortTitle(r.title) : 'مقترحة من المختبر'; })() : pickedCr.current.name) : undefined) : shortTitle(ours.find(x => x.recipe.id === picking)?.recipe.title ?? '')) : undefined} /></Dock>}
+    {!inPre && (step === 'recipes' || step === 'lab') && picking && <Dock><Cta label="التالي" disabled={!picking} onClick={goNext} sub={picking ? (() => { const id = step === 'lab' ? pickedCr.current?.existingRecipeId : picking, r = id ? d.recipes.find(x => x.id === id) : undefined; return r && r.in_library !== false ? labelOf(d, r, coffeeObj) : pickedCr.current ? promiseOf(pickedCr.current) : undefined; })() : undefined} /></Dock>}
     {!inPre && step === 'own' && <Dock><Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} /></Dock>}
     {!inPre && step === 'imp' && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <Dock>{canGo
       ? <Cta label="التالي" busy={busy} onClick={onGo} />

@@ -13,7 +13,8 @@ import { isOriginal, sourceOf, sourceWord } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 import { Stepper, TASTE_TILES } from './BrewBits';
 import { ModeSwitch, Stars } from '../ui/kit';
-import { VERDICT_AR } from '../lib/insights';
+import { labelOf } from '../lib/loop';
+import { promiseOf } from '../domain/taste';
 
 export type CreateDraft = { mode: 'hot' | 'iced'; doseG: number; goal: Goal; strength: -1 | 0 | 1; cupMl?: number; iceShare?: number };
 
@@ -48,13 +49,8 @@ export function tagVs(p: RecipeParams, base: RecipeParams | undefined): TagK | n
 const poursWord = (n: number) => arCount(n, POURS);
 
 /** one recipe card, the same on «وصفاتنا» and «ابتكر لي»: name (+ ✓ when chosen) and hot/cold, a small word on the corner, why, and the numbers with ⓘ */
-function RateWhy({ why, kind }: { why: string; kind: string }) {
-  const hit = (Object.entries(VERDICT_AR) as ['great' | 'ok' | 'needs_work', string][]).find(([, w]) => kind === 'rate' && why.endsWith(w));
-  if (!hit) return <span dir="auto">{why}</span>;
-  return <><span dir="auto">{why.slice(0, why.length - hit[1].length).trim()}</span><Stars verdict={hit[0]} /></>;
-}
-export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, onPick, onInfo, infoOpen, i = 0, children }: {
-  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; src?: string; orig?: boolean;
+export function RCard({ name, p, sel, tag, why, whyKind = 'plain', stars, src, orig, onPick, onInfo, infoOpen, i = 0, children }: {
+  name: string; p: RecipeParams; sel: boolean; tag?: TagK | null; why?: string; whyKind?: 'rate' | 'plain' | 'muted'; stars?: number; src?: string; orig?: boolean;
   onPick: () => void; onInfo: () => void; infoOpen?: boolean; i?: number; children?: ReactNode;
 }) {
   const ice = p.mode === 'iced';
@@ -64,7 +60,7 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', src, orig, on
       {orig && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}<span className="grow" />
       {src ? <span className="lc-so">{src}</span> : null}
       {tag && <i className={`rk-tag t-${tag}`}>{tag === 'best' && <I.Star size={11} filled />}{TAG_AR[tag]}</i>}</div>
-    {why && <div className={`rk-why ${whyKind}`}><RateWhy why={why} kind={whyKind} /></div>}
+    {why && <div className={`rk-why ${whyKind}`}><span dir="auto">{why}</span>{stars ? <Stars n={stars} /> : null}</div>}
     <div className="rk-n"><span><em className={`rk-m ${ice ? 'c' : 'h'}`}>{ice ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{p.doseG} g</bdi> · <bdi dir="ltr">{p.brewWaterMl} ml</bdi>{ice ? <> · ثلج <bdi dir="ltr">{p.iceG} g</bdi></> : null} · {poursWord(p.pours.length)}</span>
       <button type="button" className={`rk-i${infoOpen ? ' on' : ''}`} aria-label="تفاصيل الوصفة" aria-expanded={infoOpen} onClick={e => { e.stopPropagation(); onInfo(); }}><I.Info size={19} /></button></div>
     {children}
@@ -88,10 +84,8 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
   const cupNow = draft.cupMl ?? (top ? (iced ? cupMl(top.params) : top.params.brewWaterMl) : Math.round(draft.doseG * 16));
   const set = (p: Partial<CreateDraft>) => setDraft(x => ({ ...x, ...p }));
 
-  const titleOf = (c: Creation) => {
-    if (c.key === 'lab') { const r = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined; const m = r?.title.match(/^(.+?)\s[—–-]\s(.+)$/); return r ? (m ? m[2].trim() : r.title) : 'مقترحة من المختبر'; }
-    return c.name;
-  };
+  // a suggestion is called by what it promises in the cup; one that is already ours keeps its name
+  const titleOf = (c: Creation) => { const r = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined, n = r && labelOf(d, r, d.coffees.find(x => x.id === r.coffee_id)); if (n && r!.in_library !== false) return n; const w = promiseOf(c); return items.some(x => x !== c && items.indexOf(x) < items.indexOf(c) && promiseOf(x) === w) ? `${w} · ${c.name}` : w; };
   // the one line under the name: the lab's basis for its pick; for another, what its method is expected to do
   const whyOf = (c: Creation) => { if (c.key === 'lab') return c.basisAr; const h = (c.contrast?.hypothesis ?? '').split('. فرضية')[0].split('، ')[0]; return h.includes(': ') ? h.split(': ').slice(1).join(': ') : h; };
   const STR = { '-1': 'خفيفة', '0': 'متوسطة', '1': 'قوية' } as const;
@@ -121,11 +115,11 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
       <div className="rk-list" role="radiogroup" aria-label="الوصفة" key={`${draft.mode}|${draft.doseG}|${draft.cupMl ?? ''}|${draft.strength}|${draft.goal}`}>
         {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const sel = picked === id;
           const ex = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined;
-          return <RCard key={id} i={ci} name={titleOf(c)} p={p} sel={sel} tag={ci === 0 ? 'best' : tagVs(p, top?.params)} why={whyOf(c) || undefined}
+          return <RCard key={id} i={ci} name={titleOf(c)} p={p} sel={sel} tag={ci === 0 ? 'best' : ex ? tagVs(p, top?.params) : null} why={whyOf(c) || undefined}
             src={ex ? sourceWord(sourceOf(ex, rid => d.recipes.find(x => x.id === rid))) : undefined} orig={ex ? isOriginal(ex) : undefined}
             onPick={() => onUse(c)} onInfo={() => setMore(m => m === id ? null : id)} infoOpen={more === id}>
             {more === id && <div className="stack small cr-detail" onClick={e => e.stopPropagation()}>
-              <div className="cr-c3">{facts(c)}</div>
+              <div className="cr-c3">{lab ? '' : `${c.name} · `}{facts(c)}</div>
               {lab && c.reasons.filter(r => r !== c.basisAr && r !== c.aim).length > 0 && <ul className="cr-why">{c.reasons.filter(r => r !== c.basisAr && r !== c.aim).slice(0, 2).map(r => <li key={r}>{r}</li>)}</ul>}
               {!lab && c.contrast?.points.length ? <div>الفرق: {c.contrast.points.slice(0, 3).join('، ')}</div> : null}
               <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k}><bdi dir="ltr" className="num">{x.volumeMl} ml · {x.temperatureC}°</bdi> · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? <> · انتظار <bdi dir="ltr">{x.pauseAfterS}</bdi>ث</> : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>

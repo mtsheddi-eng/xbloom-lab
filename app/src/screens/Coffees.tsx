@@ -1,8 +1,9 @@
+import { HOT_W, ICED_W } from '../lib/ar';
 import { processAr } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { rankRecipesForCoffee, relTime } from '../lib/insights';
+import { approved, rankRecipesForCoffee, ratingsByUser, relTime } from '../lib/insights';
 import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
 import { linkIn } from '../lib/linkIn';
 import { draw, finish, NO_NUDGE, prepare, type Nudge, type Prep } from '../lib/bagStudio';
@@ -10,12 +11,15 @@ import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
-import { Empty, Field, Sheet, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
+import { Empty, Field, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
 import * as I from '../ui/icons';
 import { Flag, OriginLine } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { coffeeHaystack, matches } from '../domain/search';
-import { RecipeCard, baseName } from './Recipes';
+import { CoffeeGroup } from './Recipes';
+import { Journey } from './Journey';
+import { journey, labelOf, nextCup } from '../lib/loop';
+import { baseName, starsOf } from '../domain/taste';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
   const url = useSignedUrl(c?.photo_paths?.[0]);
@@ -434,8 +438,11 @@ export function CoffeeDetail({ id }: { id: string }) {
   const { run } = useAction();
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
-  const bestR = ranked.find(x => x.recipe.current_version_id);
-  const best = bestR ? { recipe: bestR.recipe, version: d.versions.find(v => v.id === bestR.recipe.current_version_id) } : null;
+  const mode = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
+  // mine for this coffee: the way I last had it, else the other way
+  const mine = d.uid ? approved(d, d.uid, c.id, mode) ?? approved(d, d.uid, c.id, mode === 'iced' ? 'hot' : 'iced') : null;
+  const next = d.uid ? nextCup(d, d.uid, c.id, mode) : null;
+  const mineBy = mine && d.uid ? ratingsByUser(d, mine.id)[d.uid] : undefined;
 
   return (<>
     <ItemBar onBack={() => back('coffees')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
@@ -457,12 +464,18 @@ export function CoffeeDetail({ id }: { id: string }) {
       </details>
     </div>
 
-    <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>
-    <p className="small muted center" style={{ margin: '6px 0 0' }}>{d.prefs.lastBrew?.[c.id] ? 'بآخر اختياراتك لهذا المحصول' : best ? <>بوصفة «{best.recipe.title.split(/\s+[—–-]\s+/).slice(-1)[0]}» · {bestR!.why}</> : 'ما عندكم وصفة له بعد: نجهّز لك وصفة مقترحة وتحضّرها مباشرة.'}</p>
+    {d.uid && <Journey steps={journey(d, d.uid, c.id)} />}
+    {mine ? <div className="appr">
+        <small>معتمدتك</small>
+        <button type="button" className="appr-t" onClick={() => go(`recipe/${mine.id}`)}><b dir="auto">{labelOf(d, mine, c)}</b><em className={mine.mode === 'iced' ? 'c' : 'h'}>{mine.mode === 'iced' ? ICED_W : HOT_W}</em><span className="grow" />{mineBy && <Stars n={starsOf(mineBy)} size={16} />}</button>
+        <button className="btn primary big block" onClick={() => go(`brew?recipe=${mine.id}`)}><I.Dripper size={22} />حضّرها</button></div>
+      : <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}><I.Dripper size={22} />حضّر</button>}
+    {next && <button type="button" className="nx-row" onClick={() => go(`brew?next=${next.brewId}&go=1`)}><span className="grow"><small>آخر كوب بتعديلك</small><b>{next.words}</b></span><span className="nx-go">حضّرها<I.Chevron size={14} /></span></button>}
+    {!mine && !next && ranked.length === 0 && <p className="small muted center" style={{ margin: '6px 0 0' }}>ما عندكم وصفة له بعد: نجهّز لك وصفة وتحضّرها مباشرة.</p>}
 
     <div className="section-t">الوصفات <button className="btn soft sm hd-add" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
     {ranked.length === 0 ? <div className="card flat muted small">ما فيه وصفات لهذا المحصول بعد.</div>
-      : ranked.map(({ recipe }) => <RecipeCard key={recipe.id} r={recipe} />)}
+      : <CoffeeGroup plain c={c} rs={ranked.map(x => x.recipe)} />}
 
     <MenuSheet open={menu} onClose={() => setMenu(false)} items={[
       { icon: <I.Plus />, label: 'وصفة جديدة لهالمحصول', onClick: () => go(`recipes/new?coffee=${c.id}`) },

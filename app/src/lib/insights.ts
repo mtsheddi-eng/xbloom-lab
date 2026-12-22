@@ -1,10 +1,12 @@
 // Code-only recommendations (no AI): suggested coffee, last success, ratings per person.
 import type { Data, Prefs } from './store';
 import type { Brew, Coffee, Lot, Recipe, Tasting } from './supabase';
+import { LIKED, starsOf } from '../domain/taste';
 
-export const VERDICT_AR = { great: 'ممتازة', ok: 'جيدة', needs_work: 'تحتاج تعديل' } as const;
-export const VERDICT_SCORE = { great: 3, ok: 2, needs_work: 1 } as const;
-export const DESCRIPTORS = ['حلوة', 'حامضة بزيادة', 'مرّة', 'جفاف', 'خفيفة', 'ثقيلة', 'نكهات ضعيفة', 'متوازنة', 'واضحة'];
+
+/** a changed recipe that beat the one it came from lives inside it: a hidden tag says where, and its cups count there */
+export const IN_TAG = '·in:';
+export const rootId = (r: Pick<Recipe, 'id' | 'tags'>) => r.tags?.find(t => t.startsWith(IN_TAG))?.slice(IN_TAG.length) ?? r.id;
 
 export const daysSince = (iso: string | null | undefined) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
 
@@ -23,18 +25,19 @@ export function lotLabel(l: Lot | undefined): string {
 }
 export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
 
-export function brewsForRecipe(d: Pick<Data, 'brews'>, recipeId: string): Brew[] {
-  return d.brews.filter(b => b.recipe_id === recipeId && b.status === 'brewed');
+export function brewsForRecipe(d: Pick<Data, 'brews'> & Partial<Pick<Data, 'recipes'>>, recipeId: string): Brew[] {
+  const inside = new Set((d.recipes ?? []).filter(r => r.id !== recipeId && rootId(r) === recipeId).map(r => r.id));
+  return d.brews.filter(b => (b.recipe_id === recipeId || inside.has(b.recipe_id)) && b.status === 'brewed');
 }
 /** Latest tasting per user for a recipe — shown separately, never averaged. */
-export function ratingsByUser(d: Pick<Data, 'brews' | 'tastings'>, recipeId: string): Record<string, Tasting> {
+export function ratingsByUser(d: Pick<Data, 'brews' | 'tastings'> & Partial<Pick<Data, 'recipes'>>, recipeId: string): Record<string, Tasting> {
   const ids = new Set(brewsForRecipe(d, recipeId).map(b => b.id));
   const out: Record<string, Tasting> = {};
   for (const t of [...d.tastings].sort((a, b) => a.created_at.localeCompare(b.created_at)))
     if (ids.has(t.brew_session_id)) out[t.user_id] = t;
   return out;
 }
-export const isSuccess = (t?: Tasting) => !!t && (t.verdict === 'great' || (t.stars ?? 0) >= 4);
+export const isSuccess = (t?: Tasting) => !!t && starsOf(t) >= LIKED;
 
 /** The last recipe that worked for *me* (my own tasting), for one-tap re-brew without AI. */
 export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew; tasting: Tasting } | null {
@@ -47,19 +50,26 @@ export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew;
   return null;
 }
 
-/** Best recipe for a coffee for me: my best-rated, then partner's, then newest. */
-export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): { recipe: Recipe; why: string }[] {
+export interface Ranked { recipe: Recipe; why: string; stars?: number; pinned?: boolean }
+/** Recipes of a coffee in my order: the one I pinned, then my own stars, then the other's, then newest. One never tried stands between «ينقصها شيء» and «زينة». */
+export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): Ranked[] {
   const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at && r.in_library !== false);
   return rs.map(r => {
-    const by = ratingsByUser(d, r.id);
+    const by = ratingsByUser(d, r.id), pinned = isPinned(d, uid, r.id);
     const mine = by[uid]; const other = Object.entries(by).find(([u]) => u !== uid)?.[1];
-    const score = (mine ? VERDICT_SCORE[mine.verdict] * 10 : 0) + (other ? VERDICT_SCORE[other.verdict] * 3 : 0) + (r.created_by === uid ? 1 : 0) + (mode && r.mode === mode ? 2 : 0);
-    const why = mine ? `قيّمتها ${VERDICT_AR[mine.verdict]}` : other ? `جرّبها الطرف الآخر: ${VERDICT_AR[other.verdict]}` : 'لم تُجرّب بعد';
-    return { recipe: r, why, score };
+    const score = (pinned ? 1000 : 0) + (mine ? starsOf(mine) : 2.5) * 30 + (other ? (starsOf(other) - 2.5) * 6 : 0) + (r.created_by === uid ? 1 : 0) + (mode && r.mode === mode ? 2 : 0);
+    const t = mine ?? other;
+    return { recipe: r, why: mine ? 'تقييمك' : other ? 'other' : '', score, ...(t ? { stars: starsOf(t) } : {}), ...(pinned ? { pinned } : {}) };
   }).sort((a, b) => b.score - a.score || b.recipe.updated_at.localeCompare(a.recipe.updated_at));
 }
+export const isPinned = (d: Pick<Data, 'favorites'>, uid: string | null | undefined, recipeId: string) => d.favorites.some(f => f.recipe_id === recipeId && f.user_id === uid);
+/** «معتمدتي» for a coffee, hot or iced: the one I pinned, else my best with four stars or more; null while nothing earned it */
+export function approved(d: Data, uid: string, coffeeId: string, mode: 'hot' | 'iced'): Recipe | null {
+  const top = rankRecipesForCoffee(d, uid, coffeeId).find(x => (x.recipe.mode ?? 'hot') === mode && x.recipe.current_version_id);
+  if (!top) return null;
+  return top.pinned || isSuccess(ratingsByUser(d, top.recipe.id)[uid]) ? top.recipe : null;
+}
 
-/** Today's coffee from actual stock + my own ratings (never from country of origin). */
 /** Counts app launches (per device): the home suggestion rotates among the good candidates each time the app is opened. */
 export const launchRot: number = (() => { try { const n = (Number(localStorage.getItem('xbl-launch')) || 0) + 1; localStorage.setItem('xbl-launch', String(n)); return n; } catch { return 0; } })();
 
@@ -72,14 +82,14 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
     const recipeIds = new Set(d.recipes.filter(r => r.coffee_id === c.id).map(r => r.id));
     const brewIds = new Set(d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').map(b => b.id));
     const mine = d.tastings.filter(t => t.user_id === uid && brewIds.has(t.brew_session_id));
-    const avg = mine.length ? mine.reduce((s, t) => s + VERDICT_SCORE[t.verdict], 0) / mine.length : null;
+    const avg = mine.length ? mine.reduce((s, t) => s + starsOf(t), 0) / mine.length : null;
     const age = lot ? daysSince(lot.roast_date) : null;
     const fresh = age == null ? 0 : age < 5 ? -1 : age <= 35 ? 1 : age <= 60 ? 0 : -1;
     const lastBrew = d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const restDays = daysSince(lastBrew?.created_at) ?? 99;
-    const score = (avg ?? 1.8) * 2 + fresh + Math.min(restDays, 3) * 0.3;
+    const score = (avg ?? 3) * 1.2 + fresh + Math.min(restDays, 3) * 0.3;
     const reasons: string[] = [];
-    if (avg != null && avg >= 2.5) reasons.push('أعجبتك في تجاربك السابقة');
+    if (avg != null && avg >= LIKED) reasons.push('أعجبتك في تجاربك السابقة');
     else if (avg == null) reasons.push('ما جرّبته بعد');
     if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
     if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
@@ -108,7 +118,7 @@ export function brewTarget(d: Data, uid: string, coffeeId: string, mode?: 'hot' 
 
 /** How a recipe sits with the two of us, in one short phrase (from each person's latest tasting). */
 export type Shared = 'both' | 'me' | 'partner' | 'fix' | 'untried' | 'mixed';
-export function sharedTaste(d: Pick<Data, 'brews' | 'tastings'>, recipeId: string, uid: string, partnerId?: string | null): Shared {
+export function sharedTaste(d: Pick<Data, 'brews' | 'tastings'> & Partial<Pick<Data, 'recipes'>>, recipeId: string, uid: string, partnerId?: string | null): Shared {
   const by = ratingsByUser(d, recipeId);
   const me = by[uid], pa = partnerId ? by[partnerId] : undefined;
   if (!me && !pa) return 'untried';

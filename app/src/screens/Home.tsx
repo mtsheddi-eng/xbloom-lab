@@ -1,14 +1,16 @@
 import { HOT_W, ICED_W } from '../lib/ar';
 import { kashida } from '../ui/kashida';
-import { isOriginal } from '../domain/source';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { launchRot, rankRecipesForCoffee, relTime, suggestCoffee, VERDICT_AR } from '../lib/insights';
-import { Avatar, ModeSwitch, Sheet, go, useToast } from '../ui/kit';
+import { approved, launchRot, rankRecipesForCoffee, relTime, suggestCoffee } from '../lib/insights';
+import { Avatar, ModeSwitch, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
-import { PendingBrewCard, TastingSheet } from './Brew';
-import { baseName } from './Recipes';
+import { PendingBrewCard } from './Brew';
+import { TastingSheet } from './Rate';
+import { BagFrame } from './Coffees';
+import { baseName, STAR_WORD, starsOf } from '../domain/taste';
+import { labelOf, nextCup } from '../lib/loop';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { useSignedUrl } from '../lib/photos';
@@ -50,15 +52,14 @@ function PushPrompt() {
     <button className="row-x" aria-label="لاحقًا" onClick={snooze}><I.Close size={16} /></button></div>;
 }
 
-/** the recipe «حضّرها» goes to for this coffee and way (hot / iced): my best saved one of that way, or none (then the lab) */
-function targetFor(d: ReturnType<typeof useStore>, uid: string, cid: string, mode: 'hot' | 'iced') {
-  return rankRecipesForCoffee(d, uid, cid, mode).find(x => x.recipe.current_version_id && (x.recipe.mode ?? 'hot') === mode)?.recipe ?? null;
+/** what «حضّرها» makes of this coffee this way: mine (pinned or four stars and up), else my last cup with the change I asked for, else the best saved one, else the lab */
+function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode: 'hot' | 'iced'): { to: string; name: string } {
+  const mine = approved(d, uid, c.id, mode); if (mine) return { to: `brew?recipe=${mine.id}`, name: labelOf(d, mine, c) };
+  const nx = nextCup(d, uid, c.id, mode); if (nx) return { to: `brew?next=${nx.brewId}&go=1`, name: nx.words };
+  const r = rankRecipesForCoffee(d, uid, c.id, mode).find(x => x.recipe.current_version_id && (x.recipe.mode ?? 'hot') === mode)?.recipe;
+  return r ? { to: `brew?recipe=${r.id}`, name: labelOf(d, r, c) } : { to: `brew?coffee=${c.id}&brew=${mode}&way=lab`, name: 'نبتكر لك وصفة' };
 }
-const afterDash = (t: string) => { const p = t.split(/\s+[—–-]\s+/); return p.length > 1 ? p.slice(1).join(' — ') : t; };
 /** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
-const Stars = ({ n, size = 14 }: { n: number; size?: number }) => <span className={`hs-st s${n}`} aria-label={`${n} من 3`}>{[0, 1, 2].map(i => <i key={i} className={i < n ? 'on' : ''}><I.Star size={size} filled={i < n} /></i>)}</span>;
-const STARS = { needs_work: 1, ok: 2, great: 3 } as const;
-const VERDICT_OF = ['needs_work', 'ok', 'great'] as const;
 
 /** «قهوة اليوم»: the bag photo whole (its own blurred copy fills the card), the way (last one I used for this coffee) and «حضّرها» */
 // the bag photo's shape, kept for the session: coming back to home the frame is already right (no resize); it blooms in each time
@@ -75,8 +76,8 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   const o = originOf(c);
   const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
   useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const t = targetFor(d, uid, c.id, mode);
-  const go2 = () => go(t ? `brew?recipe=${t.id}` : `brew?coffee=${c.id}&brew=${mode}&way=lab`);
+  const t = targetFor(d, uid, c, mode);
+  const go2 = () => go(t.to);
   const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
   return <div className="tc">
     <div className="tc-top plain lite">
@@ -92,14 +93,14 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
     <div className="tc-go">
       <div className="tc-row">
         <ModeSwitch value={mode} onChange={setMode} />
-        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t ? <>{afterDash(t.title)}</> : 'نبتكر لك وصفة'}</small></button>
+        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small>{t.name}</small></button>
       </div>
     </div>
   </div>;
 }
 
 /** «يوميات قهوتنا»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
-function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work') => void }) {
+function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
   const d = useStore();
   const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
     const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
@@ -118,17 +119,17 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
   return <>
     <div className="h-lbl">يوميات قهوتنا</div>
     <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
-      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(t ? t.user_id : b.created_by), o = c ? originOf(c) : null;
-        const cn = c ? baseName(c.name) : '', rn = afterDash(r.title).trim(), big = rn || r.title;
+      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(t ? t.user_id : b.created_by);
+        const cn = c ? baseName(c.name) : r.title;
         const note = t?.note?.trim();
         // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
         return <div key={b.id} className="jc jc2">
-          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={STARS[t.verdict]} size={14} /></span>}</div>
+          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={starsOf(t)} size={13} /></span>}</div>
           {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: p?.display_name ?? '', text: note })}>{note}</button>
-            : t ? (t.descriptors.length ? <div className="jc-ds">{t.descriptors.map(x => <span key={x}>{x}</span>)}</div> : <div className="jc-v">{VERDICT_AR[t.verdict]}</div>)
-            : <div className="jc-rate"><span>كيف طلعت؟</span><span className="jc-rs" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => onRate(b, VERDICT_OF[i])}><I.Star size={24} /></button>)}</span></div>}
-          <div className="jc-what">{o ? <span className="tc-fl"><Flag code={o.code} size={24} /></span> : <span className="tc-fl none" />}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{big}</b>{isOriginal(r) && <span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</span><small>{cn ? <><bdi dir="auto">{big !== cn ? cn : c!.name}</bdi> · </> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span>
+            : t ? (t.descriptors.length ? <div className="jc-ds">{t.descriptors.map(x => <span key={x}>{x}</span>)}</div> : <div className="jc-v">{STAR_WORD[starsOf(t)]}</div>)
+            : <div className="jc-rate"><span>كيف طلعت؟</span><StarPick size={24} className="jc-rs" onPick={n => onRate(b, n)} /></div>}
+          <div className="jc-what"><button type="button" className="jc-cup" onClick={() => go(`exp/${b.id}`)}>{c ? <BagFrame c={c} w={38} h={46} /> : null}
+            <span className="jc-wn"><span className="jc-t"><b dir="auto">{cn}</b></span><small>{c ? <bdi dir="auto">{labelOf(d, r, c)}</bdi> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span></button>
             <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
         </div>; })}
     </div>
@@ -139,7 +140,7 @@ function Journal({ onRate }: { onRate: (b: Brew, v: 'great' | 'ok' | 'needs_work
 
 export function HomeScreen() {
   const d = useStore();
-  const [rate, setRate] = useState<{ b: Brew; v?: 'great' | 'ok' | 'needs_work' } | null>(null);
+  const [rate, setRate] = useState<{ b: Brew; n?: number } | null>(null);
   const [, bump] = useState(0);
   const uid = d.uid!;
   useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
@@ -160,8 +161,8 @@ export function HomeScreen() {
     {rateList.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); const c = r?.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
       return <div key={b.id} className="ht">
         <span className="ht-ic"><I.Star size={22} filled /></span>
-        <div className="grow"><b dir="auto">كيف طلعت {c ? `${baseName(c.name)} · ${afterDash(r!.title)}` : r?.title ?? 'قهوتك'}؟</b>
-          <div className="ht-stars" role="radiogroup" aria-label="قيّمها">{[0, 1, 2].map(i => <button key={i} type="button" aria-label={VERDICT_AR[VERDICT_OF[i]]} onClick={() => setRate({ b, v: VERDICT_OF[i] })}><I.Star size={26} /></button>)}</div></div>
+        <div className="grow"><b dir="auto">كيف طلعت {c ? baseName(c.name) : r?.title ?? 'قهوتك'}؟</b>
+          <StarPick size={26} className="ht-stars" onPick={n => setRate({ b, n })} /></div>
         <button type="button" className="ht-x" aria-label="ألغِ التذكير" onClick={() => { hideRating(b.id); bump(x => x + 1); }}><I.Close size={16} /></button>
       </div>; })}
     {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={x => setRate({ b: x })} />)}
@@ -173,8 +174,8 @@ export function HomeScreen() {
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
         <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
 
-    <Journal onRate={(b, v) => setRate({ b, v })} />
+    <Journal onRate={(b, n) => setRate({ b, n })} />
 
-    {rate && <TastingSheet brew={rate.b} initialVerdict={rate.v} onClose={() => setRate(null)} />}
+    {rate && <TastingSheet brew={rate.b} initialStars={rate.n} onClose={() => setRate(null)} />}
   </>);
 }

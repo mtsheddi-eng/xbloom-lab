@@ -1,21 +1,21 @@
-import { readNote } from '../domain/noteWords';
 import { HOT_W, ICED_W } from '../lib/ar';
-import { isOriginal, ORIGINAL_TAG, sourceOf, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
+import { isOriginal } from '../domain/source';
+import { labelOf } from '../lib/loop';
+import { baseName } from '../domain/taste';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
 import { machine, useMachine } from '../machine/store';
-import { activeLot, fmtG, VERDICT_AR } from '../lib/insights';
+import { activeLot, fmtG } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
-import { Avatar, Sheet, copyText, go, useToast } from '../ui/kit';
+import { Sheet, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
-import { feedbackTweak } from '../domain/refEngine';
 import { ConnChip } from './MachineBits';
 import { DirectBrew, type ConfirmResult, type PrepDone } from './Direct';
 import { Flag } from '../ui/Origin';
@@ -147,7 +147,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <PrepHead P={P} title={recipe.title} orig={isOriginal(recipe)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+        {page && <PrepHead P={P} names={brewName(d, recipe, coffee)} orig={isOriginal(recipe)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
           <b>{connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
@@ -173,7 +173,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} orig={isOriginal(recipe)} title={recipe.title} label={(() => { const [a, b] = brewName(recipe.title, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} orig={isOriginal(recipe)} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
           : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
@@ -202,7 +202,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   );
   if (page) return (<>{inner}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
   return (<>
-    <Sheet open onClose={onClose} title={`حضّر: ${recipe.title}`} footer={footer}>
+    <Sheet open onClose={onClose} title={`حضّر: ${brewName(d, recipe, coffee).filter(Boolean).join(' · ')}`} footer={footer}>
       {inner}
     </Sheet>
   </>);
@@ -239,125 +239,22 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   return <div className="ht">
     <span className="ht-ic" style={{ background: '#F1ECE3', color: '#8C6A2A' }}><I.Clock size={22} /></span>
     <div className="grow" style={{ minWidth: 0 }}><b>حضّرت؟</b>
-      <small className="ht-s ellipsis" dir="auto">{(r?.title ?? 'وصفة').split(/\s+[—–-]\s+/)[0]} · <bdi dir="ltr">{brew.dose_g} g</bdi> · يتثبّت بعد {left} د</small></div>
+      <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi> · يتثبّت بعد {left} د</small></div>
     {shortfall !== null
       ? <button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew(true)}>تم</button>
       : <><button className="ht-btn" disabled={busy} onClick={cancel}>إلغاء</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>تم</button></>}
   </div>;
 }
 
-/** What the suggested adjustment is, in two or three words (first thing the person said was off). */
-const tweakLabel = (desc: string[]) =>
-  desc.includes('حامضة بزيادة') ? 'طحنة أنعم' : desc.includes('مرّة') || desc.includes('جفاف') ? 'طحنة أخشن' : desc.includes('خفيفة') || desc.includes('نكهات ضعيفة') ? 'نسبة أقل وطحنة أنعم' : desc.includes('ثقيلة') ? 'نسبة أعلى قليلًا' : null;
-const STAR_V = ['needs_work', 'ok', 'great'] as const;
-const LOW_CHIPS = ['حامضة بزيادة', 'مرّة', 'تجفّف الفم', 'ناقصة حلاوة', 'خفيفة', 'نكهات ضعيفة', 'ثقيلة'];
-const HIGH_CHIPS = ['حلوة', 'متوازنة', 'واضحة', 'ثقيلة'];
-
-/** Personal tasting for a brew: 3 stars = 3 verdicts. One per person per brew; editing changes only my own. */
-export function TastingSheet({ brew, onClose, initialVerdict }: { brew: Brew; onClose: () => void; initialVerdict?: 'great' | 'ok' | 'needs_work' }) {
-  const d = useStore();
-  const toast = useToast();
-  const mine = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id === d.uid);
-  const other = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id !== d.uid);
-  const [verdict, setVerdict] = useState<'great' | 'ok' | 'needs_work' | null>(mine?.verdict ?? initialVerdict ?? null);
-  const [desc, setDesc] = useState<string[]>(mine?.descriptors ?? []);
-  const stars = mine?.stars ?? null; // legacy column, left as it was
-  const [note, setNote] = useState(mine?.note ?? '');
-  const [busy, setBusy] = useState(false);
-  const r = d.recipes.find(x => x.id === brew.recipe_id);
-  // an experiment rated «ممتازة» joins «وصفاتنا»: its name, where it came from and «الأصلية» can be set here (defaults are guessed, so nothing has to be touched)
-  const [libOpen, setLibOpen] = useState(false);
-  const [libName, setLibName] = useState(() => r?.title ?? '');
-  const [libSrc, setLibSrc] = useState<SrcKey>(() => r ? sourceOf(r, id => d.recipes.find(x => x.id === id)).key : 'self');
-  const [libOrig, setLibOrig] = useState(false);
-  const n = verdict ? STAR_V.indexOf(verdict) + 1 : 0;
-  const high = verdict === 'great';
-  const label = tweakLabel(desc);
-  const canTweak = !!verdict && !high && !!label && !!feedbackTweak(desc);
-  const addsToLib = high && !!r && r.in_library === false;
-
-  // words in the note that match a chip not chosen yet: one tap makes them count for the next recipe
-  const said = verdict ? readNote(note).filter(x => (high ? HIGH_CHIPS : LOW_CHIPS).includes(x) && !desc.includes(x)).slice(0, 3) : [];
-
-  const pick = (i: number) => {
-    const v = STAR_V[i];
-    setVerdict(v);
-    const keep = v === 'great' ? HIGH_CHIPS : LOW_CHIPS;
-    setDesc(ds => ds.filter(x => keep.includes(x)));
-  };
-
-  const save = async (andTweak: boolean) => {
-    if (!verdict) return;
-    setBusy(true);
-    try {
-      const row = { verdict, descriptors: desc, stars, note: note.trim() || null };
-      const { error } = mine
-        ? await supabase.from('tastings').update(row).eq('id', mine.id)
-        : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
-      if (error) throw error;
-      // an experiment rated «ممتازة» earns its place in «وصفاتنا» by itself
-      if (addsToLib && r) {
-        const tags = libOrig && r.coffee_id ? [...r.tags.filter(t => t !== ORIGINAL_TAG), ORIGINAL_TAG] : r.tags;
-        const { error: e2 } = await supabase.from('recipes').update({ in_library: true, title: libName.trim() || r.title, source_label: SRC_LABEL[libSrc], tags }).eq('id', r.id); if (e2) throw e2;
-        await d.reload(['tastings', 'recipes']); toast('تم حفظ تقييمك وأضفناها لوصفاتنا', 'ok', { label: 'شوفها', to: `recipe/${r.id}` }); }
-      else { await d.reload(['tastings']); toast('تم حفظ تقييمك'); }
-      onClose();
-      if (andTweak) go(`recipe/${brew.recipe_id}?improve=1`);
-    } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
-  };
-
-  return (<>
-    <Sheet open onClose={onClose} title="كيف طلعت القهوة؟">
-      <div className="stack">
-        <div className="muted small">{r ? (() => { const c = d.coffees.find(x => x.id === r.coffee_id); const [a, b] = brewName(r.title, c); return b ? `${a} · ${b}` : a; })() : null}{r && isOriginal(r) && <> {<span className="rk-orig"><I.Seal size={13} />الأصلية</span>}</>}</div>
-        <div className={`rt-stars s${n}`} role="radiogroup" aria-label="التقييم">
-          {[0, 1, 2].map(i => <button key={i} role="radio" aria-checked={n === i + 1} aria-label={VERDICT_AR[STAR_V[i]]} className={i < n ? 'on' : ''} onClick={() => pick(i)}><I.Star size={52} filled={i < n} /></button>)}
-        </div>
-        <div className="rt-word" aria-live="polite">{verdict ? VERDICT_AR[verdict] : 'اضغط على نجمة'}</div>
-        {verdict && <div>
-          <div className="muted small" style={{ marginBottom: 6 }}>{high ? 'وش عجبك؟' : 'وش لاحظت؟'}</div>
-          <div className="chips" style={{ margin: 0 }}>{(high ? HIGH_CHIPS : LOW_CHIPS).map(x =>
-            <button key={x} className="chip" aria-pressed={desc.includes(x)} onClick={() => setDesc(s => s.includes(x) ? s.filter(y => y !== x) : [...s, x])}>{x}</button>)}
-          </div>
-        </div>}
-        {verdict && <label className="rt-say">
-          <span className="rt-say-h"><b>رأيك</b><small>يطلع في يوميات قهوتنا</small></span>
-          <textarea className="rt-note" dir="auto" rows={2} value={note} maxLength={1000} placeholder={high ? 'وش عجبك فيها؟ كلمتين تكفي' : 'وش ودك يتغيّر المرة الجاية؟'} onChange={e => setNote(e.target.value)} />
-        </label>}
-        {said.length > 0 && <div className="rt-said" aria-live="polite"><span>قصدك؟</span>{said.map(x => <button key={x} type="button" onClick={() => setDesc(s => [...s, x])}><I.Plus size={14} />{x}</button>)}</div>}
-        {addsToLib && r && <button type="button" className="rt-lib" onClick={() => setLibOpen(true)}><span className="grow"><small>تنضاف لوصفاتنا باسم</small><b dir="auto">{libName.trim() || r.title}</b></span><span className="rt-lib-s">المصدر: {SRC_LABEL[libSrc]}{libOrig ? ' · الأصلية' : ''}</span><I.Chevron size={16} /></button>}
-        <button className="btn primary rt-go" disabled={!verdict || busy} onClick={() => save(canTweak)}>
-          {busy ? <span className="spinner" /> : canTweak ? `طبّق: ${label}` : addsToLib ? 'حفظ · تنضاف لوصفاتنا' : mine ? 'تحديث تقييمي' : 'حفظ'}</button>
-        <div className="rt-links">
-          {canTweak && <><button disabled={busy} onClick={() => save(false)}>حفظ بدون تعديل</button><span aria-hidden>·</span></>}
-          <button onClick={onClose}>تخطَّ</button>
-        </div>
-        {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} /> قيّمها {d.profileOf(other.user_id)?.display_name}: {VERDICT_AR[other.verdict]} — تقييمك مستقل.</div>}
-      </div>
-    </Sheet>
-    {libOpen && r && <Sheet open onClose={() => setLibOpen(false)} title="تنضاف لوصفاتنا" footer={<button className="btn primary block" onClick={() => setLibOpen(false)}>تم</button>}>
-      <div className="stack">
-        <label className="field"><span>الاسم</span><input dir="auto" value={libName} maxLength={120} onChange={e => setLibName(e.target.value)} /></label>
-        <div><div className="muted small" style={{ marginBottom: 6 }}>من وين الوصفة؟</div>
-          <div className="src-opts">{SRC_KEYS.map(k => <button key={k} type="button" aria-pressed={libSrc === k} onClick={() => setLibSrc(k)}>{SRC_LABEL[k]}</button>)}</div></div>
-        {r.coffee_id && <label className="src-orig"><span><b>الوصفة الأصلية لهالمحصول</b><small>من المحمصة نفسها. التعديل عليها ينسخها والأصلية تبقى كما هي</small></span>
-          <input type="checkbox" className="switch" checked={libOrig} onChange={e => setLibOrig(e.target.checked)} /></label>}
-      </div>
-    </Sheet>}
-  </>);
-}
-
 /** the brew's name in two parts: the coffee, then the recipe's own name — never the same word twice */
-function brewName(title: string, coffee?: Coffee): [string, string | null] {
-  const cut = title.split(/\s+[—–-]\s+/), cn = coffee ? coffee.name.replace(/\s*\(.*?\)\s*/g, ' ').trim() : '';
-  const rn = (cut.length > 1 ? cut[cut.length - 1] : title).trim(), main = cn || cut[0];
-  return !rn || rn === main || (cut.length === 1 && !cn) ? [main || title, null] : [main, rn];
+function brewName(d: ReturnType<typeof useStore>, r: Recipe, coffee?: Coffee): [string, string | null] {
+  return coffee ? [baseName(coffee.name), labelOf(d, r, coffee)] : [r.title, null];
 }
 
 /** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
-function PrepHead({ P, title, orig, coffee, w, redo }: { P: RecipeParams; title: string; orig?: boolean; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
+function PrepHead({ P, names, orig, coffee, w, redo }: { P: RecipeParams; names: [string, string | null]; orig?: boolean; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
-  const [main, sub] = brewName(title, coffee);
+  const [main, sub] = names;
   const iced = P.mode === 'iced';
   const tag = (k: 'beans' | 'ice', label: string, target: number) => {
     const v = w[k];
