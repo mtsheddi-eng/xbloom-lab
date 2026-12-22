@@ -130,7 +130,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // ───── the wizard: المحصول ← الطريقة ← الوصفة (one of four pages) ← التجهيز ← التحضير. `saveOnly` («+ وصفة») keeps the single page ─────
   type Step = 'cof' | 'method' | 'recipes' | 'lab' | 'own' | 'imp';
   // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
-  const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
+  const first: Step = S ? 'own' : initialWay === 'lab' && coffeeId ? 'lab' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
   const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];

@@ -27,6 +27,28 @@ export function seeBag(px: Uint8ClampedArray, W: number, H: number): BagCut {
   return { free: true, x: x0, y: y0, w: x1 - x0, h: y1 - y0, paper };
 }
 
+/** makes the paper around the bag see-through (the card's colour moves behind it). Only paper reached from the edge goes, so white inside the design stays.
+ *  A white bag on white paper would be eaten into: that is noticed, nothing is changed, and the photo keeps its paper */
+export function clearPaper(p: Uint8ClampedArray, W: number, H: number): boolean {
+  const n = W * H, out = new Uint8Array(n), st: number[] = [];
+  const paper = (k: number) => { const i = k * 4, lo = Math.min(p[i], p[i + 1], p[i + 2]); return lo > 196 && Math.max(p[i], p[i + 1], p[i + 2]) - lo < 26; };
+  const push = (k: number) => { if (!out[k] && paper(k)) { out[k] = 1; st.push(k); } };
+  for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+  while (st.length) { const k = st.pop()!, x = k % W; if (x) push(k - 1); if (x < W - 1) push(k + 1); if (k >= W) push(k - W); if (k < n - W) push(k + W); }
+  // cleared paper with bag on both sides of it, across and down, is bag that was eaten
+  const L = new Int32Array(H).fill(W), R = new Int32Array(H).fill(-1), T = new Int32Array(W).fill(H), B = new Int32Array(W).fill(-1); let kept = 0, eaten = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!out[y * W + x]) { kept++; if (x < L[y]) L[y] = x; if (x > R[y]) R[y] = x; if (y < T[x]) T[x] = y; if (y > B[x]) B[x] = y; }
+  for (let y = 0; y < H; y++) for (let x = L[y]; x <= R[y]; x++) if (out[y * W + x] && y > T[x] && y < B[x]) eaten++;
+  if (!kept || eaten > kept * 0.08) return false;
+  // a soft edge a pixel or two inside the bag, so no white line is left around it
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let sum = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && !out[Y * W + X]) sum++; }
+    p[(y * W + x) * 4 + 3] = Math.round(Math.max(0, Math.min(1, (sum / 25 - 0.56) / 0.4)) * 255);
+  }
+  return true;
+}
+
 export interface FreeBag { src: string; ratio: number; free: boolean }
 const done = new Map<string, FreeBag>();
 export const freeBagOf = (key: string) => done.get(key);
@@ -45,12 +67,9 @@ export async function freeBag(key: string, url: string): Promise<FreeBag> {
       const o = document.createElement('canvas'); o.width = Math.round(sw * z); o.height = Math.round(sh * z); const q = o.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(im, sx, sy, sw, sh, 0, 0, o.width, o.height);
       const d = q.getImageData(0, 0, o.width, o.height), p = d.data, m = b.paper.map(v => 255 / v);
       for (let i = 0; i < p.length; i += 4) { p[i] *= m[0]; p[i + 1] *= m[1]; p[i + 2] *= m[2]; if (Math.min(p[i], p[i + 1], p[i + 2]) >= 247) p[i] = p[i + 1] = p[i + 2] = 255; }
-      // a soft shadow the photo had runs out to nothing at the sides instead of ending in a line
-      const fw = o.width, band = Math.round(fw * 0.1);
-      for (let y = 0; y < o.height; y++) for (let x = 0; x < band; x++) for (const X of [x, fw - 1 - x]) { const i = (y * fw + X) * 4, lo = Math.min(p[i], p[i + 1], p[i + 2]), hi = Math.max(p[i], p[i + 1], p[i + 2]);
-        if (lo > 165 && hi - lo < 18) { const t = x / band; for (let k2 = 0; k2 < 3; k2++) p[i + k2] = 255 - (255 - p[i + k2]) * t * t; } }
+      const cutOut = clearPaper(p, o.width, o.height);
       q.putImageData(d, 0, 0);
-      const blob = await new Promise<Blob | null>(r => o.toBlob(r, 'image/jpeg', .92)); if (blob) out = { src: URL.createObjectURL(blob), ratio: o.width / o.height, free: true };
+      const blob = await new Promise<Blob | null>(r => o.toBlob(r, cutOut ? 'image/png' : 'image/jpeg', .92)); if (blob) out = { src: URL.createObjectURL(blob), ratio: o.width / o.height, free: cutOut };
     }
   } catch { /* the photo as it is */ }
   done.set(key, out); return out;

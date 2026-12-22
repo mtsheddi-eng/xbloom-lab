@@ -3,7 +3,7 @@ import { kashida } from '../ui/kashida';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { approved, launchRot, rankRecipesForCoffee, relTime, suggestCoffee } from '../lib/insights';
-import { Avatar, ModeSwitch, RName, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
+import { Avatar, RName, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { PendingBrewCard } from './Brew';
@@ -14,6 +14,8 @@ import { labelOf, nextCup } from '../lib/loop';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { useSignedUrl } from '../lib/photos';
+import { SlideCard } from './SlideBrew';
+import { NavCup } from '../ui/navIcons';
 import { freeBag, freeBagOf } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee } from '../lib/supabase';
@@ -54,17 +56,18 @@ function PushPrompt() {
 }
 
 /** what «حضّرها» makes of this coffee this way: mine (pinned or four stars and up), else my last cup with the change I asked for, else the best saved one, else the lab */
-function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode: 'hot' | 'iced'): { to: string; name: string } {
-  const mine = approved(d, uid, c.id, mode); if (mine) return { to: `brew?recipe=${mine.id}`, name: labelOf(d, mine, c) };
-  const nx = nextCup(d, uid, c.id, mode); if (nx) return { to: `brew?next=${nx.brewId}&go=1`, name: nx.words };
+function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode: 'hot' | 'iced'): { to: string; name: string; short: string } {
+  const by = (n: string) => `بوصفة ${n}`;
+  const mine = approved(d, uid, c.id, mode); if (mine) return { to: `brew?recipe=${mine.id}`, name: labelOf(d, mine, c), short: by(labelOf(d, mine, c)) };
+  const nx = nextCup(d, uid, c.id, mode); if (nx) return { to: `brew?next=${nx.brewId}&go=1`, name: nx.words, short: nx.words.split('، ')[0] };
   const r = rankRecipesForCoffee(d, uid, c.id, mode).find(x => x.recipe.current_version_id && (x.recipe.mode ?? 'hot') === mode)?.recipe;
-  return r ? { to: `brew?recipe=${r.id}`, name: labelOf(d, r, c) } : { to: `brew?coffee=${c.id}&brew=${mode}&way=lab`, name: 'نبتكر لك وصفة' };
+  return r ? { to: `brew?recipe=${r.id}`, name: labelOf(d, r, c), short: by(labelOf(d, r, c)) } : { to: `brew?coffee=${c.id}&brew=${mode}&way=lab`, name: '', short: 'وصفة جديدة' };
 }
 /** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
 
-/** «قهوة اليوم»: the bag standing on a cream shelf (the shelf holds the buttons), the way (last one I used for this coffee) and «حضّرها» */
-const BAG_W = 150, BAG_H = 158;   // the most room a bag takes; the card's height never changes with the photo
-function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
+/** «قهوة اليوم»: the bag, its name and one circle; hot or cold is asked only when the circle is touched (SlideBrew) */
+const BAG_W = 146, BAG_H = 150;   // the most room a bag takes; the card's height never changes with the photo
+function TodayCard({ c }: { c: Coffee }) {
   const d = useStore();
   const uid = d.uid!;
   const url = useSignedUrl(c.photo_paths?.[0]);
@@ -74,29 +77,16 @@ function TodayCard({ c, reason }: { c: Coffee; reason: string }) {
   useEffect(() => { let on = true; setBag(freeBagOf(key)); if (url) freeBag(key, url).then(b => { if (on) setBag(b); }, () => undefined); return () => { on = false; }; }, [key, url]);
   const bw = bag ? Math.round(Math.min(BAG_W, BAG_H * bag.ratio)) : 0;
   const o = originOf(c);
-  const [mode, setMode] = useState<'hot' | 'iced'>(() => d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode);
-  useEffect(() => { setMode(d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode); }, [c.id]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const t = targetFor(d, uid, c, mode);
-  const go2 = () => go(t.to);
-  const why = reason.split(' · ')[0].replace('أعجبتك في تجاربك السابقة', 'أعجبتك في تجاربك');
-  return <div className="tc">
-    <div className="tc-top plain lite">
-      <button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
-        {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>
-      <div className="tc-info">
-        <span className="tc-eb">قهوة اليوم</span>
-        <b dir="auto">{baseName(c.name)}</b>
-        {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={22} /></span>}<span className="tc-mt">{o ? '' : c.country?.trim() ?? ''}{c.roaster?.trim() ? <>{!o && c.country?.trim() ? ' · ' : ''}<bdi className="rs" dir="auto">{c.roaster.trim()}</bdi></> : null}</span></small>}
-        {why && <span className="tc-why2"><I.Check size={13} strokeWidth={2.8} />{why}</span>}
-      </div>
-    </div>
-    <div className="tc-go">
-      <div className="tc-row">
-        <ModeSwitch value={mode} onChange={setMode} />
-        <button type="button" className="tc-brew two" onClick={go2}><b>حضّرها</b><small><RName t={t.name} /></small></button>
-      </div>
-    </div>
-  </div>;
+  const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
+  const t = { hot: targetFor(d, uid, c, 'hot'), iced: targetFor(d, uid, c, 'iced') };
+  const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
+  return <SlideCard label={`حضّر ${baseName(c.name)}: اضغط ثم اختر حار أو بارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
+    bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
+      {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
+    <span className="tc-eb">قهوة اليوم</span>
+    <b dir="auto">{baseName(c.name)}</b>
+    {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}
+  </SlideCard>;
 }
 
 /** «يوميات قهوتنا»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
@@ -170,7 +160,7 @@ export function HomeScreen() {
     {suggestion ? <>
         {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
         {/* keyed by the photo: another coffee (or a new photo) never starts from the previous one's picture */}
-        <TodayCard key={`${suggestion.coffee.id}|${suggestion.coffee.photo_paths?.[0] ?? ''}`} c={suggestion.coffee} reason={suggestion.reason} />
+        <TodayCard key={`${suggestion.coffee.id}|${suggestion.coffee.photo_paths?.[0] ?? ''}`} c={suggestion.coffee} />
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
         <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
