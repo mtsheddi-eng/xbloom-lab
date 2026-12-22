@@ -2531,3 +2531,4 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sb-ring { position: absolute; inset: 0; border-radius: 50%; opacity: 0; } .sb-ring.h { background: radial-gradient(circle at 50% 62%, #FFE3D1, #fff 68%); box-shadow: 0 0 0 2px #E9763C, 0 0 22px 2px rgba(240,96,32,.55); } .sb-ring.c { background: radial-gradient(circle at 50% 38%, #E2F0FC, #fff 68%); box-shadow: 0 0 0 2px #6FA8DC, 0 0 22px 2px rgba(80,150,215,.5); }
 .sb-open { position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0; } .sb-open.hot { background: #FBD9C7; } .sb-open.iced { background: #D8E9F8; }
 .sb-vt::view-transition-old(root), .sb-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; } .sb-vt::view-transition-new(root) { z-index: 1; clip-path: circle(0); }
+.wz-dock.leave { opacity: 0; transform: translateY(14px) translateZ(0); transition: opacity .22s var(--ease), transform .22s var(--ease); animation: none; pointer-events: none; }

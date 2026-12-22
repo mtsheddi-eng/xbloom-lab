@@ -147,6 +147,11 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { onWeights?.(wt, k => setWt(x => { const n = { ...x }; delete n[k]; return n; })); }, [wt.beans, wt.ice]);
 
+  // «ابدأ التحضير» comes up only when every step is done (as «التالي» does once a recipe is chosen), and goes down again if one is reopened
+  const wantDock = phase !== 'idle' || active === null;
+  const [dockOn, setDockOn] = useState(wantDock);
+  useEffect(() => { if (wantDock) { setDockOn(true); return; } const id = window.setTimeout(() => setDockOn(false), 240); return () => window.clearTimeout(id); }, [wantDock]);
+
   if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>الاتصال المباشر بالجهاز يعمل داخل متصفح يدعم البلوتوث فقط. الخيار الآخر أدناه يعمل دائمًا.</span></div></div>;
 
   const connected = m.status === 'connected';
@@ -156,14 +161,11 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const STEP_T: Record<W, string> = { beans: 'حط البن في الميزان', ice: 'حط الثلج في الميزان', rinse: 'ترطيب الفلتر' };
   const SHORT: Record<W, string> = { beans: 'البن', ice: 'الثلج', rinse: 'ترطيب الفلتر' };
   const nextK = active ? order[order.indexOf(active) + 1] : undefined;
-  const left = order.filter(k => !isDone(k)).length;
-  const actions = connected && check.ok ? (
+  const actions = connected && check.ok && dockOn ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
       {phase === 'idle' && (
-        <button className={`pg-go${allDone ? ' ready' : ''}`} disabled={invalid || rinsing || !allDone} onClick={() => { if (Date.now() - readyAt.current < 600) return; setMsg(null); void begin(); }}>
-          <b>ابدأ التحضير</b>{!allDone && <small>{left === 1 ? 'باقي خطوة وحدة' : left === 2 ? 'باقي خطوتين' : `باقي ${left} خطوات`}</small>}
-          <span className="pg-go-c" aria-hidden>{allDone ? <I.Play size={20} /> : <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>}</span>
-        </button>)}
+        <button className="pg-go ready" disabled={invalid || rinsing || !allDone} onClick={() => { if (Date.now() - readyAt.current < 600) return; setMsg(null); void begin(); }}>
+          <b>ابدأ التحضير</b><span className="pg-go-c" aria-hidden><I.Play size={20} /></span></button>)}
       {phase === 'sending' && <div className="issue okay"><span className="spinner" /><span>نجهّز الجهاز…</span></div>}
       {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
       {phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
@@ -216,7 +218,7 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
             </div>
             {fold}
           </>}
-          {actions && (dock ? createPortal(<div className="wz-dock">{actions}</div>, document.body) : actions)}
+          {actions && (dock ? createPortal(<div className={`wz-dock${wantDock ? '' : ' leave'}`} aria-hidden={!wantDock}>{actions}</div>, document.body) : actions)}
         </>
         : <div className="issue warning"><I.Info size={18} /><span>لا يمكن الإرسال المباشر لهذه الوصفة: {check.blockers.join('؛ ')}. استخدم تطبيق xBloom.</span></div>)}
       {connected && !check.ok && alt}
