@@ -168,13 +168,19 @@ function LinkPhoto({ saved, replaces, take, onFound }: { saved: string; replaces
     const me = ++seq.current; asked.current = u; setLink(u); setBusy(true); setErr(''); put(null); setList([]);
     job.current = (async () => { try { const f = await findPhotos(u); if (me !== seq.current) return; asked.current = f.page; now.current.link = f.page; setLink(f.page); setList(f.images); await show(f.images, 0, me); } catch (e) { if (me === seq.current) { setErr(linkMessage(e)); setBusy(false); } } })();
   };
+  // one tap: read the clipboard (iOS asks with its own little «Paste» bubble). Refused or unsupported → the keyboard opens on the field instead
+  const paste = async () => {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch { input.current?.focus(); setErr('المتصفح ما سمح باللصق المباشر. اضغط مطوّل على الخانة ثم «لصق».'); return; }
+    if (linkIn(t)) { input.current?.blur(); find(t); } else setErr(t.trim() ? 'اللي نسخته مو رابط. انسخ رابط المنتج وارجع اضغط «لصق».' : 'الحافظة فاضية. انسخ رابط المنتج أول.');
+  };
   const next = () => { job.current = show(list, (at + 1) % list.length, ++seq.current); };
   const close = () => { seq.current++; asked.current = ''; job.current = null; setOpen(false); setBusy(false); setErr(''); setLink(''); setList([]); put(null); };
   const moved = n.dx !== 0 || n.dy !== 0 || n.zoom !== 1;
-  if (!open) return <button type="button" className="btn soft lkp-b" onClick={() => { setOpen(true); setTimeout(() => input.current?.focus(), 60); }}><I.LinkI size={18} />صورة من الرابط</button>;
+  if (!open) return <button type="button" className="btn soft lkp-b" onClick={() => setOpen(true)}><I.LinkI size={18} />صورة من الرابط</button>;
   return <div className="lkp">
-    <div className="lkp-r"><input ref={input} dir="ltr" inputMode="url" placeholder="الصق رابط المنتج" aria-label="رابط المحصول في متجر المحمصة" value={link}
+    <div className="lkp-r"><input ref={input} dir="ltr" inputMode="url" placeholder="رابط المنتج" aria-label="رابط المحصول في متجر المحمصة" value={link}
       onChange={e => { setLink(e.target.value); setErr(''); }} onPaste={e => { const t = e.clipboardData.getData('text'); if (linkIn(t)) { e.preventDefault(); find(t); } }} onBlur={() => { if (link.trim() && linkIn(link) !== asked.current) find(link); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); find(link); } }} />
+      {!link && <button type="button" className="btn sm primary" onMouseDown={e => e.preventDefault()} onClick={() => void paste()}><I.Clipboard size={16} />لصق</button>}
       <button type="button" className="icon-btn" aria-label="إلغاء الصورة من الرابط" onClick={close}><I.Close size={18} /></button></div>
     {saved && !link && <button type="button" className="link-btn lkp-s" onClick={() => find(saved)}>استخدم الرابط المحفوظ</button>}
     {err && <div className="issue warning"><I.Alert size={18} /><span>{err}</span></div>}

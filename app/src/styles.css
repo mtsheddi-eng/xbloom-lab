@@ -2475,3 +2475,4 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .lkp-s { align-self: flex-start; padding: 0 2px; min-height: 32px; }
 .lkp-ok { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ok); }
 .lkp-r .icon-btn { flex: none; }
+.lkp-r input { line-height: 1.7; } .lkp-r input::placeholder { line-height: 1.7; overflow: visible; }
