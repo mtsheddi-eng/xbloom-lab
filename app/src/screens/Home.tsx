@@ -80,13 +80,12 @@ function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   // why this one, in one line (it steps aside while the circle says what it will make)
   const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
-  return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
-    bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
+  return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} why={why} onGo={m => go(t[m].to)}
+    bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}${wide ? ' w' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
       {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio), marginBottom: wide ? 18 : 0 }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
     <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}</span>
-    <b dir="auto">{baseName(c.name)}</b>
+    <b dir="auto" className={baseName(c.name).length > 13 ? 'lg' : undefined}>{baseName(c.name)}</b>
     {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}
-    {why && <div className="tc-why">{why}</div>}
   </SlideCard>;
 }
 

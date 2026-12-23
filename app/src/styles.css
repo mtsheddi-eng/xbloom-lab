@@ -2586,7 +2586,7 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 
 /* ── home: the diary as two quiet lines, one line to ask for something else, the way to settings on my picture ── */
 .hh-me { flex: none; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; box-shadow: 0 0 0 1.5px #C9A96A; } .hh-me .avatar { margin: 0; }
-.tc-why { margin-top: 7px; font-size: 14px; line-height: 1.65; color: #5E4F44; transition: opacity .2s; } .tc-why b { font-weight: 700; color: var(--text); } .sb-tx .sb-says { position: absolute; left: 0; right: 0; margin-top: 7px; } .sb-tx .sb-says { top: 100%; } .sb-tx:has(.tc-why) .sb-says { top: auto; bottom: 22px; } .open .tc-why { opacity: 0; }
+.tc-why { margin-top: 7px; font-size: 14px; line-height: 1.65; color: #5E4F44; transition: opacity .2s; } .tc-why b { font-weight: 700; color: var(--text); } .sb-lo { display: grid; } .sb-lo > * { grid-area: 1 / 1; min-width: 0; } .sb-lo .sb-says { margin-top: 7px; } .open .tc-why { opacity: 0; }
 .nw { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 10px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px #EFE7DA; font: inherit; font-size: 15px; color: var(--text); cursor: pointer; } #root .nw b { font-weight: 500; color: var(--primary); }
 .dy-h { display: flex; align-items: center; justify-content: space-between; } .dy-h button { min-height: 44px; margin: -11px -10px -11px 0; margin-inline: 0 -10px; padding: 0 10px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--primary); cursor: pointer; }
 .dy-l { display: flex; flex-direction: column; gap: 8px; }
@@ -2629,3 +2629,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .fpc { gap: 14px; align-items: flex-start; } .fpc > div { width: 98px; display: flex; flex-direction: column; align-items: center; gap: 9px; } .fpc > div > small { font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: nowrap; } .fpc .fph-f, .fpc .fph-add { width: 92px; height: 112px; } .fpc .fph-f { transform: none; }
 /* the photo of «قهوة اليوم» uses the full height beside the words; it draws back while the circle's way is open */
 .sb .sb-bag { left: 20px; bottom: 68px; height: 170px; } .sb .tc-bag { justify-content: flex-end; transform-origin: 50% 0; transition: transform .42s cubic-bezier(.22,1,.36,1); } .sb.open .tc-bag { transform: scale(.9); }
+.sb:not(.ch) .sb-tx { width: calc(100% - 174px); } .sb:has(.tc-bag.w) .sb-tx { width: calc(100% - 196px); }
+#root .sb-tx > b.lg { font-size: 22px; line-height: 1.4; padding-bottom: 2px; }

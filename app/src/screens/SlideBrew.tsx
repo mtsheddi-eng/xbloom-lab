@@ -27,7 +27,7 @@ function openFrom(el: HTMLElement, side: Side, then: () => void) {
   w.animate([{ opacity: 0 }, { opacity: .55 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { then(); setTimeout(() => { w.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).onfinish = () => w.remove(); }, 30); };
 }
 
-export function SlideCard({ label, last, name, onGo, cup, bag, children }: { label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
+export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: { why?: ReactNode; label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const [hint] = useState(() => { try { const n = Number(localStorage.getItem('xbl-slide-hint')) || 0; if (n < 3) localStorage.setItem('xbl-slide-hint', String(n + 1)); return n < 3; } catch { return false; } });   // the circle shows its two ways the first three times
   const cb = useRef(onGo); cb.current = onGo;
@@ -76,7 +76,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, children }: { lab
     <div className="sb-w h" aria-hidden /><div className="sb-w c" aria-hidden />
     <div className="sb-bag">{bag}</div>
     <canvas className="sb-sky" aria-hidden />
-    <div className="sb-tx">{children}<div className="sb-says" aria-hidden><div className="sb-say hot">{name.hot}</div><div className="sb-say iced">{name.iced}</div></div></div>
+    <div className="sb-tx">{children}<div className="sb-lo">{why && <div className="tc-why">{why}</div>}<div className="sb-says" aria-hidden><div className="sb-say hot">{name.hot}</div><div className="sb-say iced">{name.iced}</div></div></div></div>
     <div className="sb-lane" data-noswipe onContextMenu={e => e.preventDefault()}>
       <div className="sb-rail" aria-hidden />
       <button type="button" className={`sb-end h${last === 'hot' ? ' last' : ''}`} aria-label="حضّرها حار" onClick={() => api.current.go('hot')}><I.Flame size={24} /><span>حار</span></button>
