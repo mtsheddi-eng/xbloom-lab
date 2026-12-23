@@ -203,7 +203,7 @@ function OurHome() {
   return <Page title={d.household?.name ?? 'المنزل'}>
     <div className="card stack">
       {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span><span className="tag">{m.role === 'owner' ? 'منشئ المنزل' : 'عضو'}</span></div>)}
-      <small className="muted">{full ? 'المنزل مكتمل: شخصين كحد أقصى.' : 'المنزل يكفي شخصين. تتشاركون المحاصيل والوصفات واليوميات، ولكل واحد تقييمه ومقاديره.'}</small>
+      <small className="muted">{full ? 'المنزل مكتمل: شخصين كحد أقصى.' : 'المنزل يكفي شخصين. تتشاركون المحاصيل والوصفات والتجارب، ولكل واحد تقييمه ومقاديره.'}</small>
     </div>
     {d.isOwner && <div className="card stack"><Field label="اسم المنزل"><input value={house} maxLength={60} enterKeyHint="done" onChange={e => setHouse(e.target.value)} onBlur={saveHouse} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></Field></div>}
     {d.isOwner && !full && <div className="card stack">

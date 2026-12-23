@@ -224,7 +224,7 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
         {!archived && <button className="btn soft sm hd-add" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
       </div>
     </div>
-    {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو التجارب" options={[['lib', 'وصفاتنا'], ['exp', 'التجارب']]} /></div>}
+    {!archived && <div className="rc-tabs"><Seg value={tab} onChange={setTab} label="وصفاتنا أو تجاربنا" options={[['lib', 'وصفاتنا'], ['exp', 'تجاربنا']]} /></div>}
     {d.recipes.length > 0 && <>
       <div className="search"><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالوصفة أو المحصول أو المحمصة" value={q} onChange={e => setQ(e.target.value)} /></div>
       {tab === 'lib' && <div className="chips filters fm-row" role="group" aria-label="الفلاتر">
@@ -479,7 +479,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     <ItemBar onBack={() => back('recipes')} onEdit={() => setEditing(v?.params ?? null)} editLabel="تعديل الوصفة" onMore={() => setMenuOpen(true)}>
       {r.coffee_id && v && r.in_library !== false && <button className="icon-btn" aria-label={fav ? 'إلغاء التثبيت' : 'ثبّتها معتمدتي'} aria-pressed={fav} onClick={() => void togglePin()} style={{ color: fav ? 'var(--gold)' : undefined }}><I.Pin filled={fav} /></button>}</ItemBar>
 
-    {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginBottom: 10 }}><I.Info size={18} /><span className="grow">تجربة في سجل التجارب، ما هي في «وصفاتنا».</span>
+    {r.in_library === false && !r.archived_at && <div className="banner info small" style={{ marginBottom: 10 }}><I.Info size={18} /><span className="grow">تجربة في تجاربنا، ما هي في «وصفاتنا».</span>
       <button className="btn sm primary" onClick={() => setKeepName('')}>احفظها في وصفاتنا</button></div>}
     <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
       footer={<button className="btn primary block" disabled={busy} onClick={() => void keepInLibrary()}>حفظ</button>}>

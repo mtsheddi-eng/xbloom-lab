@@ -131,7 +131,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
           <div className="chips rt-ch">{OCCASIONS.map(x => <button key={x} type="button" className="chip" aria-pressed={occ.includes(x)} onClick={() => setOcc(s => flip(s, x))}>{x}</button>)}</div>
         </div></>}
       {n > 0 && <label className="rt-say">
-        <span className="rt-say-h"><b>رأيك</b><small>اختياري، يطلع في يوميات قهوتنا</small></span>
+        <span className="rt-say-h"><b>رأيك</b><small>اختياري، يطلع في تجاربنا</small></span>
         <textarea className="rt-note" dir="auto" rows={1} value={note} maxLength={1000} placeholder={high ? 'كلمتين تكفي' : 'وش ودك يتغيّر؟'} onChange={e => setNote(e.target.value)} />
       </label>}
       {said.length > 0 && <div className="rt-said" aria-live="polite"><span>قصدك؟</span>{said.map(x => <button key={x} type="button" onClick={() => setDesc(s => [...s.filter(y => y !== CENTRE), x])}><I.Plus size={14} />{x}</button>)}</div>}

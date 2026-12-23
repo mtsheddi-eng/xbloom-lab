@@ -109,7 +109,7 @@ function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
   const cup = items.find(x => x.b.id === open); if (cup) kept.current = cup;
   if (!items.length) return null;
   return <>
-    <div className="h-lbl dy-h">يوميات قهوتنا<button type="button" onClick={() => go('recipes?tab=exp')}>الكل</button></div>
+    <div className="h-lbl dy-h">تجاربنا<button type="button" onClick={() => go('recipes?tab=exp')}>الكل</button></div>
     <div className="dy-l">{items.map(({ b, r, c, t }) => <button key={b.id} type="button" className="dy" onClick={() => setOpen(b.id)}>
       {c ? <Bag c={c} w={44} h={54} /> : <span className="bg-b" style={{ width: 44, height: 54 }} />}
       <span className="dy-t"><b dir="auto">{c ? baseName(c.name) : r.title}</b><small>{c && <><bdi><RName t={labelOf(d, r, c)} /></bdi><i>·</i></>}<span>{cupTime(b.created_at)}</span></small></span>

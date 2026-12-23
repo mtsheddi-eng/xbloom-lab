@@ -63,7 +63,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
       : <Shelf coffees={list} onAdd={q.trim() || showArchived ? undefined : () => setAdding(true)} onPick={c => go(`coffee/${c.id}`)} />}
     {!showArchived && !q.trim() && <div className="sx-c shf-m">
       <button type="button" className="sx-r" onClick={() => go('recipes')}><span className="sx-i gr"><I.Book /></span><span className="grow"><b>كل وصفاتنا</b><small>بحث وتصفية، ووصفة جديدة</small></span>{recs > 0 && <em className="num">{recs}</em>}<I.Chevron size={16} /></button>
-      <button type="button" className="sx-r" onClick={() => go('recipes?tab=exp')}><span className="sx-i br"><I.Cup /></span><span className="grow"><b>التجارب</b><small>كل كوب بتاريخه وتقييمه</small></span>{cups > 0 && <em className="num">{cups}</em>}<I.Chevron size={16} /></button>
+      <button type="button" className="sx-r" onClick={() => go('recipes?tab=exp')}><span className="sx-i br"><I.Cup /></span><span className="grow"><b>تجاربنا</b><small>كل كوب بتاريخه وتقييمه</small></span>{cups > 0 && <em className="num">{cups}</em>}<I.Chevron size={16} /></button>
     </div>}
     <CoffeeForm open={adding} onClose={() => setAdding(false)} />
   </>);
