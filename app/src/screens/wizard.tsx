@@ -1,13 +1,8 @@
 // Pieces of the «حضّر» wizard (coffee → method → recipe → prep → brew): header with the connection pill, the step bar,
-// the curved coffee carousel and the shared «التالي» button. Nothing here knows about recipes or the machine's protocol.
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+// and the shared «التالي» button. Nothing here knows about recipes or the machine's protocol.
+import type { ReactNode } from 'react';
 import * as I from '../ui/icons';
-import { Flag } from '../ui/Origin';
-import { originOf } from '../domain/origin';
-import type { Coffee } from '../lib/supabase';
 import { machine, useMachine } from '../machine/store';
-import { baseName } from './Recipes';
-import { Thumb } from './Coffees';
 
 /** the owner wants the motion on for everyone, also with the system's «reduce motion» setting */
 export const reducedMotion = () => false;
@@ -39,7 +34,7 @@ export function WzHead({ title, n, onBack, backOff, action, bare }: { title: str
       <StepsBar n={n} />
       {n >= 3 ? <ConnPill /> : <span className="wz-side" aria-hidden />}
     </div>
-    {n === 1 ? <div className="wz-ttl e" key={title}><div className="grow"><small>وش ودك تحضّر اليوم</small><h1>{title}</h1></div>{action}</div>
+    {n === 1 ? <div className="wz-ttl e" key={title}><h1 className="grow">{title}</h1>{action}</div>
       : !bare && n < 3 && <h1 className="wz-ttl" key={title}>{title}</h1>}
   </>;
 }
@@ -53,82 +48,10 @@ export function Cta({ label, onClick, disabled, busy, sub }: { label: string; on
 }
 export const Dock = ({ children }: { children: ReactNode }) => <div className="wz-dock">{children}</div>;
 
-/**
- * The coffees as big cards on a curved strip. Scrolling is the browser's own (momentum, snap); we only bend the cards by their distance
- * from the middle. The card that rests in the middle is the chosen coffee.
- */
 /** centres `el` inside its own scroll strip without touching any other scroller (scrollIntoView also scrolls the page, which made the whole page slide sideways while it was animating in) */
 export function centerIn(box: HTMLElement | null | undefined, el: HTMLElement | null | undefined, smooth: boolean) {
   if (!box || !el) return;
   const b = box.getBoundingClientRect(), c = el.getBoundingClientRect(), d = (c.left + c.width / 2) - (b.left + b.width / 2);
   if (Math.abs(d) < 1) return;
   box.scrollTo({ left: box.scrollLeft + d, behavior: smooth ? 'smooth' : 'auto' });
-}
-
-export function CoffeeFlow({ coffees, value, onChange, onOpen }: { coffees: Coffee[]; value: string; onChange: (id: string) => void; onOpen?: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const openedAt = useRef(Date.now()), raf = useRef(0), settle = useRef<number | undefined>(undefined), mine = useRef(value), programmatic = useRef(0), rest = useRef(value);
-  const paint = useCallback(() => {
-    const el = box.current; if (!el) return;
-    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, still = reducedMotion();
-    const cards = Array.from(el.querySelectorAll<HTMLElement>('.wz-cf'));
-    const rects = cards.map(c => c.getBoundingClientRect());   // all reads first, then all writes: no layout thrash
-    cards.forEach((c, i) => {
-      const b = rects[i], a = Math.max(-2, Math.min(2, (b.left + b.width / 2 - cx) / Math.max(1, b.width * .95))), k = Math.min(1, Math.abs(a));
-      const inner = c.firstElementChild as HTMLElement | null; if (!inner) return;
-      inner.style.transform = still ? '' : `perspective(700px) rotateY(${(-a * 26).toFixed(1)}deg) scale(${(1 - k * .2).toFixed(3)})`;
-      inner.style.opacity = String((1 - k * .5).toFixed(2));
-      if (Math.abs(a) < .12) rest.current = c.dataset.id ?? rest.current;
-    });
-    // the frame leaves WITH the choice, not with the card: the card that was resting in the middle loses its frame the moment it starts to move away
-    // (the new one gets it as soon as it crosses the middle, as before)
-    cards.forEach((c, i) => {
-      const inner = c.firstElementChild as HTMLElement | null; if (!inner) return;
-      const a = (rects[i].left + rects[i].width / 2 - cx) / Math.max(1, rects[i].width * .95);
-      if (c.getAttribute('aria-checked') === 'true' && c.dataset.id === rest.current && Math.abs(a) > .12) inner.setAttribute('data-nf', ''); else inner.removeAttribute('data-nf');
-    });
-  }, []);
-  const center = useCallback((id: string, smooth: boolean) => {
-    const c = box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`); if (!c) return;
-    programmatic.current = Date.now();
-    // while the page is still opening (data arriving, the slide-in) the strip is set in place, never travelled to
-    centerIn(box.current, c, smooth && !reducedMotion() && Date.now() - openedAt.current > 1200);
-  }, []);
-  // first paint: the chosen one is already in the middle
-  useLayoutEffect(() => { center(value, false); paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [coffees.map(c => c.id).join(',')]);
-  // chosen from outside (a quick chip): bring it to the middle
-  useEffect(() => { if (mine.current !== value) { mine.current = value; center(value, true); } }, [value, center]);
-  const nearest = () => {
-    const el = box.current; if (!el) return '';
-    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2; let best = '', bd = Infinity;
-    el.querySelectorAll<HTMLElement>('.wz-cf').forEach(c => { const b = c.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - cx); if (dd < bd) { bd = dd; best = c.dataset.id ?? ''; } });
-    return best;
-  };
-  const commit = () => { const best = nearest(); if (best && best !== mine.current) { mine.current = best; onChange(best); } };
-  const onScroll = () => {
-    cancelAnimationFrame(raf.current);
-    // the card that crosses the middle is chosen right then (frame by frame), not after the strip stops — unless the strip is travelling by itself to a card that was just chosen
-    raf.current = requestAnimationFrame(() => { paint(); if (Date.now() - programmatic.current > 900) commit(); });
-    window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(commit, 110);   // safety net
-  };
-  useEffect(() => () => { cancelAnimationFrame(raf.current); window.clearTimeout(settle.current); }, []);
-  useEffect(() => { paint(); }, [value, paint]);
-  const idx = Math.max(0, coffees.findIndex(c => c.id === value));
-  return <div className="wz-flow">
-    <div className="wz-cfs" ref={box} onScroll={onScroll} role="radiogroup" aria-label="المحصول">
-      {coffees.map(cf => { const o = originOf(cf), on = cf.id === value;
-        return <button key={cf.id} type="button" role="radio" aria-checked={on} data-id={cf.id} className="wz-cf" onClick={() => { if (!on) { mine.current = cf.id; onChange(cf.id); center(cf.id, true); } else onOpen?.(); }}>
-          <div className="wz-cf-in">
-            <Thumb c={cf} size="md" />
-            <b dir="auto">{baseName(cf.name)}</b>
-            <small>{o ? <><Flag code={o.code} size={14} /><em>{o.ar}</em></> : cf.country?.trim() ? <em>{cf.country.trim()}</em> : <em>&nbsp;</em>}</small>
-            {onOpen && <span className="wz-cf-pick" aria-hidden>اختر</span>}
-          </div>
-        </button>; })}
-    </div>
-    {coffees.length > 1 && (coffees.length <= 9
-      ? <div className="wz-dots" aria-hidden>{coffees.map((c, i) => <i key={c.id} className={i === idx ? 'on' : ''} />)}</div>
-      : <div className="wz-count num" aria-hidden>{idx + 1} / {coffees.length}</div>)}
-  </div>;
 }

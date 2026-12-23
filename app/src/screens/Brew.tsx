@@ -1,12 +1,12 @@
 import { HOT_W, ICED_W } from '../lib/ar';
 import { labelOf } from '../lib/loop';
-import { baseName } from '../domain/taste';
-import { useEffect, useRef, useState } from 'react';
+import { baseName, changeWord, LIKED, starsOf } from '../domain/taste';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
 import { getSession, machine, useMachine } from '../machine/store';
-import { activeLot, fmtG } from '../lib/insights';
+import { activeLot, fmtG, ratingsByUser, rootId } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
 import { RName, Sheet, copyText, go, useToast } from '../ui/kit';
@@ -15,6 +15,7 @@ import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
+import { TastingSheet } from './Rate';
 import { ConnChip } from './MachineBits';
 import { DirectBrew, type ConfirmResult, type PrepDone } from './Direct';
 import { Flag } from '../ui/Origin';
@@ -55,6 +56,15 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const m = useMachine();
   const lots = track && recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
+  const [rateN, setRateN] = useState<number | null>(null);   // rated in the circle, before leaving the live screen
+  const ratedBrew = rateN ? d.brews.find(b => b.id === brewId.current) : undefined;
+  // a trial made from a cup I rated below «حلوة»: at the end the question is only whether the change helped
+  const before = useMemo(() => {
+    const up = recipe.in_library === false && recipe.parent_recipe_id ? d.recipes.find(r => r.id === recipe.parent_recipe_id) : undefined; if (!up || !d.uid) return null;
+    const t = ratingsByUser(d, rootId(up))[d.uid] ?? ratingsByUser(d, up.id)[d.uid], v = d.versions.find(x => x.id === up.current_version_id);
+    if (!t || !v || starsOf(t) >= LIKED || v.params.mode !== P.mode) return null;
+    const words = changeWord(P, v.params); return words === 'نفسها' || words === 'وصفة ثانية' ? null : { stars: starsOf(t), words: /^(أنعم|أخشن)$/.test(words) ? `طحنة ${words}` : words };
+  }, [recipe.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [prepW, setPrepW] = useState<PrepDone>({});
   const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
   // the prep page is a focus page: the tab bar steps aside, the start button takes its place
@@ -186,7 +196,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast('لحظة، نثبّت الكوب ثم تقيّمه', 'info'); }} before={before} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
           : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
@@ -213,8 +223,9 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
         {track && !bleMode && <p className="muted small" style={{ margin: 0 }}>البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>}
       </div>
   );
-  if (page) return (<>{inner}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
-  return (<>
+  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} onClose={() => { setRateN(null); onClose(); go('home'); }} /></div>, document.body);
+  if (page) return (<>{inner}{rating}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
+  return (<>{rating}
     <Sheet open onClose={onClose} title={`حضّر: ${brewName(d, recipe, coffee).filter(Boolean).join(' · ')}`} footer={footer}>
       {inner}
     </Sheet>

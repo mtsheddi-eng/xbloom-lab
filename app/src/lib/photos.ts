@@ -30,6 +30,7 @@ export async function uploadBagPhoto(householdId: string, file: File): Promise<s
 // (Cache Storage) and shown instantly on every later visit — no signed URLs that change every hour, no re-download.
 // Downloads go through the signed-in Supabase client, so storage policies still apply. Cleared on sign-out.
 const CACHE = 'xbl-photos-v1';
+export const CUT = 'cut1/';   // the bag cut out of its photo is kept next to it
 const keyFor = (path: string) => `${location.origin}/__xbl_photos/${path}`;
 const mem = new Map<string, string>();                    // path → object URL (this session)
 const inflight = new Map<string, Promise<string | null>>();
@@ -51,14 +52,14 @@ const idbDo = async <T,>(mode: IDBTransactionMode, f: (st: IDBObjectStore) => ID
   const db = await idb(); if (!db) return null;
   return new Promise(res => { try { const r = f(db.transaction('p', mode).objectStore('p')); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
 };
-async function fromDevice(path: string): Promise<Blob | null> {
+export async function fromDevice(path: string): Promise<Blob | null> {
   if (hasCaches()) {
     try { const r = await (await caches.open(CACHE)).match(keyFor(path)); if (r) return await r.blob(); } catch { /* fall through */ }
   }
   const b = await idbDo<Blob>('readonly', st => st.get(path));
   return b instanceof Blob && b.size > 0 ? b : null;
 }
-async function keepOnDevice(path: string, data: Blob) {
+export async function keepOnDevice(path: string, data: Blob) {
   let ok = false;
   if (hasCaches()) { try { await (await caches.open(CACHE)).put(keyFor(path), new Response(data, { headers: { 'content-type': data.type || 'image/jpeg' } })); ok = true; } catch { /* quota */ } }
   if (!ok) await idbDo('readwrite', st => st.put(data, path));
@@ -123,7 +124,7 @@ export async function syncPhotoCache(paths: string[]) {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) {
       const path = decodeURI(new URL(req.url).pathname.replace(/^\/__xbl_photos\//, ''));
-      if (!want.has(path)) await c.delete(req);
+      if (!want.has(path.replace(CUT, ''))) await c.delete(req);
     }
   } catch { /* ignore */ }
 }

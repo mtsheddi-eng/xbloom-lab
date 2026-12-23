@@ -4,7 +4,7 @@ import { WayStage, type Way } from './WayStage';
 import type { WayK } from './WayIcons';
 import { supabase, type Recipe } from '../lib/supabase';
 import { prefFor, useStore, type BrewMemo } from '../lib/store';
-import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, relTime, suggestCoffee } from '../lib/insights';
+import { coffeesByRecentUse, launchRot, rankRecipesForCoffee, ratingsByUser, suggestCoffee } from '../lib/insights';
 import { duplicateId } from '../lib/errors';
 import { blankRecipe, canonical, hasErrors, nearlySame, SAFE, validate, type RecipeParams } from '../domain/recipe';
 import { extractUrl, isXbloomShare, missingLabel, normalizeUrl, parseRecipe } from '../domain/parse';
@@ -28,7 +28,8 @@ import { promiseOf, starsOf } from '../domain/taste';
 import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { ORIGINAL_NAME, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, LabQuick, RCard, WayRow, tagVs, type CreateDraft } from './Create';
-import { CoffeeFlow, Cta, Dock, WzHead, centerIn } from './wizard';
+import { liftBag, Shelf } from './Shelf';
+import { Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
 import type { Creation } from '../domain/create';
 
@@ -64,22 +65,6 @@ const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
 /** «حضّر»: coffee, amounts, hot/iced, strength + taste, then one small line for the recipe in use. Every brew is logged as an experiment
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
 /** `saveOnly` (from «وصفاتنا ← + وصفة»): the same page, but the button creates the recipe (with a name) in the library instead of brewing it. */
-/** one line of «حضّرها مرة ثانية»: flag, coffee · recipe, hot/cold, dose, when, my stars; the round button opens the prep page straight away */
-function RecentRow({ r, brewId, at, onOpen }: { r: Recipe; brewId: string; at: string; onOpen: () => void }) {
-  const d = useStore();
-  const c = d.coffees.find(x => x.id === r.coffee_id);
-  const o = c ? originOf(c) : null;
-  const iced = r.mode === 'iced';
-  const name = c ? <>{baseName(c.name)} · <RName t={labelOf(d, r, c)} /></> : r.title;
-  const t = d.tastings.find(x => x.brew_session_id === brewId && x.user_id === d.uid) ?? (d.uid ? ratingsByUser(d, r.id)[d.uid] : undefined);
-  return <button type="button" className="rr" onClick={onOpen}>
-    {o ? <span className="rr-f"><Flag code={o.code} size={34} /></span> : <span className="rr-f none" />}
-    <span className="rr-g"><span className="rr-t"><b dir="auto">{name}</b><span className="grow" /><span className="lc-so">{relTime(at)}</span></span>
-      <small><span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>
-        {t && <Stars n={starsOf(t)} size={12} />}</small></span>
-    <span className="rr-go" aria-hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></span>
-  </button>;
-}
 
 export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, next, autoConfirm, initialWay }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; next?: boolean; autoConfirm?: boolean; initialWay?: 'lab' }) {
   const d = useStore();
@@ -133,7 +118,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
   const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
   const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
-  const dir = useRef<'f' | 'b' | 'n'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
+  const dir = useRef<'f' | 'b' | 'n' | 'l'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
   const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
@@ -150,6 +135,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [going, setGoing] = useState<string | null>(null);   // the recipe being started from its card
   const wayFor = useRef(coffee);
   useEffect(() => { if (wayFor.current !== coffee) { wayFor.current = coffee; setWay(null); } }, [coffee]);   // another coffee starts again from its natural way
+  const flying = useRef(false);
   const [coffeeQ, setCoffeeQ] = useState('');
   const [, setGoTick] = useState(0);
   const wantGo = useRef<{ kind: 'ours'; id: string } | { kind: 'created' } | null>(null);
@@ -520,18 +506,6 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const goSummary = P && Number.isFinite(P.doseG) && Number.isFinite(P.brewWaterMl) ? (iced ? (iceNeeded ? '' : `\u200E${P.doseG} g بن · \u200E${P.brewWaterMl} ml ماء · \u200E${P.iceG} g ثلج`) : `\u200E${P.doseG} g بن · \u200E${P.brewWaterMl} ml ماء`) : '';
 
   // ───── pieces of the pages ─────
-  const recentBrews = useMemo(() => {
-    if (!d.uid) return [];
-    const seen = new Set<string>(), out: { id: string; recipe: Recipe; at: string }[] = [];
-    for (const b of [...d.brews].filter(x => x.created_by === d.uid && x.status !== 'cancelled').sort((x, y) => y.created_at.localeCompare(x.created_at))) {
-      const r = d.recipes.find(x => x.id === b.recipe_id); const cf = r?.coffee_id ? d.coffees.find(c => c.id === r.coffee_id && !c.archived_at) : undefined;
-      if (!r || !cf) continue;
-      const key = `${cf.id}|${r.mode}|${r.title}`; if (seen.has(key)) continue; seen.add(key);
-      out.push({ id: b.id, recipe: r, at: b.created_at });
-      if (out.length >= 2) break;
-    }
-    return out;
-  }, [d.brews, d.recipes, d.coffees, d.uid]);
   const chooseCoffee = (id: string) => { labDraft.current = null; if (recipePicked.current) { recipePicked.current = false; touched.current = new Set(); } coffeeTouched.current = true; setCoffee(id); };
   const shownCoffees = coffeeQ.trim() ? coffees.filter(c => matches(coffeeQ, coffeeHaystack(c))) : coffees;
   const nameOf = baseName(coffeeObj?.name);
@@ -759,7 +733,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── «+ وصفة» (saveOnly): the old single page ─────
   if (saveOnly) return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
     <div className="bp-sec bp-first">
       <div className="coffee-strip bp-cofs fade-x" role="radiogroup" aria-label="المحصول" ref={stripRef}>
         {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => chooseCoffee(cf.id)}>
@@ -785,7 +759,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── the wizard ─────
   const inPre = !!sheet && !!sheetRec && !!sheetVer && !!sheetP;
-  const title = inPre ? 'التجهيز' : step === 'cof' ? 'اختر المحصول' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : 'بجهزها بنفسي';
+  const title = inPre ? 'التجهيز' : step === 'cof' ? 'وش ودك تحضّر؟' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : 'بجهزها بنفسي';
   const n = inPre ? 3 : step === 'cof' ? 1 : 2;
   // a shortcut that opened the wizard part-way (a recipe / «حضّرها» from home or a coffee, «ابتكر لي» from home) goes back to where it came from,
   // never through wizard steps the person did not walk through
@@ -801,19 +775,16 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} action={!inPre && step === 'cof' && coffees.length > 0 ? <button type="button" className="btn soft sm hd-add" onClick={() => setNewCoffee('')}><I.Plus size={16} />محصول</button> : undefined} />
+    <WzHead title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
     <div className="wz-pg" key={pageKey} data-dir={dir.current} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>
         : <>
-          {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => { const q = e.target.value; setCoffeeQ(q); const hit = q.trim() ? coffees.filter(c => matches(q, coffeeHaystack(c))) : coffees; if (hit.length && !hit.some(c => c.id === coffee)) chooseCoffee(hit[0].id); }} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
-          {shownCoffees.length ? <CoffeeFlow coffees={shownCoffees} value={coffee} onChange={chooseCoffee} onOpen={coffeeObj ? () => push('method') : undefined} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
-          {recentBrews.length > 0 && <div className="wz-rec">
-            <small>حضّرها مرة ثانية</small>
-            <div className="rr-list">{recentBrews.map(x => <RecentRow key={x.id} r={x.recipe} brewId={x.id} at={x.at} onOpen={() => go(`brew?rebrew=${x.id}&go=1`)} />)}</div>
-          </div>}
+          {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => setCoffeeQ(e.target.value)} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
+          {shownCoffees.length ? <Shelf coffees={shownCoffees} onAdd={coffeeQ.trim() ? undefined : () => setNewCoffee('')} onPick={(c, bag) => { if (flying.current) return; flying.current = true;
+            liftBag(bag, () => { flying.current = false; chooseCoffee(c.id); push('method'); dir.current = 'l'; }); }} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
           <div className="wz-pad" aria-hidden />
         </>)}
 

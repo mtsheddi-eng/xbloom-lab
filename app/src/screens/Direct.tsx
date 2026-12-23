@@ -21,7 +21,7 @@ type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
 
 export type PrepDone = { beans?: number | 'skip'; ice?: number | 'skip' };
-export function DirectBrew({ P, title, label, flag, invalid, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights }: {
+export function DirectBrew({ P, title, label, flag, invalid, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, before }: {
   P: RecipeParams; title: string; label?: string; flag?: string; invalid: boolean;
   log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per sheet)
   confirm: () => Promise<ConfirmResult>;       // confirm_brew (idempotent)
@@ -31,6 +31,8 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   alt?: ReactNode;                             // the quieter second button (xBloom cloud)
   onBusy?: (busy: boolean) => void;            // true while anything is being sent / brewed (the wizard's back button is off then)
   onWeights?: (w: PrepDone, redo: (k: 'beans' | 'ice') => void) => void;   // the page header shows what was weighed (a tap there weighs again)
+  onRate?: (n: number) => void;                // a star touched in the full circle at the end
+  before?: { stars: number; words: string } | null;   // the cup this one changes (my stars on it, what was changed)
   dock?: boolean;                              // the start area is the wizard's fixed bottom dock (page mode) instead of a sticky strip in the sheet
 }) {
   const m = useMachine();
@@ -226,6 +228,6 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }

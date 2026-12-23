@@ -58,7 +58,7 @@ function Main() {
   const d = useStore(), m = useMachine(), [ask, askSheet] = useAsk();
   const xb = activeConnection(d, d.uid)?.status === 'connected';
   return (<>
-    <div className="topbar"><h1 className="grow">الإعدادات</h1></div>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('home')}><I.Back /></button><h1 className="grow">الإعدادات</h1></div>
     <button type="button" className="sx-me" onClick={() => go('settings/account')}><Avatar p={d.me} lg /><span className="grow"><b>{d.me?.display_name}</b><small>حسابي، كلمة المرور، المدينة</small></span><I.Chevron size={18} /></button>
     <div className="sx-c">
       <Row icon={<I.Cup />} tone="br" title="قهوتي" sub="مقاديرك المعتادة للحار والبارد" to="coffee" />
@@ -228,7 +228,7 @@ function Alerts() {
 }
 
 const HELP: [string, ReactNode][] = [
-  ['كيف أبدأ؟', <>أضف محصولك من «محاصيلنا» (صورة الكيس تكفي)، ثم اضغط «حضّر» واختر الطريقة. بعد ما تشرب، قيّم الكوب، والتطبيق يعدّل الوصفة الجاية على ذوقك.</>],
+  ['كيف أبدأ؟', <>أضف محصولك من «قهوتنا» (صورة الكيس تكفي)، ثم اضغط «حضّر» واختر الطريقة. بعد ما تشرب، قيّم الكوب، والتطبيق يعدّل الوصفة الجاية على ذوقك.</>],
   ['ليش ما يتصل بجهازي؟', <>التحضير المباشر يحتاج متصفح يدعم البلوتوث. في الآيفون: افتح التطبيق من Portal أو Bluefy، لأن سفاري ما يدعمه. في الأندرويد: كروم. وتأكد إن تطبيق xBloom الرسمي مقفول.</>],
   ['ما عندي متصفح بلوتوث؟', <>اربط حساب xBloom من «جهازي»، والتطبيق يرسل الوصفة لتطبيقهم الرسمي وتحضّرها منه. أو انسخ الإعدادات وعبّها بنفسك.</>],
   ['وش معنى النسبة 1:16؟', <>كل جرام بن يقابله 16 جرام ماء. رقم أصغر يعني قهوة أثقل، ورقم أكبر يعني أخف.</>],

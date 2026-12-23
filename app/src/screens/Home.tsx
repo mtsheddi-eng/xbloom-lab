@@ -2,23 +2,23 @@ import { HOT_W, ICED_W } from '../lib/ar';
 import { kashida } from '../ui/kashida';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { approved, launchRot, rankRecipesForCoffee, relTime, suggestCoffee } from '../lib/insights';
+import { approved, launchRot, otherCoffees, rankRecipesForCoffee, ratingsByUser, relTime, steadyCoffee, suggestCoffee } from '../lib/insights';
 import { Avatar, RName, Sheet, StarPick, Stars, go, useToast } from '../ui/kit';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import * as I from '../ui/icons';
 import { PendingBrewCard } from './Brew';
 import { TastingSheet } from './Rate';
-import { BagFrame } from './Coffees';
+import { Bag } from './Shelf';
+import { brewFinal } from '../lib/brewFinal';
 import { baseName, STAR_WORD, starsOf } from '../domain/taste';
 import { labelOf, nextCup } from '../lib/loop';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
-import { useSignedUrl } from '../lib/photos';
 import { SlideCard } from './SlideBrew';
 import { NavCup } from '../ui/navIcons';
-import { freeBag, freeBagOf } from '../lib/freeBag';
+import { useBag } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
-import type { Brew, Coffee } from '../lib/supabase';
+import type { Brew, Coffee, Recipe, Tasting } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
 import { greetingAt } from '../domain/dayPart';
 import { cityOf } from '../domain/cities';
@@ -67,67 +67,75 @@ function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode:
 
 /** «قهوة اليوم»: the bag, its name and one circle; hot or cold is asked only when the circle is touched (SlideBrew) */
 const BAG_W = 146, BAG_H = 150;   // the most room a bag takes; the card's height never changes with the photo
-function TodayCard({ c }: { c: Coffee }) {
+function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const d = useStore();
   const uid = d.uid!;
-  const url = useSignedUrl(c.photo_paths?.[0]);
-  const has = !!c.photo_paths?.length;
-  const key = c.photo_paths?.[0] ?? '';
-  const [bag, setBag] = useState(() => freeBagOf(key));   // ready at once when coming back to home
-  useEffect(() => { let on = true; setBag(freeBagOf(key)); if (url) freeBag(key, url).then(b => { if (on) setBag(b); }, () => undefined); return () => { on = false; }; }, [key, url]);
+  const { bag, has } = useBag(c);
   const bw = bag ? Math.round(Math.min(BAG_W, BAG_H * bag.ratio)) : 0;
   const o = originOf(c);
   const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   const t = { hot: targetFor(d, uid, c, 'hot'), iced: targetFor(d, uid, c, 'iced') };
+  const seen = targetFor(d, uid, c, last), mine = approved(d, uid, c.id, last), st = mine ? ratingsByUser(d, mine.id)[uid] : undefined, nx = mine ? null : nextCup(d, uid, c.id, last);
+  // why this one, in one line (it steps aside while the circle says what it will make)
+  const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
   return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
     bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
       {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
-    <span className="tc-eb">قهوة اليوم</span>
+    <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}</span>
     <b dir="auto">{baseName(c.name)}</b>
     {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}
+    {why && <div className="tc-why">{why}</div>}
   </SlideCard>;
 }
 
-/** «يوميات قهوتنا»: the last 4 cups either of us brewed, each its own card (who, when, coffee, way, dose, the brewer's stars and note) */
+type Cup = { b: Brew; r: Recipe; c?: Coffee; mode: string; ts: Tasting[]; t?: Tasting };
+const partOf = (h: number) => h < 4 ? 'الليل' : h < 7 ? 'الفجر' : h < 11 ? 'الصباح' : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : h < 20 ? 'المغرب' : 'الليل';
+/** «قبل 20 د»، then «اليوم الفجر»، «أمس العصر», then how many days */
+const cupTime = (iso: string) => { const t = new Date(iso), n = new Date(); if (+n - +t < 3600000) return relTime(iso); const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), k = Math.round((day(n) - day(t)) / 86400000); return k === 0 ? `اليوم ${partOf(t.getHours())}` : k === 1 ? `أمس ${partOf(t.getHours())}` : k === 2 ? 'قبل يومين' : k < 11 ? `قبل ${k} أيام` : `قبل ${k} يوم`; };
+
+/** «يوميات قهوتنا»: the last two cups either of us had, a line each: the bag, what it was and when, how it was, and whose it was. A tap opens the cup */
 function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
   const d = useStore();
-  const items = useMemo(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).flatMap(b => {
+  const items = useMemo<Cup[]>(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).flatMap(b => {
     const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
     const cid = r.coffee_id ?? d.lots.find(l => l.id === b.lot_id)?.coffee_id;
     const c = cid ? d.coffees.find(x => x.id === cid) : undefined;
     const v = d.versions.find(x => x.id === b.recipe_version_id);
     const ts = d.tastings.filter(x => x.brew_session_id === b.id);
-    const t = ts.find(x => x.user_id === d.uid) ?? ts[0];   // either of us may rate any cup: my opinion first, else the other's
-    return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, t }];
-  }), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings, d.uid]);
-  const rail = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
-  const [full, setFull] = useState<{ who: string; text: string } | null>(null);
+    return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, ts, t: ts.find(x => x.user_id === d.uid) ?? ts[0] }];   // either of us may rate any cup: my opinion first, else the other's
+  }).slice(0, 2), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings, d.uid]);
+  const [open, setOpen] = useState<string | null>(null), kept = useRef<Cup>();
+  const cup = items.find(x => x.b.id === open); if (cup) kept.current = cup;
   if (!items.length) return null;
-  const onScroll = () => { const el = rail.current; if (!el) return; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setAt(Math.min(items.length - 1, Math.round(Math.abs(el.scrollLeft) / (w + 12)))); };
   return <>
-    <div className="h-lbl">يوميات قهوتنا</div>
-    <div className="jr fade-x" ref={rail} onScroll={onScroll} data-noswipe>
-      {items.map(({ b, r, c, mode, t }) => { const p = d.profileOf(t ? t.user_id : b.created_by);
-        const cn = c ? baseName(c.name) : r.title;
-        const note = t?.note?.trim();
-        // the opinion is the story: first and big; who/when/stars under it; what was brewed last and quiet
-        return <div key={b.id} className="jc jc2">
-          <div className="jc-hd"><Avatar p={p} /><span className="jc-who2"><b>{p?.display_name ?? '—'}</b><small>{relTime(b.created_at)}</small></span>{t && <span className="jc-st"><Stars n={starsOf(t)} size={13} /></span>}</div>
-          {note ? <button type="button" className="jc-q" dir="auto" onClick={() => setFull({ who: p?.display_name ?? '', text: note })}>{note}</button>
-            : t ? (t.descriptors.length ? <div className="jc-ds">{t.descriptors.map(x => <span key={x}>{x}</span>)}</div> : <div className="jc-v">{STAR_WORD[starsOf(t)]}</div>)
-            : <div className="jc-rate"><span>كيف طلعت؟</span><StarPick size={24} className="jc-rs" onPick={n => onRate(b, n)} /></div>}
-          <div className="jc-what"><button type="button" className="jc-cup" onClick={() => go(`exp/${b.id}`)}>{c ? <BagFrame c={c} w={38} h={46} /> : null}
-            <span className="jc-wn"><span className="jc-t"><b dir="auto">{cn}</b></span><small>{c ? <bdi><RName t={labelOf(d, r, c)} /></bdi> : null}<em className={mode === 'iced' ? 'c' : 'h'}>{mode === 'iced' ? ICED_W : HOT_W}</em></small></span></button>
-            <button type="button" className="jc-ag" aria-label="حضّرها مرة ثانية" onClick={() => go(`brew?rebrew=${b.id}&go=1`)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4h4" /></svg></button></div>
-        </div>; })}
-    </div>
-    {items.length > 1 && <div className="jr-dots" aria-hidden>{items.map((x, i) => <i key={x.b.id} className={i === at ? 'on' : ''} />)}</div>}
-    <Sheet open={!!full} onClose={() => setFull(null)} title={full ? `رأي ${full.who}` : ''}><p className="jc-full" dir="auto">{full?.text}</p></Sheet>
+    <div className="h-lbl dy-h">يوميات قهوتنا<button type="button" onClick={() => go('recipes?tab=exp')}>الكل</button></div>
+    <div className="dy-l">{items.map(({ b, r, c, t }) => <button key={b.id} type="button" className="dy" onClick={() => setOpen(b.id)}>
+      {c ? <Bag c={c} w={44} h={54} /> : <span className="bg-b" style={{ width: 44, height: 54 }} />}
+      <span className="dy-t"><b dir="auto">{c ? baseName(c.name) : r.title}</b><small>{c && <><bdi><RName t={labelOf(d, r, c)} /></bdi><i>·</i></>}<span>{cupTime(b.created_at)}</span></small></span>
+      <span className="dy-e">{t ? <><Stars n={starsOf(t)} size={14} />{t.descriptors[0] && <small>{t.descriptors[0]}</small>}</> : <em>قيّمها</em>}</span>
+      <span className="dy-w" role="img" aria-label={`حضّرها ${d.profileOf(b.created_by)?.display_name ?? ''}`}><Avatar p={d.profileOf(b.created_by)} /></span></button>)}</div>
+    <Sheet open={!!cup} onClose={() => setOpen(null)} title="الكوب" footer={kept.current && <button className="btn primary big block" onClick={() => { const id = kept.current!.b.id; setOpen(null); go(`brew?rebrew=${id}&go=1`); }}>عِدها</button>}>
+      {kept.current && <CupBody x={kept.current} onRate={n => { setOpen(null); onRate(kept.current!.b, n); }} onMore={() => { setOpen(null); go(`exp/${kept.current!.b.id}`); }} />}</Sheet>
   </>;
 }
+/** one cup: what it was made with, who made it, what each of us said */
+function CupBody({ x: { b, r, c, ts }, onRate, onMore }: { x: Cup; onRate: (n: number) => void; onMore: () => void }) {
+  const d = useStore(), f = brewFinal(d, b.id), P = f?.params, who = d.profileOf(b.created_by);
+  const iced = P?.mode === 'iced', t0 = P?.pours[0]?.temperatureC;
+  return <div className="cup">
+    <div className="cup-h">{c && <Bag c={c} w={84} h={104} />}<div><h3 dir="auto">{c ? baseName(c.name) : r.title}</h3>
+      <div className="cup-r">{c && <bdi><RName t={labelOf(d, r, c)} /></bdi>}<span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span></div>
+      <div className="cup-w"><Avatar p={who} /><span>{who?.display_name ?? '—'} · {cupTime(b.created_at)}</span></div></div></div>
+    {P && <div className="cup-n">{([['البن', `${P.doseG} g`], ['الماء', `${P.brewWaterMl} ml`], ...(iced ? [['الثلج', `${P.iceG} g`]] : []), ...(t0 ? [['الحرارة', `${t0}°`]] : [])] as [string, string][]).map(([k, v]) => <div key={k}><b dir="ltr">{v}</b><small>{k}</small></div>)}</div>}
+    {ts.map(t => <div key={t.id} className="cup-o"><Avatar p={d.profileOf(t.user_id)} /><span className="grow">{t.descriptors.join('، ') || STAR_WORD[starsOf(t)]}{t.note?.trim() && <q dir="auto">{t.note.trim()}</q>}</span><Stars n={starsOf(t)} size={16} /></div>)}
+    {!ts.some(t => t.user_id === d.uid) && <div className="cup-q"><span>{ts.length ? 'ورأيك أنت؟' : 'كيف طلعت؟'}</span><StarPick size={26} className="jc-rs" onPick={onRate} /></div>}
+    <button type="button" className="link-btn cup-m" onClick={onMore}>كل تفاصيل الكوب<I.Chevron size={14} /></button>
+  </div>;
+}
 
+let turn = 0;
+let trying: string | null = null;   // «اقترح لي» holds while the app is open
 export function HomeScreen() {
   const d = useStore();
   const [rate, setRate] = useState<{ b: Brew; n?: number } | null>(null);
@@ -136,7 +144,12 @@ export function HomeScreen() {
   useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
   const rateList = toRate(d, uid).slice(0, 1);
   const pending = pendingMine(d, uid);
-  const suggestion = useMemo(() => suggestCoffee(d, uid, d.prefs, launchRot), [d, uid]);
+  // the same liked coffee every day until I ask for something else
+  const usual = useMemo(() => steadyCoffee(d, uid, id => !!(nextCup(d, uid, id, 'hot') || nextCup(d, uid, id, 'iced'))) ?? suggestCoffee(d, uid, d.prefs, launchRot)?.coffee ?? null, [d, uid]);
+  const [tryId, setTry] = useState(trying);
+  const tryCup = tryId && tryId !== usual?.id ? d.coffees.find(c => c.id === tryId && !c.archived_at) : undefined, shown = tryCup ?? usual;
+  const others = useMemo(() => usual ? otherCoffees(d, uid, usual.id) : [], [d, uid, usual]);
+  const swap = () => { trying = tryCup ? null : others[turn % others.length].id; if (!tryCup) turn++; setTry(trying); };
   const available = d.coffees.filter(c => !c.archived_at);
   const gr = greetingAt(new Date(), cityOf(d.prefs.city));
   const day = new Date().toLocaleDateString('ar', { weekday: 'long' });
@@ -144,6 +157,7 @@ export function HomeScreen() {
   return (<>
     <div className="hh">
       <div className="hh-g"><small>{gr.word} · {day}{gr.sun ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1></div>
+      <button type="button" className="hh-me" aria-label="الإعدادات وحسابي" onClick={() => go('settings')}><Avatar p={d.me} lg /></button>
     </div>
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
@@ -157,10 +171,11 @@ export function HomeScreen() {
       </div>; })}
     {pending.map(b => <PendingBrewCard key={b.id} brew={b} onConfirmed={x => setRate({ b: x })} />)}
 
-    {suggestion ? <>
+    {shown ? <>
         {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
         {/* keyed by the photo: another coffee (or a new photo) never starts from the previous one's picture */}
-        <TodayCard key={`${suggestion.coffee.id}|${suggestion.coffee.photo_paths?.[0] ?? ''}`} c={suggestion.coffee} />
+        <TodayCard key={`${shown.id}|${shown.photo_paths?.[0] ?? ''}`} c={shown} fresh={!!tryCup} />
+        {others.length > 0 && !rateList.length && !pending.length && <button type="button" className="nw" onClick={swap}><span>{tryCup ? 'ودك بالمضمونة؟' : 'خاطرك بشي جديد؟'}</span><b>{tryCup ? 'رجّع قهوتي' : 'اقترح لي'}</b></button>}
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
         <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}

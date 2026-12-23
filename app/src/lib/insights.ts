@@ -103,6 +103,23 @@ export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { co
   return pool[rot % pool.length];
 }
 
+/** «قهوة اليوم» stays put: the coffee of my last cup while it is one I like or one with a change waiting, else the last one I liked, else a suggestion */
+export function steadyCoffee(d: Data, uid: string, waiting: (coffeeId: string) => boolean): Coffee | null {
+  const coffeeOf = (rid?: string) => { const c = d.coffees.find(x => x.id === d.recipes.find(r => r.id === rid)?.coffee_id); return c && !c.archived_at ? c : null; };
+  const brew = new Map(d.brews.filter(b => b.status === 'brewed').map(b => [b.id, b]));
+  const mine = d.tastings.filter(t => t.user_id === uid && brew.has(t.brew_session_id)).sort((a, b) => brew.get(b.brew_session_id)!.created_at.localeCompare(brew.get(a.brew_session_id)!.created_at));
+  const last = mine[0] && coffeeOf(brew.get(mine[0].brew_session_id)!.recipe_id);
+  if (last && (isSuccess(mine[0]) || waiting(last.id))) return last;
+  for (const t of mine) { const c = isSuccess(t) && coffeeOf(brew.get(t.brew_session_id)!.recipe_id); if (c) return c; }
+  return null;
+}
+/** «اقترح لي»: something else than `not`: a coffee I never rated first, then the one I have not had for longest; each tap gives the next one */
+export function otherCoffees(d: Data, uid: string, not: string): Coffee[] {
+  const cof = new Map(d.recipes.map(r => [r.id, r.coffee_id])), of = new Map(d.brews.map(b => [b.id, cof.get(b.recipe_id)]));
+  const rated = new Set(d.tastings.filter(t => t.user_id === uid).map(t => of.get(t.brew_session_id)));
+  return coffeesByRecentUse(d).reverse().filter(c => c.id !== not).sort((a, b) => Number(rated.has(a.id)) - Number(rated.has(b.id)));
+}
+
 export function relTime(iso: string): string {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (m < 1) return 'الآن';

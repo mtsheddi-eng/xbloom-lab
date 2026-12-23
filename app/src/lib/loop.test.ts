@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Data } from './store';
-import { approved, IN_TAG, ratingsByUser } from './insights';
+import { approved, IN_TAG, ratingsByUser, steadyCoffee } from './insights';
 import { beats, journey, labelOf, nextCup } from './loop';
 const P = { schemaVersion: 1, mode: 'hot', device: 'xbloom_studio', dripper: 'omni_dripper_2', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 58, grindRpm: 80,
   pours: [54, 81, 81, 72].map(v => ({ volumeMl: v, temperatureC: 91, flowMlS: 3, pattern: 'spiral', pauseAfterS: 10 })) };
@@ -25,9 +25,15 @@ describe('taste loop', () => {
   });
   it('the next cup is my last complaint applied, until it is brewed', () => {
     const d = make([['A', null, true, 3, 'me', ['مرّة']]]), n = nextCup(d, 'me', 'c', 'hot')!;
-    expect(n.params.grindSize).toBe(60); expect(n.params.pours[0].temperatureC).toBe(90);
+    expect(n.params.grindSize).toBe(60); expect(n.params.pours[0].temperatureC).toBe(91);
     expect(nextCup(make([['A', null, true, 3, 'me', ['مرّة']], ['B', 'A', false, null]]), 'me', 'c', 'hot')).toBeNull();
     expect(nextCup(make([['A', null, true, 5]]), 'me', 'c', 'hot')).toBeNull();
+  });
+  it('the coffee of the day stays on what I like, or on a change waiting', () => {
+    const none = () => false;
+    expect(steadyCoffee(make([['A', null, true, 5]]), 'me', none)?.id).toBe('c');
+    expect(steadyCoffee(make([['A', null, true, 2]]), 'me', none)).toBeNull();
+    expect(steadyCoffee(make([['A', null, true, 2]]), 'me', () => true)?.id).toBe('c');
   });
   it('the original is called by its seal alone', () => {
     const d = make([['وصفة المحمصة', null, true, 4], ['B', 'وصفة المحمصة', false, null], ['C', null, true, null]]); d.recipes[0].tags = ['·original']; d.recipes[0].created_at = '1'; d.recipes[2].created_at = '2';

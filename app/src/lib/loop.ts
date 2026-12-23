@@ -4,8 +4,8 @@ import type { Data } from './store';
 import type { Brew, Coffee, Recipe, Tasting } from './supabase';
 import { ratingsByUser, rootId } from './insights';
 import { brewFinal } from './brewFinal';
-import { applyTweak, feedbackTweak } from '../domain/refEngine';
-import { changeWord, LIKED, nextWords, ownTitle, starsOf } from '../domain/taste';
+import { applyTweak } from '../domain/refEngine';
+import { changeWord, LIKED, nextWords, oneTweak, ownTitle, starsOf } from '../domain/taste';
 import { isOriginal, ORIGINAL_NAME } from '../domain/source';
 import type { RecipeParams } from '../domain/recipe';
 
@@ -36,9 +36,9 @@ export function nextCup(d: Data, uid: string, coffeeId: string, mode: 'hot' | 'i
   let i = -1, t: Tasting | undefined;
   for (let k = since.length - 1; k >= 0 && !t; k--) { t = d.tastings.find(x => x.brew_session_id === since[k].b.id && x.user_id === uid); i = k; }
   if (!t || starsOf(t) >= LIKED) return null;
-  const words = nextWords(t.descriptors), fb = feedbackTweak(t.descriptors), c = since[i];
+  const words = nextWords(t.descriptors), fb = oneTweak(t.descriptors), c = since[i];
   if (!words || !fb || since.slice(i + 1).some(x => x.r.parent_recipe_id === c.r.id)) return null;
-  const params = applyTweak(c.f.params, fb.tweak);
+  const params = applyTweak(c.f.params, fb);
   return { brewId: c.b.id, words, params, recipe: c.r };
 }
 

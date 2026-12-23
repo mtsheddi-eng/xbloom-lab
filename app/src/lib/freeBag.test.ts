@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearPaper, seeBag } from './freeBag';
+import { clearPaper, seeBag } from './bagCut';
 const pic = (W: number, H: number, bg: number[], box?: [number, number, number, number]) => { const p = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = box && x >= box[0] && x < box[2] && y >= box[1] && y < box[3] ? [40, 70, 50] : bg; p.set([...c, 255], (y * W + x) * 4); } return p; };
 describe('the bag on its own', () => {
   it('finds a bag on white or ivory paper', () => { for (const bg of [[255, 255, 255], [255, 253, 248], [240, 240, 238]]) expect(seeBag(pic(100, 140, bg, [20, 30, 80, 120]), 100, 140)).toMatchObject({ free: true, x: 20, y: 30, w: 60, h: 90 }); });

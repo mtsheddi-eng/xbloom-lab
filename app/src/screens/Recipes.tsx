@@ -154,7 +154,7 @@ export function CoffeeGroup({ c, rs, plain }: { c?: Coffee; rs: Recipe[]; plain?
 
 type Taste = 'all' | 'orig' | 'both' | 'me' | 'partner' | 'fix' | 'untried';
 
-export function RecipesScreen() {
+export function RecipesScreen({ exp }: { exp?: boolean }) {
   const d = useStore();
   const [q, setQ] = useState('');
   const [taste, setTaste] = useState<Taste>('all');
@@ -162,7 +162,7 @@ export function RecipesScreen() {
   const [archived, setArchived] = useState(false);
   const [fm, setFm] = useState(false);
   const fmRef = useRef<HTMLSpanElement>(null);
-  const [tab, setTab] = useState<'lib' | 'exp'>('lib');   // «وصفاتنا» | «التجارب» (every brew from «حضّر» lands in التجارب first)
+  const [tab, setTab] = useState<'lib' | 'exp'>(exp ? 'exp' : 'lib');   // «وصفاتنا» | «التجارب» (every brew from «حضّر» lands in التجارب first)
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
   const partnerName = d.partner?.display_name;
   const tasteOpts = ([...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'الطرف الآخر'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]);
@@ -217,7 +217,8 @@ export function RecipesScreen() {
 
   return (<>
     <div className="topbar">
-      <h1>{archived ? 'الوصفات المؤرشفة' : 'وصفاتنا'}</h1>
+      <button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button>
+      <h1 className="grow">{archived ? 'الوصفات المؤرشفة' : 'وصفاتنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || archived) && <button className="icon-btn" aria-pressed={archived} aria-label={archived ? 'الوصفات الحالية' : 'المؤرشفة'} onClick={() => setArchived(a => !a)}><I.Archive /></button>}
         {!archived && <button className="btn soft sm hd-add" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}

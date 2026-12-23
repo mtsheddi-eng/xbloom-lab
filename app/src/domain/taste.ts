@@ -2,7 +2,7 @@
 // what the next cup changes, and the name a recipe earns from what was liked about it.
 import { cupMl } from './brew';
 import type { RecipeParams } from './recipe';
-import { feedbackTweak } from './refEngine';
+import { feedbackTweak, type SmartTweak } from './refEngine';
 
 export type Verdict = 'great' | 'ok' | 'needs_work';
 export const STAR_WORD = ['', 'ما عجبتني', 'ينقصها شيء', 'زينة', 'عجبتني', 'رهيبة'] as const;
@@ -35,8 +35,14 @@ export function spotOf(words: string[]): Spot | null {
 }
 
 /** what the next cup changes, in words that match exactly what the engine will do; null when there is nothing to change */
-export function nextWords(words: string[]): string | null {
+/** one thing at a time: of what a complaint asks for, only the strongest is changed, so the next cup says whether it was the reason */
+export function oneTweak(words: string[]): SmartTweak | null {
   const t = feedbackTweak(words)?.tweak; if (!t) return null;
+  const g = Math.abs(t.grind) / 2, h = Math.abs(t.temp) / 1.5, r = Math.abs(t.ratio) / 0.4, top = Math.max(g, h, r); if (!top) return null;
+  return { grind: g === top ? t.grind : 0, temp: g !== top && h === top ? t.temp : 0, ratio: g !== top && h !== top ? t.ratio : 0, bloomPause: 0 };
+}
+export function nextWords(words: string[]): string | null {
+  const t = oneTweak(words); if (!t) return null;
   const out = [
     t.grind <= -2 ? 'طحنة أنعم' : t.grind < 0 ? 'طحنة أنعم شوي' : t.grind >= 2 ? 'طحنة أخشن' : t.grind > 0 ? 'طحنة أخشن شوي' : '',
     t.temp > 0 ? 'حرارة أعلى درجة' : t.temp < 0 ? 'حرارة أقل درجة' : '',

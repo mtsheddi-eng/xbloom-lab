@@ -11,15 +11,13 @@ import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
-import { NavBook, NavCup, NavSack } from './ui/navIcons';
+import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
 type TabIc = (p: { size?: number; strokeWidth?: number }) => JSX.Element;
-const TBook: TabIc = () => <NavBook />;
 const TCup: TabIc = () => <NavCup />;
 const TSack: TabIc = () => <NavSack />;
 // house/gear glyphs have built-in margins: sized so all four tab icons read the same visual size
 const THouse: TabIc = p => <I.House size={30} strokeWidth={(p.strokeWidth ?? 1.75) * 22 / 30} />;
-const TGear: TabIc = p => <I.Gear size={28} strokeWidth={(p.strokeWidth ?? 1.75) * 22 / 28} />;
 const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
 
 // capture invite links before auth: #/join/<token>
@@ -133,11 +131,11 @@ function Shell() {
   switch (page) {
     case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
     case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
-    case 'recipes': screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen />; break;
+    case 'recipes': tab = 'coffees'; screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen key={query} exp={params.get('tab') === 'exp'} />; break;
     // old «recipe/…?brew=1» links: brewing always happens on «حضّر»
     case 'recipe': if (params.get('brew') === '1') { screen = <BrewScreen key={query + (rest[0] ?? '')} recipeId={sub} />; tab = 'brew'; break; }
-      screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
-    case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'recipes'; break;
+      screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'coffees'; break;
+    case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'coffees'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
@@ -153,8 +151,8 @@ function Shell() {
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
-      {/* «حضّر» in the middle (most used); adding a coffee by photo lives on «محاصيلنا» and in the coffee picker */}
-      {([['home', THouse, 'الرئيسية'], ['recipes', TBook, 'وصفاتنا'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'محاصيلنا'], ['settings', TGear, 'الإعدادات']] as const).map(([k, Ic, l]) =>
+      {/* «حضّر» in the middle (most used); recipes and coffees live together in «قهوتنا»; settings open from the avatar on the home screen */}
+      {([['home', THouse, 'الرئيسية'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'قهوتنا']] as const).map(([k, Ic, l]) =>
         k === 'brew'
           ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => requestAnimationFrame(() => requestAnimationFrame(() => go(k)))}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}

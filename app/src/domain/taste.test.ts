@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changeWord, earnedName, nextWords, occasionsOf, ownTitle, spotAt, spotOf, starsOf, verdictOf, wordsAt } from './taste';
-import { applyTweak, feedbackTweak } from './refEngine';
+import { changeWord, earnedName, nextWords, occasionsOf, oneTweak, ownTitle, spotAt, spotOf, starsOf, verdictOf, wordsAt } from './taste';
+import { applyTweak } from './refEngine';
 import type { RecipeParams } from './recipe';
 const P: RecipeParams = { schemaVersion: 1, mode: 'hot', device: 'xbloom_studio', dripper: 'omni_dripper_2', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 58, grindRpm: 80,
   pours: [54, 81, 81, 72].map(v => ({ volumeMl: v, temperatureC: 91, flowMlS: 3, pattern: 'spiral' as const, pauseAfterS: 10 })) };
@@ -14,9 +14,10 @@ describe('compass', () => {
   it('older words land on their side', () => { expect(spotOf(['تجفّف الفم'])).toEqual({ x: 1, y: 0 }); expect(spotOf(['نكهات ضعيفة'])).toEqual({ x: 0, y: -1 }); expect(spotOf([])).toBeNull(); });
   it('the sentence says what the engine really does', () => {
     for (const x of [-1, 0, 1] as const) for (const y of [-1, 0, 1] as const) {
-      const w = wordsAt({ x, y }), s = nextWords(w), t = feedbackTweak(w);
+      const w = wordsAt({ x, y }), s = nextWords(w), t = oneTweak(w);
       if (!t) { expect(s).toBeNull(); continue; }
-      const q = applyTweak(P, t.tweak);
+      const q = applyTweak(P, t);
+      expect([q.grindSize !== P.grindSize, q.pours[0].temperatureC !== 91, q.brewWaterMl !== 288].filter(Boolean)).toHaveLength(1);   // one change at a time
       expect(!!s?.includes('أنعم')).toBe(q.grindSize < P.grindSize); expect(!!s?.includes('أخشن')).toBe(q.grindSize > P.grindSize);
       expect(!!s?.includes('حرارة أعلى')).toBe(q.pours[0].temperatureC > 91); expect(!!s?.includes('حرارة أقل')).toBe(q.pours[0].temperatureC < 91);
       expect(!!s?.includes('ماء أقل')).toBe(q.brewWaterMl < 288); expect(!!s?.includes('ماء أكثر')).toBe(q.brewWaterMl > 288);
