@@ -29,6 +29,7 @@ import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recip
 import { ORIGINAL_NAME, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
 import { CreatePanel, LabQuick, RCard, WayRow, tagVs, type CreateDraft } from './Create';
 import { liftBag, Shelf } from './Shelf';
+import { arrivesStill, leaving, steppedBack } from '../lib/swipeBack';
 import { Cta, Dock, WzHead, centerIn } from './wizard';
 import { Stepper, STRENGTH_WORD, TASTE_TILES } from './BrewBits';
 import type { Creation } from '../domain/create';
@@ -121,10 +122,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const dir = useRef<'f' | 'b' | 'n' | 'l'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
   const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
-  const push = (x: Step) => { dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
-  const pop = () => { dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
-  const openPre = (v: { id: string; params: RecipeParams }) => { dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
-  const closePre = () => { dir.current = 'b'; setSheet(null); setPrepBusy(false); };
+  const push = (x: Step) => { leaving(); dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
+  const pop = () => { steppedBack(); dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
+  const openPre = (v: { id: string; params: RecipeParams }) => { if (performance.now() - born.current > 600) leaving(); dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
+  const closePre = () => { steppedBack(); dir.current = 'b'; setSheet(null); setPrepBusy(false); };
   const [prepBusy, setPrepBusy] = useState(false);
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
@@ -510,7 +511,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const shownCoffees = coffeeQ.trim() ? coffees.filter(c => matches(coffeeQ, coffeeHaystack(c))) : coffees;
   const nameOf = baseName(coffeeObj?.name);
   const whoRow = coffeeObj && <div className="wz-who"><Thumb c={coffeeObj} size="xs" /><span className="grow" dir="auto"><b>{nameOf}</b>{coffeeObj.roaster ? <small> · {coffeeObj.roaster}</small> : null}</span>
-    <button type="button" className="link-btn" onClick={() => { walked.current = true; dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button></div>;
+    <button type="button" className="link-btn" onClick={() => { walked.current = true; steppedBack(); dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button></div>;
 
   /** the coffee as the page's title (flag, a small gold word saying what this page does, the name, «تغيير») — as on «كيف تحضّر» */
   const coffeeHead = (eyebrow: string, full = false) => { const o = coffeeObj ? originOf(coffeeObj) : null; return coffeeObj && <div className="ph mh rk-hd">
@@ -518,7 +519,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
       <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}</h2>
         {full && (coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}</div>
-      <button type="button" className="mh-ch" onClick={() => { walked.current = true; dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button>
+      <button type="button" className="mh-ch" onClick={() => { walked.current = true; steppedBack(); dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button>
     </div></div>; };
 
   /** a card was chosen: a ✓ circle on it; the page moves on only when «التالي» is pressed */
@@ -770,22 +771,24 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (stack.length > 1) { setPicking(null); wantGo.current = null; pop(); return; }
     go('home');
   };
+  // where the arrow leads, for the hand that pulls the page: the page opened before (nothing), this wizard's step before, or home
+  const to = inPre ? (enteredPre && !walked.current ? undefined : 'step' as const) : enteredAt !== 'cof' && !walked.current && stack.length <= 2 && step === enteredAt ? undefined : stack.length > 1 ? 'step' as const : 'home' as const;
   const pageKey = inPre ? 'pre' : step;
   // how this step arrives, decided once: a step opened with the page itself comes in with it (not a second fade inside the first)
-  if (arrival.current.key !== pageKey) arrival.current = { key: pageKey, dir: performance.now() - born.current < 600 ? 'n' : dir.current };
+  if (arrival.current.key !== pageKey) arrival.current = { key: pageKey, dir: arrivesStill() || performance.now() - born.current < 600 ? 'n' : dir.current };
 
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
-    <WzHead title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
-    <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-step={inPre ? undefined : step}>
+    <WzHead to={to} title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
+    <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-view={pageKey} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>
         : <>
           {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => setCoffeeQ(e.target.value)} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
-          {shownCoffees.length ? <Shelf coffees={shownCoffees} onAdd={coffeeQ.trim() ? undefined : () => setNewCoffee('')} onPick={(c, bag) => { if (flying.current) return; flying.current = true;
+          {shownCoffees.length ? <Shelf coffees={shownCoffees} onAdd={coffeeQ.trim() ? undefined : () => setNewCoffee('')} onPick={(c, bag) => { if (flying.current) return; flying.current = true; leaving();
             liftBag(bag, () => { flying.current = false; chooseCoffee(c.id); push('method'); dir.current = 'l'; }); }} /> : <div className="wz-empty">ما لقينا محصولًا بهذا الاسم.</div>}
           <div className="wz-pad" aria-hidden />
         </>)}

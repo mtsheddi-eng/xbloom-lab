@@ -11,6 +11,7 @@ import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
+import { arrivesStill, installSwipeBack } from './lib/swipeBack';
 import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
@@ -33,7 +34,7 @@ const SettingsScreen = lazy(getSettings);
 /** one short fade when a page opens; nothing is toggled afterwards (a late attribute change restarted animations: the page «moved» a second after opening) */
 let firstPage = true;   // the first page is already there under the opening screen as it dissolves
 function Page({ children }: { children: React.ReactNode }) {
-  const [first] = useState(() => { const v = firstPage; firstPage = false; return v; });
+  const [first] = useState(() => { const v = firstPage || arrivesStill(); firstPage = false; return v; });
   return <div className={`page${first ? ' first' : ''}`}>{children}</div>;
 }
 
@@ -62,28 +63,8 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   </>);
 }
 
-/** Swipe sideways (either direction) = back. Presses the closest «إغلاق» (open sheet) or «رجوع» button, so every page's own back logic applies; does nothing on the main tabs. */
-function useSwipeBack() {
-  useEffect(() => {
-    let st: { x: number; y: number; t: number } | null = null;
-    const scrollable = (el: Element | null) => { for (let e = el as HTMLElement | null; e && e !== document.body; e = e.parentElement) { if (e.dataset?.noswipe != null || /^(INPUT|TEXTAREA|SELECT|CANVAS)$/.test(e.tagName)) return true; if (e.scrollWidth > e.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowX)) return true; } return false; };
-    const vis = (b: HTMLElement) => b.offsetParent !== null || getComputedStyle(b).position === 'fixed';
-    const start = (e: TouchEvent) => { st = e.touches.length === 1 && !scrollable(e.target as Element) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; };
-    const end = (e: TouchEvent) => {
-      const s = st; st = null; if (!s) return;
-      const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-      if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * .55 || Date.now() - s.t > 800) return;
-      const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(sel)).filter(b => vis(b)).pop();
-      const b = pick('button[aria-label="إغلاق"]') || pick('button[aria-label="رجوع"]');
-      if (b && !b.disabled) b.click();
-    };
-    document.addEventListener('touchstart', start, { passive: true }); document.addEventListener('touchend', end, { passive: true });
-    return () => { document.removeEventListener('touchstart', start); document.removeEventListener('touchend', end); };
-  }, []);
-}
-
 function Shell() {
-  useSwipeBack();
+  useEffect(installSwipeBack, []);
   const d = useStore();
   const [route] = useRoute();
   const [update, setUpdate] = useState(false);

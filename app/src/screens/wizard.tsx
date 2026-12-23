@@ -1,6 +1,7 @@
 // Pieces of the «حضّر» wizard (coffee → method → recipe → prep → brew): header with the connection pill, the step bar,
 // and the shared «التالي» button. Nothing here knows about recipes or the machine's protocol.
 import type { ReactNode } from 'react';
+import type { BackTo } from '../lib/swipeBack';
 import * as I from '../ui/icons';
 import { machine, useMachine } from '../machine/store';
 
@@ -27,10 +28,10 @@ export function ConnPill() {
   return <button type="button" className={`wz-conn ${wait ? 'wait' : ''}`} disabled={wait} aria-live="polite" onClick={() => { void machine.connect(false); }}><i />{label}</button>;
 }
 
-export function WzHead({ title, n, onBack, backOff, action, bare }: { title: string; n: number; onBack: () => void; backOff?: boolean; action?: ReactNode; bare?: boolean }) {
+export function WzHead({ title, n, onBack, backOff, action, bare, to }: { to?: BackTo; title: string; n: number; onBack: () => void; backOff?: boolean; action?: ReactNode; bare?: boolean }) {
   return <>
     <div className="wz-hd">
-      <button type="button" className="icon-btn soft wz-back" aria-label="رجوع" disabled={backOff} onClick={onBack}><I.Back /></button>
+      <button type="button" className="icon-btn soft wz-back" aria-label="رجوع" data-back={to} disabled={backOff} onClick={onBack}><I.Back /></button>
       <StepsBar n={n} />
       {n >= 3 ? <ConnPill /> : <span className="wz-side" aria-hidden />}
     </div>

@@ -3,6 +3,7 @@ import { HOT_W, ICED_W } from '../lib/ar';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { arError } from '../lib/errors';
 import type { Profile } from '../lib/supabase';
+import { leaving } from '../lib/swipeBack';
 import * as I from './icons';
 import { AvatarArt, isAvatarKey, type AvatarKey } from './avatars';
 import { useStore } from '../lib/store';
@@ -12,9 +13,9 @@ export function useRoute(): [string[], (path: string) => void] {
   const parse = () => (location.hash.replace(/^#\/?/, '') || 'home').split('/').map(decodeURIComponent);
   const [r, setR] = useState(parse);
   useEffect(() => { const f = () => { setR(parse()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
-  return [r, (p: string) => { location.hash = '/' + p; }];
+  return [r, go];
 }
-export const go = (p: string) => { location.hash = '/' + p; };
+export const go = (p: string) => { if (location.hash !== `#/${p}`) leaving(); location.hash = '/' + p; };
 export const back = (fallback: string) => { if (history.length > 1) history.back(); else go(fallback); };
 
 // ───────── toast ─────────
