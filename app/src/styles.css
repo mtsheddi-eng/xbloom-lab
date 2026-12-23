@@ -2625,3 +2625,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .shf { gap: 20px; }
 .lcv-q > b { font-size: clamp(16px, 5vw, 18px) !important; } @media (max-height: 740px) { .lcv-q > b { font-size: 16px !important; } .lcv-s button { width: 38px; } }
 .tc-why .mw-st i:not(.on) { color: #CDB98F; }
+/* the photos of a coffee in its form, each with the place it shows in */
+.fpc { gap: 14px; align-items: flex-start; } .fpc > div { width: 98px; display: flex; flex-direction: column; align-items: center; gap: 9px; } .fpc > div > small { font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: nowrap; } .fpc .fph-f, .fpc .fph-add { width: 92px; height: 112px; } .fpc .fph-f { transform: none; }

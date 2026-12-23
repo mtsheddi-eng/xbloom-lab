@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Coffee } from './supabase';
 import { clearPaper, seeBag } from './bagCut';
-import { CUT, fromDevice, keepOnDevice, useSignedUrl } from './photos';
+import { CUT, fromDevice, keepOnDevice, mainPhoto, todayPhoto, useSignedUrl } from './photos';
 
 export interface FreeBag { src: string; ratio: number; free: boolean }
 const done = new Map<string, FreeBag>();
@@ -41,8 +41,8 @@ async function cut(key: string, url: string): Promise<FreeBag> {
 }
 
 /** a coffee's bag, ready to stand anywhere: undefined while its photo is on the way (`has` says there is one) */
-export function useBag(c: Coffee): { bag?: FreeBag; has: boolean } {
-  const key = c.photo_paths?.[0] ?? '', url = useSignedUrl(key);
+export function useBag(c: Coffee, today = false): { bag?: FreeBag; has: boolean } {
+  const key = (today ? todayPhoto(c) : mainPhoto(c)) ?? '', url = useSignedUrl(key);
   const [bag, setBag] = useState(() => freeBagOf(key));   // ready at once when coming back
   useEffect(() => { let on = true; setBag(freeBagOf(key)); if (url) freeBag(key, url).then(b => { if (on) setBag(b); }, () => undefined); return () => { on = false; }; }, [key, url]);
   return { bag, has: !!key };

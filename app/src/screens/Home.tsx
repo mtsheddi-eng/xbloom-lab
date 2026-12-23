@@ -16,6 +16,7 @@ import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
 import { SlideCard } from './SlideBrew';
 import { NavCup } from '../ui/navIcons';
+import { todayPhoto } from '../lib/photos';
 import { useBag } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
 import type { Brew, Coffee, Recipe, Tasting } from '../lib/supabase';
@@ -70,7 +71,7 @@ const BAG_W = 146, BAG_H = 150;   // the most room a bag takes; the card's heigh
 function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const d = useStore();
   const uid = d.uid!;
-  const { bag, has } = useBag(c);
+  const { bag, has } = useBag(c, true);
   const bw = bag ? Math.round(Math.min(BAG_W, BAG_H * bag.ratio)) : 0;
   const o = originOf(c);
   const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
@@ -174,7 +175,7 @@ export function HomeScreen() {
     {shown ? <>
         {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
         {/* keyed by the photo: another coffee (or a new photo) never starts from the previous one's picture */}
-        <TodayCard key={`${shown.id}|${shown.photo_paths?.[0] ?? ''}`} c={shown} fresh={!!tryCup} />
+        <TodayCard key={`${shown.id}|${todayPhoto(shown) ?? ''}`} c={shown} fresh={!!tryCup} />
         {others.length > 0 && !rateList.length && !pending.length && <button type="button" className="nw" onClick={swap}><span>{tryCup ? 'ودك بالمضمونة؟' : 'خاطرك بشي جديد؟'}</span><b>{tryCup ? 'رجّع قهوتي' : 'اقترح لي'}</b></button>}
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>

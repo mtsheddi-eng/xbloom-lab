@@ -17,9 +17,17 @@ export async function compressImage(file: File, max = 1600, quality = 0.82): Pro
   return await new Promise<Blob>((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', quality));
 }
 
-export async function uploadBagPhoto(householdId: string, file: File): Promise<string> {
+/** a coffee may have a photo of its own for «قهوة اليوم»: it is told apart by its file name, so no other photo (the back of the bag) can end up there.
+ *  Each place falls back to the other photo when its own is missing */
+const TODAY = /\/today-/;
+type Pics = { photo_paths?: string[] | null } | undefined;
+export const isToday = (path: string) => TODAY.test(path);
+export const mainPhoto = (c: Pics) => c?.photo_paths?.find(p => !isToday(p)) ?? c?.photo_paths?.[0];
+export const todayPhoto = (c: Pics) => c?.photo_paths?.find(isToday) ?? mainPhoto(c);
+
+export async function uploadBagPhoto(householdId: string, file: File, today = false): Promise<string> {
   const blob = await compressImage(file);
-  const path = `${householdId}/${crypto.randomUUID()}.jpg`;
+  const path = `${householdId}/${today ? 'today-' : ''}${crypto.randomUUID()}.jpg`;
   const { error } = await supabase.storage.from('coffee-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return path;

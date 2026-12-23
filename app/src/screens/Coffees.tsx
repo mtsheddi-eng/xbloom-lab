@@ -7,7 +7,7 @@ import { approved, coffeesByRecentUse, rankRecipesForCoffee, ratingsByUser, relT
 import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
 import { linkIn } from '../lib/linkIn';
 import { draw, finish, NO_NUDGE, prepare, type Nudge, type Prep } from '../lib/bagStudio';
-import { deleteBagPhoto, uploadBagPhoto, useSignedUrl } from '../lib/photos';
+import { deleteBagPhoto, uploadBagPhoto, useSignedUrl, isToday, mainPhoto } from '../lib/photos';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
@@ -23,13 +23,13 @@ import { journey, labelOf, nextCup } from '../lib/loop';
 import { baseName, starsOf } from '../domain/taste';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
-  const url = useSignedUrl(c?.photo_paths?.[0]);
+  const url = useSignedUrl(mainPhoto(c));
   return <div className={`thumb ${size ?? ''}${url ? ' has-photo' : ''}`} style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <I.BagArt seed={c?.id ?? c?.name ?? ''} size={size === 'xs' ? 24 : size === 'sm' ? 30 : 46} />}</div>;
 }
 
 /** the bag photo in a small white frame (as on «قهوة اليوم»); the drawn bag when there is no photo */
 export function BagFrame({ c, w, h }: { c: Coffee; w: number; h: number }) {
-  const url = useSignedUrl(c.photo_paths?.[0]);
+  const url = useSignedUrl(mainPhoto(c));
   return <span className="bf" style={{ width: w, height: h }}>{url ? <img src={url} alt="" /> : <span className="bf-art"><I.BagArt seed={c.id} size={Math.round(w * .5)} /></span>}</span>;
 }
 
@@ -174,6 +174,7 @@ function LinkPhoto({ saved, replaces, take, onFound }: { saved: string; replaces
   </div>;
 }
 
+const ordinary = (c?: Coffee) => c?.photo_paths.filter(p => !isToday(p)) ?? [];
 export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, initialPhotos, saveLabel }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string; initialPhotos?: File[]; saveLabel?: string }) {
   const [dupOf, setDupOf] = useState<Coffee | null>(null);
   const [dupOk, setDupOk] = useState(false);
@@ -189,7 +190,8 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
   const [srcs, setSrcs] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<Method | null>(coffee ? 'manual' : null);
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
-  const [kept, setKept] = useState<string[]>(coffee?.photo_paths ?? []); // existing photos still attached
+  const [kept, setKept] = useState<string[]>(ordinary(coffee)); // existing photos still attached
+  const [keptToday, setKeptToday] = useState(coffee?.photo_paths.find(isToday)), [newToday, setNewToday] = useState<PendingPhoto | null>(null);   // the photo of «قهوة اليوم»
   const [paste, setPaste] = useState('');
   const labOn = useLabEnabled();
   const [readInfo, setReadInfo] = useState<{ busy?: boolean; msg?: string; err?: boolean } | null>(null);
@@ -201,9 +203,10 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPhotos?.length ? 'photo' : initialPaste ? 'paste' : null); setPhotos((initialPhotos ?? []).slice(0, 2).map(file => ({ file, url: URL.createObjectURL(file) }))); setKept(coffee?.photo_paths ?? []); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
+    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPhotos?.length ? 'photo' : initialPaste ? 'paste' : null); setPhotos((initialPhotos ?? []).slice(0, 2).map(file => ({ file, url: URL.createObjectURL(file) }))); setKept(ordinary(coffee)); setKeptToday(coffee?.photo_paths.find(isToday)); setNewToday(null); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
   }
   useEffect(() => () => photos.forEach(p => URL.revokeObjectURL(p.url)), [photos]);
+  useEffect(() => () => { if (newToday) URL.revokeObjectURL(newToday.url); }, [newToday]);
   const set = (k: string, v: string) => { setF(s => ({ ...s, [k]: v })); setSrcs(s => ({ ...s, [k]: 'user' })); };
   const extraFilled = EXTRA.some(([k]) => f[k]) || !!f.notes || !!f.source_url;
 
@@ -294,8 +297,9 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
     const link = linked && /^https?:/i.test(linked.link) ? { source_url: linked.link } : {};
     const paths: string[] = linked ? [await uploadBagPhoto(d.household.id, linked.file)] : [];
     for (const p of addNow.slice(0, Math.max(0, room - keepNow.length))) paths.push(await uploadBagPhoto(d.household.id, p.file));
+    const today = newToday ? [await uploadBagPhoto(d.household.id, newToday.file, true)] : [];
     if (!coffee) {
-      const { data, error } = await supabase.from('coffees').insert({ household_id: d.household.id, ...payload(), ...link, photo_paths: paths }).select('id').single();
+      const { data, error } = await supabase.from('coffees').insert({ household_id: d.household.id, ...payload(), ...link, photo_paths: [...paths, ...today] }).select('id').single();
       if (error) throw error;
       if (f.roast_date || f.bag_weight_g) {
         const { error: e2 } = await supabase.rpc('add_lot', { p_coffee_id: data.id, p_roast_date: f.roast_date || null, p_bag_weight_g: f.bag_weight_g ? Number(f.bag_weight_g) : null, p_remaining_g: null });
@@ -306,8 +310,8 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       if (onCreated) onCreated(data.id); else go(`coffee/${data.id}`);
     } else {
       const base = force ?? opened ?? coffee;
-      const removed = (opened ?? coffee).photo_paths.filter(x => !keepNow.includes(x));
-      const { data, error } = await supabase.from('coffees').update({ ...payload(base), ...link, photo_paths: [...paths, ...base.photo_paths.filter(x => !removed.includes(x))] })
+      const removed = (opened ?? coffee).photo_paths.filter(x => isToday(x) ? x !== keptToday || !!newToday : !keepNow.includes(x));
+      const { data, error } = await supabase.from('coffees').update({ ...payload(base), ...link, photo_paths: [...paths, ...base.photo_paths.filter(x => !removed.includes(x)), ...today] })
         .eq('id', coffee.id).eq('revision', base.revision).select('id');
       if (error) throw error;
       if (!data?.length) { // someone else saved first → never overwrite silently
@@ -356,12 +360,18 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         {!coffee && !method && <p className="muted center small">اختر طريقة. تقدر تعدّل كل شي قبل الحفظ.</p>}
 
         {(method === 'photo' || coffee) && <div className="stack">
-          {(photos.length > 0 || kept.length > 0) ? <div className="fph">
-            {kept.map(path => <SavedPhoto key={path} path={path} onRemove={() => setKept(k => k.filter(x => x !== path))} />)}
-            {photos.map((p, i) => <span key={p.url} className="bf fph-f"><img src={p.url} alt="" /><button type="button" className="fph-x" aria-label="إزالة الصورة" onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))}><I.Close size={14} /></button></span>)}
-            {photos.length + kept.length < 2 && <label className="fph-add"><I.Camera size={20} /><span>صورة ثانية</span><small>الخلف مثلًا</small>
-              <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
-          </div>
+          {(photos.length > 0 || kept.length > 0) ? <>
+            <div className="fph fpc">
+              {kept.map((path, i) => <div key={path}><SavedPhoto path={path} onRemove={() => setKept(k => k.filter(x => x !== path))} /><small>{i ? 'ظهر الكيس' : 'الرفوف والتطبيق'}</small></div>)}
+              {photos.map((p, i) => <div key={p.url}><span className="bf fph-f"><img src={p.url} alt="" /><button type="button" className="fph-x" aria-label="إزالة الصورة" onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))}><I.Close size={14} /></button></span><small>{i + kept.length ? 'ظهر الكيس' : 'الرفوف والتطبيق'}</small></div>)}
+              {newToday ? <div><span className="bf fph-f"><img src={newToday.url} alt="" /><button type="button" className="fph-x" aria-label="إزالة صورة قهوة اليوم" onClick={() => setNewToday(null)}><I.Close size={14} /></button></span><small>قهوة اليوم</small></div>
+                : keptToday ? <div><SavedPhoto path={keptToday} onRemove={() => setKeptToday(undefined)} /><small>قهوة اليوم</small></div>
+                : <div><label className="fph-add"><I.Camera size={20} /><span>أضف صورة</span><input type="file" accept="image/*" aria-label="صورة قهوة اليوم" onChange={e => { const x = e.target.files?.[0]; if (x?.type.startsWith('image/')) setNewToday({ file: x, url: URL.createObjectURL(x) }); e.target.value = ''; }} /></label><small>قهوة اليوم</small></div>}
+              {/* the back of the bag only helps reading a new coffee's details */}
+              {!coffee && photos.length + kept.length < 2 && <div><label className="fph-add"><I.Camera size={20} /><span>أضف صورة</span><input type="file" accept="image/*" aria-label="ظهر الكيس" onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label><small>ظهر الكيس</small></div>}
+            </div>
+            {!newToday && !keptToday && <p className="small muted" style={{ margin: 0 }}>إذا ما حطيت صورة لقهوة اليوم، تطلع فيها صورة الرفوف.</p>}
+          </>
           : <label className="drop"><I.Camera size={28} />صوّر الكيس أو اختر صورة<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
           <LinkPhoto key={`${coffee?.id ?? 'new'}${open}`} saved={f.source_url} replaces={photos.length + kept.length > 0} take={takeLink} onFound={coffee ? undefined : file => { if (labOn && method === 'photo' && !photos.length) void readBag([file]); }} />
