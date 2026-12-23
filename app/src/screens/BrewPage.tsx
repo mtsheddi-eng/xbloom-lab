@@ -135,7 +135,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [going, setGoing] = useState<string | null>(null);   // the recipe being started from its card
   const wayFor = useRef(coffee);
   useEffect(() => { if (wayFor.current !== coffee) { wayFor.current = coffee; setWay(null); } }, [coffee]);   // another coffee starts again from its natural way
-  const flying = useRef(false);
+  const flying = useRef(false), born = useRef(performance.now()), arrival = useRef<{ key: string; dir: string }>({ key: '', dir: 'n' });
   const [coffeeQ, setCoffeeQ] = useState('');
   const [, setGoTick] = useState(0);
   const wantGo = useRef<{ kind: 'ours'; id: string } | { kind: 'created' } | null>(null);
@@ -771,12 +771,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     go('home');
   };
   const pageKey = inPre ? 'pre' : step;
+  // how this step arrives, decided once: a step opened with the page itself comes in with it (not a second fade inside the first)
+  if (arrival.current.key !== pageKey) arrival.current = { key: pageKey, dir: performance.now() - born.current < 600 ? 'n' : dir.current };
 
   if (booting) return <div className="wz-boot"><span className="spinner" /><span>نجهّز التحضير…</span></div>;
 
   return (<>
     <WzHead title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
-    <div className="wz-pg" key={pageKey} data-dir={dir.current} data-step={inPre ? undefined : step}>
+    <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-step={inPre ? undefined : step}>
       {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0

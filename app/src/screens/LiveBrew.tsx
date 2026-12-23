@@ -138,7 +138,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
     : drawdown ? 'الماء ينزل الحين' : waiting ? `استراحة بعد الصبة ${ORD[pourIdx - 1] ?? pourIdx}` : prog ? `الصبة ${pourIdx + 1} من ${prog.pourCount}` : 'جاري التحضير';
   const now = useRef<CupNow>(null as never);
   now.current = { level: finished ? 1 : brewing && target > 0 ? sw / target : 0, pouring: rising && !waiting && !drawdown && !finished, done: finished, iced,
-    big: brewing ? String(Math.round(sw)) : grinding ? 'يطحن' : '…', small: brewing ? `من \u2066${target} ml\u2069` : grinding ? 'الصب يبدأ بعد شوي' : starting ? 'نرسل الوصفة للجهاز' : 'ننتظر الجهاز' };
+    big: brewing ? String(Math.round(sw)) : grinding ? 'يطحن' : 'لحظة', small: brewing ? `من \u2066${target} ml\u2069` : grinding ? 'الصب يبدأ بعد شوي' : starting ? 'نرسل الوصفة للجهاز' : 'ننتظر الجهاز' };
   const sub = !brewing ? null : drawdown ? 'آخر الماء ينزل من الفلتر' : waiting && nx && np ? (inS > 0 ? <>الصبة {nextIdx + 1} بعد <b className="num">{inS}</b> ث · <bdi dir="ltr">{Math.round(nx.ml)} ml</bdi> · {np.temperatureC}°</> : <>الصبة {nextIdx + 1} تبدأ</>) : <>المتبقي تقريبًا <b className="num"><bdi dir="ltr">{mmss(remainS)}</bdi></b></>;
 
   return createPortal(

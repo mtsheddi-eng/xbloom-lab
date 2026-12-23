@@ -1,7 +1,7 @@
 import { HOT_W, ICED_W } from '../lib/ar';
 import { labelOf } from '../lib/loop';
 import { baseName, changeWord, LIKED, starsOf } from '../domain/taste';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
 import { stockOn, useStore } from '../lib/store';
@@ -68,7 +68,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const [prepW, setPrepW] = useState<PrepDone>({});
   const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
   // the prep page is a focus page: the tab bar steps aside, the start button takes its place
-  useEffect(() => { if (!page) return; document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, [page]);
+  useLayoutEffect(() => { if (!page) return; document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, [page]);
   const def = track && recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
   const [lotId, setLotId] = useState(def?.id ?? '');
   const [busy, setBusy] = useState(false);

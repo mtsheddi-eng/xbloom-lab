@@ -88,7 +88,8 @@ class Stage {
     put(o.i, 'transform', `translate(${f(ix - 26)}px,${f(iy - 26)}px) scale(${is.toFixed(3)})`); put(o.tt, 'transform', `translate(${f(tx - o.tw / 2)}px,${f(ty - o.th / 2)}px) scale(${ts.toFixed(3)})`);
     put(o.su, 'transform', `translate(${f(w / 2 - o.sw / 2)}px,${f(h * .735 + 14)}px)`); put(o.su, 'opacity', f(cl(1 - (e + c) * 3.2)));
     const vis = e > .04; if (o.vis !== vis) { o.vis = vis; put(o.by, 'visibility', vis ? 'visible' : 'hidden'); }
-    if (vis) { const q = o.leave ? 1 : open ? cl((e - .52) / .4) : cl((e - .74) / .26); put(o.by, 'opacity', f(q)); put(o.by, 'transform', `translate3d(${f(w - this.W)}px,${f(open ? (1 - q) * 12 : 0)}px,0)`); }
+    // the content waits until the title has passed over its place: the two never cross
+    if (vis) { const q = o.leave ? 1 : open ? cl((e - .84) / .16) : cl((e - .74) / .26); put(o.by, 'opacity', f(q)); put(o.by, 'transform', `translate3d(${f(w - this.W)}px,${f(open ? (1 - q) * 6 : 0)}px,0)`); }
   }
 }
 

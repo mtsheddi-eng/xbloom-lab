@@ -10,10 +10,10 @@ import type { Coffee } from '../lib/supabase';
 
 /** a bag standing in a box of w × h, its foot on the box's floor; a photo that keeps its paper stands as a print */
 export function Bag({ c, w, h, wait }: { c: Coffee; w: number; h: number; wait?: boolean }) {
-  const { bag, has } = useBag(c);
+  const { bag, has, late } = useBag(c);
   if (!bag) return <span className="bg-b" style={{ width: w, height: h }}>{(!has || wait) && !has && <span className="bg-i art"><I.BagArt seed={c.id} size={Math.round(Math.min(w, h * .82))} /></span>}</span>;
   const bw = Math.round(Math.min(w, h * bag.ratio, bag.free ? w : w * .8));
-  return <span className="bg-b" style={{ width: w, height: h }}><span className={`bg-i ${bag.free ? 'fr' : 'wh'}`} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" draggable={false} /></span></span>;
+  return <span className="bg-b" style={{ width: w, height: h }}><span className={`bg-i ${bag.free ? 'fr' : 'wh'}${late ? ' late' : ''}`} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" decoding="sync" draggable={false} /></span></span>;
 }
 
 const PER = 3;
@@ -46,17 +46,10 @@ export function liftBag(bag: HTMLElement, then: () => void) {
   const fr = Array.from({ length: 41 }, (_, i) => { const t = i / 40, u = t - .86 * Math.sin(4 * Math.PI * t) / (4 * Math.PI), z = Math.exp(S(Math.log(1 / Z), 0, Math.log(.2), u));
     return { transform: `translate3d(${(S(x0, xm, x1, u) - W / 2).toFixed(2)}px,${(S(y0, ym, y1, u) - H / 2).toFixed(2)}px,0) scale(${z.toFixed(4)})`, opacity: u < .7 ? 1 : Math.max(0, 1 - (u - .7) / .26) }; });
   document.body.append(k); pic.style.visibility = 'hidden';
-  box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+  // the title and the search leave together with the shelf: nothing is left alone on the page
+  const pg = box.closest('.page'), gone = [box, ...(pg?.querySelectorAll<HTMLElement>('.wz-ttl, .wz-search') ?? [])];
+  gone.forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
   const go = k.animate(fr, { duration: MS, easing: 'linear', fill: 'forwards' });
   const end = () => k.remove(); go.onfinish = end; go.oncancel = end;
   window.setTimeout(then, SWAP);
-}
-
-let left: { id: string; r: DOMRect; t: number } | null = null;
-/** «قهوتنا» → the coffee's page: the same bag moves from its place on the shelf to its place there */
-export const leaveFrom = (c: Coffee, bag: HTMLElement) => { left = { id: c.id, r: (bag.querySelector('.bg-i') ?? bag).getBoundingClientRect(), t: performance.now() }; };
-export function arriveAt(id: string, el: HTMLElement | null) {
-  const f = left; left = null; const pic = el?.querySelector<HTMLElement>('.bg-i'); if (!f || !pic?.animate || f.id !== id || performance.now() - f.t > 700) return;
-  const b = pic.getBoundingClientRect(); if (!b.width) return;
-  pic.animate([{ transform: `translate(${f.r.left + f.r.width / 2 - b.left - b.width / 2}px,${f.r.top + f.r.height / 2 - b.top - b.height / 2}px) scale(${f.r.width / b.width})` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' });
 }

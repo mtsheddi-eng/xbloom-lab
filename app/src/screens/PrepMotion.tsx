@@ -130,5 +130,5 @@ export function StartRing({ iced, sending, onStart }: { iced: boolean; sending: 
 export function openFromRing(r: DOMRect) {
   const el = document.querySelector<HTMLElement>('.lb'); if (!el?.animate) return;
   const b = el.getBoundingClientRect(), at = `${r.left - b.left + r.width / 2}px ${r.top - b.top + r.height / 2}px`;
-  el.animate([{ clipPath: `circle(${r.width * .4}px at ${at})`, opacity: 0 }, { opacity: 1, offset: .22 }, { clipPath: `circle(150vmax at ${at})`, opacity: 1 }], { duration: 620, easing: 'cubic-bezier(.4,0,.15,1)' });
+  el.animate([{ clipPath: `circle(${r.width * .4}px at ${at})`, opacity: 0 }, { opacity: 1, offset: .08 }, { clipPath: `circle(150vmax at ${at})`, opacity: 1 }], { duration: 620, easing: 'cubic-bezier(.4,0,.15,1)' });
 }

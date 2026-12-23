@@ -10,7 +10,7 @@ import { PendingBrewCard } from './Brew';
 import { TastingSheet } from './Rate';
 import { Bag } from './Shelf';
 import { brewFinal } from '../lib/brewFinal';
-import { baseName, STAR_WORD, starsOf } from '../domain/taste';
+import { baseName, LIKED, STAR_WORD, starsOf } from '../domain/taste';
 import { labelOf, nextCup } from '../lib/loop';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
@@ -71,18 +71,18 @@ const TALL = [124, 170], WIDE = [146, 146];   // the most room a photo takes: a 
 function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const d = useStore();
   const uid = d.uid!;
-  const { bag, has } = useBag(c, true);
+  const { bag, has, late } = useBag(c, true);
   const wide = !!bag && bag.ratio > .8, [mw, mh] = wide ? WIDE : TALL, bw = bag ? Math.round(Math.min(mw - (bag.free ? 0 : 6), mh * bag.ratio)) : 0;
   const o = originOf(c);
   const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   const t = { hot: targetFor(d, uid, c, 'hot'), iced: targetFor(d, uid, c, 'iced') };
   const seen = targetFor(d, uid, c, last), mine = approved(d, uid, c.id, last), st = mine ? ratingsByUser(d, mine.id)[uid] : undefined, nx = mine ? null : nextCup(d, uid, c.id, last);
   // why this one, in one line (it steps aside while the circle says what it will make)
-  const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
+  const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st && starsOf(st) >= LIKED ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
   return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} why={why} onGo={m => go(t[m].to)}
-    bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}${wide ? ' w' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
-      {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio), marginBottom: wide ? 18 : 0 }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
+    bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag && late ? ' in' : ''}${wide ? ' w' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
+      {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio), marginBottom: wide ? 18 : 0 }}><img src={bag.src} alt="" decoding="sync" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
     <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}</span>
     <b dir="auto" className={baseName(c.name).length > 13 ? 'lg' : undefined}>{baseName(c.name)}</b>
     {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}

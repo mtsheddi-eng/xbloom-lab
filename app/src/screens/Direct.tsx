@@ -59,6 +59,9 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   useTick(500, m.status === 'connected' && phase === 'idle');
 
   useAutoConnect();
+  // the steps stay under the live screen until its circle has covered them: no empty page and no button flashing in between
+  const [hid, setHid] = useState(false), covered = !show || hid;
+  useEffect(() => { if (!show) { setHid(false); return; } const t = setTimeout(() => setHid(true), 700); return () => clearTimeout(t); }, [show]);
   useLayoutEffect(() => { if (show && from.current) { openFromRing(from.current); from.current = null; } }, [show]);
   useEffect(() => { onBusy?.(phase !== 'idle' || rinsing); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [phase, rinsing]);
 
@@ -168,8 +171,8 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const nextK = active ? order[order.indexOf(active) + 1] : undefined;
   const actions = connected && check.ok && dockOn ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
-      {(phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
-      {phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
+      {covered && (phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
+      {covered && phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
       {alt}
     </div>) : null;
 
@@ -178,7 +181,7 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
       {!connected && <ConnRow busy={busy} />}
       {connected && (check.ok
         ? <>
-          {(phase === 'idle' || phase === 'sending') && <>
+          {(phase === 'idle' || phase === 'sending' || !covered) && <>
             <div className="dk">
               {active ? <div key={active} className={`dk-card ${active}`}>
                 {active === 'ice' && <Cold of={cold} />}

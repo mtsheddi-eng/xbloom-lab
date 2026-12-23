@@ -11,6 +11,7 @@ import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
+import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
 type TabIc = (p: { size?: number; strokeWidth?: number }) => JSX.Element;
@@ -18,7 +19,9 @@ const TCup: TabIc = () => <NavCup />;
 const TSack: TabIc = () => <NavSack />;
 // house/gear glyphs have built-in margins: sized so all four tab icons read the same visual size
 const THouse: TabIc = p => <I.House size={30} strokeWidth={(p.strokeWidth ?? 1.75) * 22 / 30} />;
-const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ default: m.SettingsScreen })));
+let SettingsNow: typeof import('./screens/Settings').SettingsScreen | null = null;   // once its file is here it opens like any page, with no spinner frame
+const getSettings = () => import('./screens/Settings').then(m => { SettingsNow = m.SettingsScreen; return { default: m.SettingsScreen }; });
+const SettingsScreen = lazy(getSettings);
 
 // capture invite links before auth: #/join/<token>
 (() => {
@@ -28,8 +31,10 @@ const SettingsScreen = lazy(() => import('./screens/Settings').then(m => ({ defa
 
 /** One screen. The build-up animation only plays right after arriving, never when data refreshes later. */
 /** one short fade when a page opens; nothing is toggled afterwards (a late attribute change restarted animations: the page «moved» a second after opening) */
+let firstPage = true;   // the first page is already there under the opening screen as it dissolves
 function Page({ children }: { children: React.ReactNode }) {
-  return <div className="page">{children}</div>;
+  const [first] = useState(() => { const v = firstPage; firstPage = false; return v; });
+  return <div className={`page${first ? ' first' : ''}`}>{children}</div>;
 }
 
 const RATE_AFTER_MS = 15 * 60000;
@@ -88,6 +93,7 @@ function Shell() {
   const [navPos, setNavPos] = useState<{ x: number; y: number } | null>(null);
   const [navAnim, setNavAnim] = useState(false);
   const placeNav = () => {
+    if (navRef.current && !navRef.current.offsetWidth) return;   // hidden while a cup is being prepared
     const nav = navRef.current, b = nav?.querySelector<HTMLElement>('button[aria-current="page"]'), pill = b?.querySelector<HTMLElement>('.pill');
     setNavPos(b && pill ? { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + pill.offsetTop } : null);
   };
@@ -107,6 +113,11 @@ function Shell() {
     if (!somethingWaits(d, d.uid)) { location.replace(`${location.pathname}${location.search}#/brew`); setLaunch('redirect'); } else setLaunch('done');
   });
 
+  // the bags are made ready behind the opening screen (they are kept on the phone: a moment), so names never stand on the shelf without them; a slow phone or network never holds the opening for more than 0.9 s
+  const live = d.coffees.filter(c => !c.archived_at), pics = live.flatMap(c => c.photo_paths ?? []).join('|'), can = !!d.household && (d.loaded || d.fromCache);
+  const [warm, setWarm] = useState(false);
+  useEffect(() => { if (!can) return; const t = setTimeout(() => setWarm(true), 900); void warmBags(live).catch(() => undefined).then(() => setWarm(true)); return () => clearTimeout(t); }, [can, pics]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!d.ready) return <Splash />;
   if (d.session && (launch === 'deciding' || (launch === 'redirect' && !(route[0] ?? '').startsWith('brew')))) return <Splash />;
   if (!d.session) return <AuthScreen />;
@@ -119,6 +130,8 @@ function Shell() {
     </div>;
     return <OnboardScreen />;
   }
+
+  if (can && !warm) return <Splash />;
 
   const [head, ...rest] = route;
   const [page, query = ''] = head.split('?');
@@ -137,7 +150,7 @@ function Shell() {
       screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'coffees'; break;
     case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'coffees'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
-    case 'settings': screen = <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
+    case 'settings': screen = SettingsNow ? <SettingsNow key={sub ?? ''} section={sub} /> : <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }
 
@@ -172,11 +185,11 @@ let openingDissolve = true;
 function SplashOut() {
   const [on, setOn] = useState(() => { const v = openingDissolve && performance.now() > 900; openingDissolve = false; return v; });
   useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 900); return () => clearTimeout(t); }, [on]);
-  return on ? <div id="splash" className="splash-out" aria-hidden onAnimationEnd={() => setOn(false)}><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div> : null;
+  return on ? <div id="splash" className="splash-out" aria-hidden onAnimationEnd={e => { if (e.target === e.currentTarget) setOn(false); }}><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b>xBloom Lab</b></div> : null;
 }
 
 export default function App() {
   // warm the Settings chunk once the app is idle so opening it never shows a spinner
-  useEffect(() => { const t = window.setTimeout(() => { void import('./screens/Settings'); }, 1500); return () => window.clearTimeout(t); }, []);
+  useEffect(() => { const t = window.setTimeout(() => { void getSettings(); }, 1500); return () => window.clearTimeout(t); }, []);
   return <ToastProvider><StoreProvider><Shell /></StoreProvider></ToastProvider>;
 }

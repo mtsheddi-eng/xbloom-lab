@@ -1,6 +1,6 @@
 import { HOT_W, ICED_W } from '../lib/ar';
 import { processAr } from '../lib/ar';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { approved, coffeesByRecentUse, rankRecipesForCoffee, ratingsByUser, relTime } from '../lib/insights';
@@ -18,7 +18,7 @@ import { originOf } from '../domain/origin';
 import { coffeeHaystack, matches } from '../domain/search';
 import { CoffeeGroup } from './Recipes';
 import { Journey } from './Journey';
-import { arriveAt, Bag, leaveFrom, Shelf } from './Shelf';
+import { Bag, Shelf } from './Shelf';
 import { journey, labelOf, nextCup } from '../lib/loop';
 import { baseName, starsOf } from '../domain/taste';
 
@@ -60,7 +60,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
       ? (q ? <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب كلمة ثانية." />
         : showArchived ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" />
         : <Empty icon={<I.BagArt size={40} />} title="ما فيه محاصيل بعد" text="صوّر الكيس أو الصق بياناته أو اكتبها بنفسك."><button className="btn primary" onClick={() => setAdding(true)}><I.Plus size={18} />أضف أول محصول</button></Empty>)
-      : <Shelf coffees={list} onAdd={q.trim() || showArchived ? undefined : () => setAdding(true)} onPick={(c, bag) => { leaveFrom(c, bag); go(`coffee/${c.id}`); }} />}
+      : <Shelf coffees={list} onAdd={q.trim() || showArchived ? undefined : () => setAdding(true)} onPick={c => go(`coffee/${c.id}`)} />}
     {!showArchived && !q.trim() && <div className="sx-c shf-m">
       <button type="button" className="sx-r" onClick={() => go('recipes')}><span className="sx-i gr"><I.Book /></span><span className="grow"><b>كل وصفاتنا</b><small>بحث وتصفية، ووصفة جديدة</small></span>{recs > 0 && <em className="num">{recs}</em>}<I.Chevron size={16} /></button>
       <button type="button" className="sx-r" onClick={() => go('recipes?tab=exp')}><span className="sx-i br"><I.Cup /></span><span className="grow"><b>التجارب</b><small>كل كوب بتاريخه وتقييمه</small></span>{cups > 0 && <em className="num">{cups}</em>}<I.Chevron size={16} /></button>
@@ -422,8 +422,6 @@ export function CoffeeDetail({ id }: { id: string }) {
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState(false), [ask, askSheet] = useAsk();
   const { run } = useAction();
-  const hero = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => arriveAt(id, hero.current), [id]);
   if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
   const mode = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
@@ -436,7 +434,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   return (<>
     <ItemBar onBack={() => back('coffees')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
     {/* the bag stands on the same sand as «قهوة اليوم», in the same place, so the coffee looks the same wherever it is met */}
-    <div className="tc sb ch" ref={hero}>
+    <div className="tc sb ch">
       <div className="sb-tx"><b dir="auto">{baseName(c.name)}</b><OriginWords c={c} size={22} short />{c.roaster?.trim() ? <small className="ch-r" dir="auto">{c.roaster.trim()}</small> : !c.country && <small className="ch-r">بيانات ناقصة · أكملها متى عرفت</small>}</div>
       <div className="ch-b"><Bag c={c} w={132} h={158} /></div>
     </div>
