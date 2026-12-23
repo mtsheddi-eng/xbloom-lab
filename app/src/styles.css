@@ -2627,3 +2627,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .tc-why .mw-st i:not(.on) { color: #CDB98F; }
 /* the photos of a coffee in its form, each with the place it shows in */
 .fpc { gap: 14px; align-items: flex-start; } .fpc > div { width: 98px; display: flex; flex-direction: column; align-items: center; gap: 9px; } .fpc > div > small { font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: nowrap; } .fpc .fph-f, .fpc .fph-add { width: 92px; height: 112px; } .fpc .fph-f { transform: none; }
+/* the photo of «قهوة اليوم» uses the full height beside the words; it draws back while the circle's way is open */
+.sb .sb-bag { left: 20px; bottom: 68px; height: 170px; } .sb .tc-bag { justify-content: flex-end; transform-origin: 50% 0; transition: transform .42s cubic-bezier(.22,1,.36,1); } .sb.open .tc-bag { transform: scale(.9); }

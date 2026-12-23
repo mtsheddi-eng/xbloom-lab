@@ -67,12 +67,12 @@ function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode:
 /** «اليوم 7:40 ص» / «أمس 9:15 م» / «قبل 3 أيام» */
 
 /** «قهوة اليوم»: the bag, its name and one circle; hot or cold is asked only when the circle is touched (SlideBrew) */
-const BAG_W = 146, BAG_H = 150;   // the most room a bag takes; the card's height never changes with the photo
+const TALL = [124, 170], WIDE = [146, 146];   // the most room a photo takes: a tall one goes down beside the circle, a wide one stands above it; the card's height never changes with the photo
 function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const d = useStore();
   const uid = d.uid!;
   const { bag, has } = useBag(c, true);
-  const bw = bag ? Math.round(Math.min(BAG_W, BAG_H * bag.ratio)) : 0;
+  const wide = !!bag && bag.ratio > .8, [mw, mh] = wide ? WIDE : TALL, bw = bag ? Math.round(Math.min(mw - (bag.free ? 0 : 6), mh * bag.ratio)) : 0;
   const o = originOf(c);
   const last = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   const t = { hot: targetFor(d, uid, c, 'hot'), iced: targetFor(d, uid, c, 'iced') };
@@ -82,7 +82,7 @@ function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
   return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} onGo={m => go(t[m].to)}
     bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag ? ' in' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
-      {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio) }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
+      {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio), marginBottom: wide ? 18 : 0 }}><img src={bag.src} alt="" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
     <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}</span>
     <b dir="auto">{baseName(c.name)}</b>
     {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}
