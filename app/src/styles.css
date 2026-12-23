@@ -2586,7 +2586,7 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 
 /* ── home: the diary as two quiet lines, one line to ask for something else, the way to settings on my picture ── */
 .hh-me { flex: none; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; box-shadow: 0 0 0 1.5px #C9A96A; } .hh-me .avatar { margin: 0; }
-.tc-why { margin-top: 7px; font-size: 14px; line-height: 1.65; color: #5E4F44; transition: opacity .2s; } .tc-why b { font-weight: 700; color: var(--text); } .sb-lo { display: grid; } .sb-lo > * { grid-area: 1 / 1; min-width: 0; } .sb-lo .sb-says { margin-top: 7px; } .open .tc-why { opacity: 0; }
+.tc-why { margin-top: 7px; font-size: 14px; line-height: 1.65; color: #5E4F44; will-change: transform, opacity; } .tc-why b { font-weight: 700; color: var(--text); } .sb-lo { display: grid; } .sb-lo > * { grid-area: 1 / 1; min-width: 0; } .sb-lo .sb-says { margin-top: 7px; }
 .nw { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 10px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px #EFE7DA; font: inherit; font-size: 15px; color: var(--text); cursor: pointer; } #root .nw b { font-weight: 500; color: var(--primary); }
 .dy-h { display: flex; align-items: center; justify-content: space-between; } .dy-h button { min-height: 44px; margin: -11px -10px -11px 0; margin-inline: 0 -10px; padding: 0 10px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--primary); cursor: pointer; }
 .dy-l { display: flex; flex-direction: column; gap: 8px; }

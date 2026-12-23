@@ -48,6 +48,8 @@ export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: 
       eh.style.opacity = p > .45 ? String(clamp(1 - (p - .45) / .3)) : ''; ec.style.opacity = p < -.45 ? String(clamp(1 - (-p - .45) / .3)) : '';
       wh.style.transform = `scale(${ease(h)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c)})`; wc.style.opacity = String(clamp(c * 1.5));
       pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
+      // the reason and its stars leave with the finger's first steps, in one piece, before anything takes their place
+      const y = q('.tc-why') as HTMLElement | null, t = 1 - clamp((Math.max(a, Math.abs(w)) - .015) / .13); if (y) pose(y, t, `translate3d(0,${((t - 1) * 5).toFixed(2)}px,0)`);
       bg.style.transform = `rotate(${(w * 3.2).toFixed(2)}deg) scale(${(1 + Math.abs(w) * .035).toFixed(3)})`;
       sky.set(Math.abs(w) < .01 ? 0 : w);
       const s: Side | null = p >= END ? 'hot' : p <= -END ? 'iced' : null; if (s !== side) { side = s; there = s ? performance.now() : 0; if (s) navigator.vibrate?.(12); }
