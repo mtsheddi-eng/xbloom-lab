@@ -1659,7 +1659,7 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .cup-q { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; font-size: 15px; font-weight: 500; } .cup-m { margin-top: 8px; }
 /* the coffee's page: the same sand, the bag in the same place */
 .sb.ch { height: 214px; margin-top: 4px; } .sb.ch .sb-tx { top: 26px; width: calc(100% - 190px); } .sb.ch .ow { margin-top: 5px; font-size: 15px; gap: 8px; } .ch .flag { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; } .ch-r { display: block; margin-top: 5px; font-size: 14px; color: #6B5C51; text-align: right; } .ch-b { position: absolute; left: 24px; bottom: 26px; }
-.shf-m { margin-top: 30px; } .shf-m .sx-r em { color: var(--text-2); background: #F3ECE1; font-size: 13px; min-width: 32px; text-align: center; }
+
 .nav-in { grid-template-columns: repeat(3, 1fr); }
 .wz-pg[data-step="cof"] { min-height: 0; justify-content: flex-start; } .wz-ttl.e h1 { margin: 0; }
 .wz-pg[data-dir="l"] { animation: soft-in .32s ease-out both; } .wz-pg[data-dir="l"] > * { animation: none; }
@@ -1733,3 +1733,8 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .fm-row { flex-wrap: wrap; } @media (max-width: 399px) { .fm-row { gap: 6px; } .fm-row .chip { padding-inline: 11px; } }
 @media (max-width: 374px) { .fm-row { gap: 5px; } .fm-row .chip { padding-inline: 9px; font-size: 13px; gap: 4px; } }
 @media (max-width: 345px) { .fm-row { gap: 4px; } .fm-row .chip { padding-inline: 7px; } .fm-row .fm-chev { display: none; } .pc-rows b { font-size: 14px; } .wy-ch { gap: 3px; } .wy-ch button { font-size: 12px; } }
+
+/* the coffee's name on «كيف ودك تحضّر» opens its page: the whole title answers, the flag too */
+.mh .ph-n { position: relative; } .mh-go { position: absolute; inset: -6px -62px -8px 0; background: none; border: 0; padding: 0; border-radius: 16px; cursor: pointer; } .mh-go:active { background: rgba(122,87,20,.07); }
+.mh-cv { display: inline-block; vertical-align: -1px; margin-inline-start: 6px; color: var(--gold-ink); }
+.fm-ar { border-top: 1px solid var(--line-2); }

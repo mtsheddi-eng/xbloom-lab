@@ -59,6 +59,10 @@ function startOf(d: ReturnType<typeof useStore>, recipeId?: string, rebrewId?: s
   return null;
 }
 
+const wasAt = (d: { coffees: { id: string; archived_at?: string | null }[] }) => {
+  const k = (history.state as { s?: { wz?: { c: string; steps: string[]; walked: boolean } } } | null)?.s?.wz;
+  return !k ? undefined : d.coffees.some(c => c.id === k.c && !c.archived_at) ? k : { ...k, c: undefined, steps: ['cof'], walked: true };   // archived meanwhile: the shelf
+};
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
@@ -67,17 +71,20 @@ const SHARES = [0.2, 0.3, 0.4, 0.5, 0.6] as const;
  *  (named by itself); a «ممتازة» rating or «احفظها في وصفاتنا» moves it to the library. Last choices per person per coffee come back. */
 /** `saveOnly` (from «وصفاتنا ← + وصفة»): the same page, but the button creates the recipe (with a name) in the library instead of brewing it. */
 
-export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, next, autoConfirm, initialWay }: { coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; next?: boolean; autoConfirm?: boolean; initialWay?: 'lab' }) {
+export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, initialBrew, initialStrength, saveOnly, recipeId, rebrewId, next, autoConfirm, initialWay, addFirst }: { addFirst?: boolean; coffeeId?: string; initialMode?: string; initialGoal?: string; initialDose?: number; initialBrew?: string; initialStrength?: number; saveOnly?: boolean; recipeId?: string; rebrewId?: string; next?: boolean; autoConfirm?: boolean; initialWay?: 'lab' }) {
   const d = useStore();
   const toast = useToast();
   const tpl = useTemplate();
   const { busy, run } = useAction();
+  // back from a page that was opened out of the wizard (the coffee, a recipe): the same coffee, on the same step
+  const kept = useRef(saveOnly ? undefined : wasAt(d)).current;
+  if (kept) { recipeId = undefined; rebrewId = undefined; autoConfirm = false; }
   // an explicit recipe / earlier brew wins over memory and suggestions, and nothing earlier is applied to it
   const start0 = useRef<Start | undefined>(undefined);
   if (start0.current === undefined) start0.current = recipeId || rebrewId ? startOf(d, recipeId, rebrewId, next) : null;
   const S = start0.current;
 
-  const [coffee, setCoffee] = useState<string>(() => coffeeId ?? S?.coffee ?? (saveOnly ? '' : d.uid ? suggestCoffee(d, d.uid, launchRot)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? '');
+  const [coffee, setCoffee] = useState<string>(() => kept?.c ?? coffeeId ?? S?.coffee ?? (saveOnly ? '' : d.uid ? suggestCoffee(d, d.uid, launchRot)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? '');
   const coffeeTouched = useRef(false);
   const stripRef = useRef<HTMLDivElement>(null);
   // what the user chose on this visit wins over memory (e.g. «بارد» stays when switching coffee)
@@ -110,7 +117,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [askNote, setAskNote] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
-  const [newCoffee, setNewCoffee] = useState<string | false>(false);
+  const [newCoffee, setNewCoffee] = useState<string | false>(addFirst && !d.coffees.some(c => !c.archived_at) ? '' : false);
   const [near, setNear] = useState<{ id: string; title: string; retry: () => void } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; params: RecipeParams } | null>(null);   // brewed exactly as shown
 
@@ -118,11 +125,13 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   type Step = 'cof' | 'method' | 'recipes' | 'lab' | 'own';   // the last three: the full page of a way («الكل» / «المزيد» in its card)
   // the device connects only on the prep step (the scale), not when «حضّر» opens — the machine beeps at each connection
   const first: Step = S ? 'own' : initialMode === 'ref' || initialMode === 'manual' ? 'own' : initialMode === 'ours' ? 'recipes' : coffeeId ? 'method' : 'cof';
-  const [stack, setStack] = useState<Step[]>(first === 'cof' ? ['cof'] : ['cof', first]);
+  const [stack, setStack] = useState<Step[]>(kept ? kept.steps as Step[] : first === 'cof' ? ['cof'] : ['cof', first]);
   const dir = useRef<'f' | 'b' | 'n' | 'l'>('n');   // 'n': the page just opened (no slide); then forward / back between steps
   const step = stack[stack.length - 1];
-  const walked = useRef(false);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
+  const walked = useRef(!!kept?.walked);   // the person went back to «اختر المحصول» themselves («تغيير»): from then on «رجوع» walks the wizard
   const push = (x: Step) => { leaving(); dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
+  /** out of the wizard to a page of its own (the coffee, a recipe): the step is written on this visit, so «رجوع» lands on it again */
+  const visit = (p: string) => { try { const h = history.state ?? {}; history.replaceState({ ...h, s: { ...h.s, wz: { c: coffee, steps: stack, walked: walked.current } } }, ''); } catch { /* the wizard then starts from its shelf */ } go(p); };
   const pop = () => { steppedBack(); dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
   const openPre = (v: { id: string; params: RecipeParams }) => { if (performance.now() - born.current > 600) leaving(); dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
   // «معمل الابتكار» and changed recipes are written when their prep page opens (the cup needs something to belong to); left without brewing, they go again
@@ -362,7 +371,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       finally { setReading(false); }
       return;
     }
-    if (looksLikeCoffee(trimmed)) { setPasteErr('هذي بيانات محصول مو وصفة. أضفها من «قهوتنا».'); return; }
+    if (looksLikeCoffee(trimmed)) { setPasteErr('هذي بيانات محصول مو وصفة. أضفها من «حضّر» ← «محصول جديد».'); return; }
     const r = parseRecipe(trimmed);
     if (!r.ok || r.format === 'unknown') { setPasteErr('ما قدرنا نقرأ الوصفة. الصق رابط xBloom أو رد المساعد كامل.'); return; }
     const base = blankRecipe({ mode: r.params.mode ?? 'hot' });
@@ -523,8 +532,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const coffeeHead = (eyebrow: string, full = false) => { const o = coffeeObj ? originOf(coffeeObj) : null; return coffeeObj && <div className="ph mh rk-hd">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={48} /></span>}
-      <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}</h2>
-        {full && (coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}</div>
+      <div className="ph-n grow"><small>{eyebrow}</small><h2 dir="auto">{nameOf}{full && <I.Chevron size={18} className="mh-cv" />}</h2>
+        {full && (coffeeObj.roaster || o) && <em className="mh-s">{o?.ar}{o && coffeeObj.roaster?.trim() ? ' · ' : ''}{coffeeObj.roaster?.trim() && <bdi className="rs" dir="auto">{coffeeObj.roaster.trim()}</bdi>}</em>}
+        {full && <button type="button" className="mh-go" aria-label={`صفحة ${nameOf}`} onClick={() => visit(`coffee/${coffeeObj.id}`)} />}</div>
       <button type="button" className="mh-ch" onClick={() => { walked.current = true; steppedBack(); dir.current = 'b'; setWay(null); setStack(['cof']); }}>تغيير</button>
     </div></div>; };
 
@@ -568,7 +578,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why, stars, pinned }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
       const w = stars ? (why === 'other' ? `${partner} قيّمتها` : pinned ? 'معتمدتك، تقييمك' : 'تقييمك') : pinned ? 'معتمدتك' : 'ما جربتوها بعد';
       return <RCard key={r.id} i={i} name={labelOf(d, r, coffeeObj)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)} stars={stars}
-        why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} onPick={() => choose(r)} onInfo={() => go(`recipe/${r.id}`)} />; })}</div>;
+        why={w} whyKind={stars ? 'rate' : 'muted'} src={sourceWord(sourceOf(r, id => d.recipes.find(x => x.id === id)))} onPick={() => choose(r)} onInfo={() => visit(`recipe/${r.id}`)} />; })}</div>;
   })();
 
   const askUi = (
@@ -729,7 +739,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── «+ وصفة» (saveOnly): the old single page ─────
   if (saveOnly) return (<>
-    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><h1 className="grow">وصفة جديدة</h1></div>
     <div className="bp-sec bp-first">
       <div className="coffee-strip bp-cofs fade-x" role="radiogroup" aria-label="المحصول" ref={stripRef}>
         {coffees.map(cf => { const o = originOf(cf); return <button key={cf.id} type="button" role="radio" aria-checked={coffee === cf.id} className="bp-cof" onClick={() => chooseCoffee(cf.id)}>
@@ -780,7 +790,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
-        ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>
+        ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصول</button></div>
         : <>
           {coffees.length > 8 && <div className="wz-search"><I.Search size={18} /><input value={coffeeQ} onChange={e => setCoffeeQ(e.target.value)} placeholder="ابحث عن محصول" aria-label="ابحث عن محصول" dir="auto" /></div>}
           {shownCoffees.length ? <Shelf coffees={shownCoffees} onAdd={coffeeQ.trim() ? undefined : () => setNewCoffee('')} onPick={(c, bag) => { if (flying.current) return; flying.current = true; leaving();

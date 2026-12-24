@@ -163,6 +163,7 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
   const fmRef = useRef<HTMLSpanElement>(null);
   const [tab, setTab] = usePageState<'lib' | 'exp'>('tab', exp ? 'exp' : 'lib');   // «وصفاتنا» | «التجارب» (every brew from «حضّر» lands in التجارب first)
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
+  const oldCoffees = d.coffees.some(c => c.archived_at);
   const partnerName = d.partner?.display_name;
   const tasteOpts = ([...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'شريكك'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]);
   useEffect(() => {
@@ -217,8 +218,9 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
 
   return (<>
     <div className="topbar">
-      <button className="icon-btn" aria-label="رجوع" onClick={() => back('coffees')}><I.Back /></button>
-      <h1 className="grow">{archived ? 'الوصفات المؤرشفة' : 'وصفاتنا'}</h1>
+      {/* a tab's own page has no arrow; the archive and «الكل» of the home page lead back to where they were opened */}
+      {(archived || exp) && <button className="icon-btn" aria-label="رجوع" onClick={() => { if (archived) setArchived(false); else back('home'); }}><I.Back /></button>}
+      <h1 className="grow">{archived ? 'الوصفات المؤرشفة' : 'قهوتنا'}</h1>
       <div className="row">
         {(archivedCount > 0 || archived) && <button className="icon-btn" aria-pressed={archived} aria-label={archived ? 'الوصفات الحالية' : 'المؤرشفة'} onClick={() => setArchived(a => !a)}><I.Archive /></button>}
         {!archived && <button className="btn soft sm hd-add" onClick={() => go('recipes/new')}><I.Plus size={18} />وصفة</button>}
@@ -240,6 +242,7 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
           {fm && <div className="fmenu" role="menu" aria-label="تصفية الوصفات">
             {tasteOpts.map(([k, l]) => <button key={k} type="button" role="menuitemradio" aria-checked={taste === k} className="fm-it" onClick={() => { setTaste(taste === k ? 'all' : k); setFm(false); }}>
               {k === 'orig' ? <I.Seal size={18} /> : <span className="fm-dot" />}<span>{l}</span>{taste === k && <I.Check size={16} className="fm-ck" />}</button>)}
+            {oldCoffees && <button type="button" role="menuitem" className="fm-it fm-ar" onClick={() => go('coffees?arch=1')}><span className="fm-dot" /><span>المحاصيل المؤرشفة</span></button>}
           </div>}
         </span>
       </div>}
@@ -254,7 +257,7 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
           })}{log.length > shown && <button type="button" className="btn soft block" onClick={() => setShown(n => n + 60)}>عرض الأقدم</button>}</div>)
       : list.length === 0
       ? (d.recipes.length === 0
-        ? <Empty icon={<I.Book size={28} />} title="مكتبة الوصفات فاضية" text="الصق وصفة من مساعدك، أو رابط xBloom، أو اكتبها بنفسك."><button className="btn primary" onClick={() => go('recipes/new')}><I.Plus size={18} />أضف أول وصفة</button></Empty>
+        ? <Empty icon={<I.Book size={28} />} title="مكتبة الوصفات فاضية" text="الصق وصفة من مساعدك، أو رابط xBloom، أو اكتبها بنفسك."><button className="btn primary" onClick={() => go('recipes/new')}><I.Plus size={18} />أضف أول وصفة</button>{oldCoffees && <button className="link-btn" onClick={() => go('coffees?arch=1')}>المحاصيل المؤرشفة</button>}</Empty>
         : archived ? <Empty icon={<I.Archive size={28} />} title="ما فيه وصفات مؤرشفة" />
         : <Empty icon={<I.Search size={28} />} title="ما لقينا شي" text="جرّب تغيير الفلاتر." />)
       : groups.map(g => <CoffeeGroup key={g.k} c={g.c} rs={g.rs} />)}

@@ -6,7 +6,7 @@ import { OnboardScreen } from './screens/Onboard';
 import { HomeScreen } from './screens/Home';
 import { TastingSheet } from './screens/Rate';
 import { supabase } from './lib/supabase';
-import { CoffeeDetail, CoffeesScreen } from './screens/Coffees';
+import { CoffeeDetail, ArchivedCoffees } from './screens/Coffees';
 import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes';
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
@@ -120,16 +120,16 @@ function Shell() {
   const sub = rest[0]?.split('?')[0];
   const brewProps = { coffeeId: params.get('coffee') ?? undefined, initialMode: params.get('src') ?? params.get('mode') ?? undefined, initialGoal: params.get('goal') ?? undefined,
     initialDose: params.get('dose') ? Number(params.get('dose')) : undefined, initialBrew: params.get('brew') ?? undefined, initialStrength: params.get('str') ? Number(params.get('str')) : undefined,
-    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? params.get('next') ?? undefined, next: params.has('next'), autoConfirm: params.get('go') === '1', initialWay: (params.get('way') as 'lab' | null) ?? undefined };
+    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? params.get('next') ?? undefined, next: params.has('next'), addFirst: params.get('add') === '1', autoConfirm: params.get('go') === '1', initialWay: (params.get('way') as 'lab' | null) ?? undefined };
   let screen: JSX.Element; let tab = page;
   switch (page) {
-    case 'coffees': screen = <CoffeesScreen key={query} autoAdd={params.get('add') === '1'} />; break;
-    case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'coffees'; break;
-    case 'recipes': tab = 'coffees'; screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen key={query} exp={params.get('tab') === 'exp'} />; break;
+    case 'coffees': screen = params.has('arch') ? <ArchivedCoffees /> : <Moved to="recipes" />; tab = 'recipes'; break;   // the living coffees stand on «حضّر» only
+    case 'coffee': screen = <CoffeeDetail id={sub!} />; tab = 'recipes'; break;
+    case 'recipes': screen = sub === 'new' ? <BrewScreen key={query + (rest[0] ?? '')} saveOnly {...brewProps} /> : <RecipesScreen key={query} exp={params.get('tab') === 'exp'} />; break;
     // old «recipe/…?brew=1» links: brewing always happens on «حضّر»
     case 'recipe': if (params.get('brew') === '1') { screen = <BrewScreen key={query + (rest[0] ?? '')} recipeId={sub} />; tab = 'brew'; break; }
-      screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'coffees'; break;
-    case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'coffees'; break;
+      screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'recipes'; break;
+    case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'recipes'; break;
     case 'lab': case 'brew': screen = <BrewScreen key={`${query}${rest[0] ?? ''}|${run}`} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = SettingsNow ? <SettingsNow key={sub ?? ''} section={sub} /> : <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
@@ -145,14 +145,17 @@ function Shell() {
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}
-      {/* «حضّر» in the middle (most used); recipes and coffees live together in «قهوتنا»; settings open from the avatar on the home screen */}
-      {([['home', THouse, 'الرئيسية'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'قهوتنا']] as const).map(([k, Ic, l]) =>
+      {/* «حضّر» in the middle (most used) holds the shelf; «قهوتنا» is our recipes and our cups; settings open from the avatar on the home screen */}
+      {([['home', THouse, 'الرئيسية'], ['brew', TCup, 'حضّر'], ['recipes', TSack, 'قهوتنا']] as const).map(([k, Ic, l]) =>
         k === 'brew'
-          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (location.hash === '#/brew') { forgetSteps(); setRun(x => x + 1); window.scrollTo(0, 0); } else go(k); }}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
+          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (location.hash === '#/brew') { forgetSteps(); history.replaceState({ ...history.state, s: undefined }, ''); setRun(x => x + 1); window.scrollTo(0, 0); } else go(k); }}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
           : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (location.hash === `#/${k}`) window.scrollTo({ top: 0, behavior: 'smooth' }); else go(k); }}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
   </>);
 }
+
+/** an address from before that has a new home */
+function Moved({ to }: { to: string }) { useEffect(() => go(to, true), [to]); return null; }
 
 /** The same screen as the one in index.html (logo, same place, same size): from the first pixel until the first page there is ONE opening screen, never a logo followed by a bare spinner. */
 function Splash() {

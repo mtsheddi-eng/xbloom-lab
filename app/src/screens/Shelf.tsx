@@ -1,5 +1,5 @@
 // The shelf: every coffee of the house standing as its own bag, three on a board, the last one brewed first.
-// «حضّر» picks from it (the bag leaves the shelf and the next page opens behind it), «قهوتنا» opens a coffee from it.
+// «حضّر» picks from it (the bag leaves the shelf and the next page opens behind it), the archived coffees stand on one of their own.
 import { useEffect, useRef, useState } from 'react';
 import * as I from '../ui/icons';
 import { Flag } from '../ui/Origin';

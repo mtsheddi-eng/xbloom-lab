@@ -178,7 +178,7 @@ export function HomeScreen() {
         {others.length > 0 && !rateList.length && !pending.length && <button type="button" className="nw" onClick={swap}><span>{tryCup ? 'ودك بالمضمونة؟' : 'خاطرك بشي جديد؟'}</span><b>{tryCup ? 'رجّع قهوتي' : 'اقترح لي'}</b></button>}
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
-        <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'coffees?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
+        <button type="button" className="tc-brew sm" onClick={() => go(available.length ? 'brew' : 'brew?add=1')}>{available.length ? 'حضّر' : 'أضف'}</button></div>}
 
     <Journal onRate={(b, n) => setRate({ b, n })} />
 

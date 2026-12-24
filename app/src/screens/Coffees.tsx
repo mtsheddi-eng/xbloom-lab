@@ -1,8 +1,8 @@
 import { arCount, FACTS, HOT_W, ICED_W, processAr } from '../lib/ar';
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { approved, coffeesByRecentUse, rankRecipesForCoffee, ratingsByUser, relTime } from '../lib/insights';
+import { approved, rankRecipesForCoffee, ratingsByUser, relTime } from '../lib/insights';
 import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
 import { linkIn } from '../lib/linkIn';
 import { draw, finish, NO_NUDGE, prepare, type Nudge, type Prep } from '../lib/bagStudio';
@@ -10,11 +10,10 @@ import { deleteBagPhoto, uploadBagPhoto, useSignedUrl, isToday, mainPhoto } from
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
-import { Empty, Field, RName, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk, usePageState, Gone } from '../ui/kit';
+import { Empty, Field, RName, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk, Gone } from '../ui/kit';
 import * as I from '../ui/icons';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
-import { coffeeHaystack, matches } from '../domain/search';
 import { CoffeeGroup } from './Recipes';
 import { Journey } from './Journey';
 import { Bag, Shelf } from './Shelf';
@@ -39,33 +38,13 @@ function OriginWords({ c, size = 20, short }: { c: Coffee; size?: number; short?
   return <span className="ow">{o && <Flag code={o.code} size={size} />}{words.length ? words.map((w, i) => <span key={i}>{i > 0 && ' · '}<bdi>{w}</bdi></span>) : <span className="muted">المنشأ غير محدد</span>}</span>;
 }
 
-/** «قهوتنا»: every coffee on the shelf; its recipes are one tap inside it. The whole recipe book and every cup brewed are the two rows under it */
-export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
+/** the archived coffees, opened from «تصفية» in «قهوتنا». The living ones stand on one shelf only: «حضّر» */
+export function ArchivedCoffees() {
   const d = useStore();
-  const [q, setQ] = usePageState('q', '');
-  const [showArchived, setShowArchived] = usePageState('arch', false);
-  const [adding, setAdding] = useState(!!autoAdd);
-  useEffect(() => { if (autoAdd) history.replaceState(history.state, '', '#/coffees'); }, [autoAdd]);   // the add sheet opens once: «رجوع» never brings it back
-  const archivedCount = d.coffees.filter(c => c.archived_at).length, live = d.coffees.length - archivedCount;
-  const list = useMemo(() => (showArchived ? d.coffees.filter(c => c.archived_at) : coffeesByRecentUse(d))
-    .filter(c => !q.trim() || matches(q, coffeeHaystack(c))), [d, q, showArchived]);
-  const recs = d.recipes.filter(r => !r.archived_at && r.in_library !== false).length, cups = d.brews.filter(b => b.status !== 'cancelled').length;
+  const list = d.coffees.filter(c => c.archived_at);
   return (<>
-    <div className="topbar">
-      <h1>{showArchived ? 'المحاصيل المؤرشفة' : 'قهوتنا'}</h1>
-      {(archivedCount > 0 || showArchived) && <div className="row"><button className="icon-btn" aria-pressed={showArchived} aria-label={showArchived ? 'المحاصيل الحالية' : 'المؤرشفة'} onClick={() => setShowArchived(s => !s)}><I.Archive /></button></div>}
-    </div>
-    {live > 8 && <div className="search" style={{ marginTop: 14 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
-    {list.length === 0
-      ? (q ? <Empty icon={<I.Search size={28} />} title="ما لقينا شي" text="جرّب كلمة ثانية." />
-        : showArchived ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" />
-        : <Empty icon={<I.BagArt size={40} />} title="ما فيه محاصيل بعد" text="صوّر الكيس أو الصق بياناته أو اكتبها بنفسك."><button className="btn primary" onClick={() => setAdding(true)}><I.Plus size={18} />أضف أول محصول</button></Empty>)
-      : <Shelf coffees={list} onAdd={q.trim() || showArchived ? undefined : () => setAdding(true)} onPick={c => go(`coffee/${c.id}`)} />}
-    {!showArchived && !q.trim() && <div className="sx-c shf-m">
-      <button type="button" className="sx-r" onClick={() => go('recipes')}><span className="sx-i gr"><I.Book /></span><span className="grow"><b>كل وصفاتنا</b><small>بحث وتصفية، ووصفة جديدة</small></span>{recs > 0 && <em className="num">{recs}</em>}<I.Chevron size={16} /></button>
-      <button type="button" className="sx-r" onClick={() => go('recipes?tab=exp')}><span className="sx-i br"><I.Cup /></span><span className="grow"><b>تجاربنا</b><small>كل كوب بتاريخه وتقييمه</small></span>{cups > 0 && <em className="num">{cups}</em>}<I.Chevron size={16} /></button>
-    </div>}
-    <CoffeeForm open={adding} onClose={() => setAdding(false)} />
+    <div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back('recipes')}><I.Back /></button><h1 className="grow">المحاصيل المؤرشفة</h1></div>
+    {list.length === 0 ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" /> : <Shelf coffees={list} onPick={c => go(`coffee/${c.id}`)} />}
   </>);
 }
 
@@ -406,7 +385,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState(false), [ask, askSheet] = useAsk();
   const { run } = useAction();
-  if (!c) return <Gone title="ما لقينا المحصول" to="coffees" />;
+  if (!c) return <Gone title="ما لقينا المحصول" to="recipes" />;
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
   const mode = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   // mine for this coffee: the way I last had it, else the other way
@@ -416,7 +395,7 @@ export function CoffeeDetail({ id }: { id: string }) {
 
   const others = ranked.map(x => x.recipe).filter(r => r.id !== mine?.id);
   return (<>
-    <ItemBar onBack={() => back('coffees')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
+    <ItemBar onBack={() => back('recipes')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
     {/* the bag stands on the same sand as «قهوة اليوم», in the same place, so the coffee looks the same wherever it is met */}
     <div className="tc sb ch">
       <div className="sb-tx"><b dir="auto">{baseName(c.name)}</b><OriginWords c={c} size={22} short />{c.roaster?.trim() ? <small className="ch-r" dir="auto">{c.roaster.trim()}</small> : !c.country && <small className="ch-r">بياناته ناقصة · كمّلها متى ما عرفت</small>}</div>
@@ -448,8 +427,8 @@ export function CoffeeDetail({ id }: { id: string }) {
     <MenuSheet open={menu} onClose={() => setMenu(false)} items={[
       !!c.source_url && { icon: <I.LinkI />, label: 'صفحة المحمصة', onClick: () => { window.open(c.source_url!, '_blank', 'noopener'); } },
       c.archived_at ? { icon: <I.Undo />, label: 'استعادة المحصول', onClick: () => void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة') }
-        : { icon: <I.Archive />, label: 'أرشفة المحصول', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة المحصول؟', text: 'يختفي من قهوتنا، وتبقى تجاربه ووصفاته محفوظة. تقدر ترجعه من المؤرشفة.', yes: 'أرشفه' }))) return;
-          void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); go('coffees'); }, 'تمت الأرشفة'); } },
+        : { icon: <I.Archive />, label: 'أرشفة المحصول', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة المحصول؟', text: 'يختفي من الرف، وتبقى تجاربه ووصفاته محفوظة. تقدر ترجعه من «تصفية» في «قهوتنا».', yes: 'أرشفه' }))) return;
+          void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: new Date().toISOString() }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); back('recipes'); }, 'تمت الأرشفة'); } },
     ]} />
     {askSheet}
     <CoffeeForm open={edit} onClose={() => setEdit(false)} coffee={c} />
