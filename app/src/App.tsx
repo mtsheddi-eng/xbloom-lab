@@ -54,7 +54,7 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
     for (const b of d.brews) {
       if (b.status !== 'pending' || b.created_by !== d.uid || tried.current.has(b.id) || t - new Date(b.created_at).getTime() < RATE_AFTER_MS) continue;
       tried.current.add(b.id);
-      void (async () => { try { const { error } = await supabase.rpc('confirm_brew', { p_session_id: b.id, p_allow_shortfall: true }); if (!error) await d.reload(['brews', 'lots']); } catch { /* retried on next launch */ } })();
+      void (async () => { try { const { error } = await supabase.rpc('confirm_brew', { p_session_id: b.id, p_allow_shortfall: true }); if (error) throw error; await d.reload(['brews']); } catch { setTimeout(() => tried.current.delete(b.id), 60000); /* tried again in a minute */ } })();
     }
   });
   const sheetBrew = open ? d.brews.find(b => b.id === open) : undefined;

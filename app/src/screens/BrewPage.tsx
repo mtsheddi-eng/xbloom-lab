@@ -407,7 +407,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (saveOnly || !coffee) return;
     const base: BrewMemo['base'] = kind === 'ours' && oursRec ? { kind: 'ours', id: oursRec.id } : kind === 'pasted' && pasted ? { kind: 'pasted', p: pasted } : { kind: 'ref' };
     const memo: BrewMemo = { base, mode: brewMode, doseG: doseUser, cupMl: cupUser, iceShare: iceShareUser, strength, goal, resultId, at: new Date().toISOString(), ...(edited ? { overrides: ov } : {}), ...(iceOpen && iceFill != null ? { iceFill } : {}) };
-    void d.savePrefs({ lastBrew: { ...(d.prefs.lastBrew ?? {}), [coffee]: memo } }).catch(() => undefined);
+    void d.savePrefs({ lastBrew: { [coffee]: memo } }).catch(() => undefined);
   };
   const commit = (allowDup = false, sure = false) => run(async () => {
     if (!P) return;
@@ -713,7 +713,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { if (x.recipe.shelf) { window.open(x.recipe.shelf.link, '_blank', 'noopener,noreferrer'); return; } setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
         </div>}
-        {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { ...(d.prefs.learnReset ?? {}), [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
+        {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
         {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : b === 'تجريبي' ? 'تجريبي' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
         <div className="row between bp-sheet-links">
           <button type="button" className="link-btn" onClick={() => { setOv(null); setDraft(null); if (kind === 'pasted') setPasted(p => p ? { ...p, params: p.orig } : p); }}>رجّع الأصل</button>
@@ -782,7 +782,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   return (<>
     <WzHead to={to} title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
     <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-view={pageKey} data-step={inPre ? undefined : step}>
-      {inPre && <BrewSheet page recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
+      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>

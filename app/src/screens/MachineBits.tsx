@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import * as I from '../ui/icons';
 import { getSession, machine, useMachine } from '../machine/store';
 import { LIFTED_G, restingZero, scaleView, type RestTrack } from '../machine/scale';
-import { classifyState, sendBlock } from '../machine/status';
-import { rinseRecipe, sanitizeRinse, type RinseCfg } from '../machine/rinse';
-import { useToast } from '../ui/kit';
+import { classifyState } from '../machine/status';
+import type { RinseCfg } from '../machine/rinse';
+import { clearRinse, startRinse, stopRinse, useRinse } from '../machine/rinseJob';
 import { useTick } from './LiveBrew';
 import { Pile, pieces } from '../ui/pile';
 
@@ -163,78 +163,40 @@ const PATTERN_AR = { spiral: 'حلزوني', ring: 'دائري', center: 'مرك
 export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بلا طحن`;
 
 /**
- * «ترطيب الفلتر»: the service recipe (water only, grinder off) through the normal load path. The tap that opens this panel is the confirmation (load + start at once).
- * It is never logged as a brew, never touches stock/ratings/learning. When it finishes: reminder to empty the rinse water and add the beans.
+ * «ترطيب الفلتر» as the person sees it. The rinse itself is machine/rinseJob.ts: it starts from the tap, this panel only shows it.
+ * It is never logged as a brew and never touches ratings or learning.
  */
-export function RinsePanel({ cfg, onFinished, onCancel, plain }: { plain?: boolean;   // the prep page draws the water itself: words only here
-  cfg: RinseCfg; onFinished: () => void; onCancel: () => void }) {
+export function RinsePanel({ onFinished, onCancel, plain }: { plain?: boolean;   // the prep page draws the water itself: words only here
+  onFinished: () => void; onCancel: () => void }) {
   useTick(400, true);
-  const toast = useToast();
-  const [ph, setPh] = useState<'fail' | 'sending' | 'running' | 'done' | 'stopped'>('sending');   // opened by the person's own tap on «رطّب الفلتر»: it starts at once, no second question
-  const [msg, setMsg] = useState<string | null>(null);
-  const busy = useRef(false);
-  const c = sanitizeRinse(cfg);
-  const s = getSession();
-
-  useEffect(() => {
-    if (ph !== 'running') return;
-    return s.subscribe(ev => {
-      if (ev.kind === 'complete' && ev.run.kind === 'rinse') { setPh('done'); machine.setBusyBrew(false); try { navigator.vibrate?.(150); } catch { /* not supported */ } }
-      if (ev.kind === 'state' && ev.e.stateName === 'idle' && s.run?.kind === 'rinse' && !s.run.done) { setPh('stopped'); machine.setBusyBrew(false); }
-    });
-  }, [ph, s]);
-  useEffect(() => () => { if (!s.run || s.run.kind !== 'rinse' || s.run.done) machine.setBusyBrew(false); }, [s]);
-
-  const go = async () => {
-    if (busy.current) return; busy.current = true; setMsg(null); setPh('sending'); machine.setBusyBrew(true);
-    try {
-      const why = sendBlock(await s.knownState());
-      if (why) { setPh('fail'); machine.setBusyBrew(false); setMsg(why); return; }
-      const res = await s.loadRecipe(rinseRecipe(c), { kind: 'rinse' });
-      // right after a cup the machine (0x41 / 0x24) takes the recipe without ever answering «armed»: start anyway, exactly as a brew does
-      if (!res.armed && res.reason === 'loaded_unconfirmed') s.forceArm('rinse');
-      else if (!res.armed) {
-        setPh('fail'); machine.setBusyBrew(false);
-        setMsg(res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : 'الجهاز ما استقبل الترطيب، وما اشتغل شيء. ارفع الكوب ورجّعه وحاول مرة ثانية.');
-        return;
-      }
-      const r = await s.startBrew();     // the confirmation the person just gave covers this start
-      if (r.started || r.reason === 'unconfirmed') setPh('running');
-      else { setPh('fail'); machine.setBusyBrew(false); setMsg(r.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : r.reason === 'no_beans' ? 'الجهاز طلب بنًا رغم أن الترطيب بلا طحن. لم نشغّل شيئًا.' : 'لم يبدأ الترطيب. لم نشغّل شيئًا.'); }
-      if (r.reason === 'unconfirmed') setMsg('أُرسل أمر البدء ولم يؤكد الجهاز بعد. إن لم يبدأ خلال لحظات فلا نعيد الإرسال.');
-    } catch (e) { setPh('fail'); machine.setBusyBrew(false); setMsg('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر ترطيب الفلتر', 'err'); }
-    finally { busy.current = false; }
-  };
-  const auto = useRef(false);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (auto.current) return; auto.current = true; void go(); }, []);   // once per opening; a failure shows «حاول مرة ثانية», it never loops
-  const stop = async () => { try { if (!(await s.cancelBrew())) setMsg('لا يوجد ترطيب جارٍ لإيقافه.'); else setMsg('أُرسل أمر الإيقاف. ننتظر الجهاز…'); } catch { setMsg('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); } };
-  const poured = s.run?.kind === 'rinse' && s.run.brewingT != null ? s.water : null;
-
+  const j = useRinse(), m = useMachine(), s = getSession(), c = j.cfg, ph = j.phase;
+  const poured = s.run?.kind === 'rinse' && s.run.brewingT != null && s.waterAt >= s.run.brewingT ? s.water : null;
+  const link = <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void stopRinse()}>{ph === 'running' ? 'إيقاف الترطيب' : 'إلغاء'}</button>;
   return (
     <div className={`dx-scale${plain ? ' plain' : ''}`}>
-      <b>ترطيب الفلتر</b>
+      {!plain && <b>ترطيب الفلتر</b>}
       {ph === 'fail' && <>
-        <div className="small">{rinseLine(c)}. الفلتر في القمع والكوب فارغ.</div>
+        {j.msg && <div className="small bad" role="alert">{j.msg}</div>}
         <div className="row" style={{ gap: 10 }}>
-          <button className="btn primary grow" onClick={() => void go()}>حاول مرة ثانية</button>
-          <button className="btn grow" onClick={onCancel}>رجوع</button>
+          <button className="btn primary grow" disabled={m.status !== 'connected'} onClick={() => void startRinse(c)}>جرّب مرة ثانية</button>
+          <button className="btn grow" onClick={() => { clearRinse(); onCancel(); }}>رجوع</button>
         </div>
       </>}
-      {ph === 'sending' && <div className="issue okay"><span className="spinner" /><span>{plain ? 'نجهّز الجهاز…' : 'نرسل وصفة الترطيب ونبدأ…'}</span></div>}
+      {ph === 'sending' && <><div className="issue okay"><span className="spinner" /><span>{j.msg ?? 'نجهّز الجهاز…'}</span></div>{!j.msg && link}</>}
+      {ph === 'wait' && <><div className="issue okay"><span className="spinner" /><span>{j.msg ?? 'ننتظر الجهاز يبدأ…'}</span></div>{!j.msg && link}</>}
       {ph === 'running' && <>
-        <div className="small">{plain ? 'الماء ينزل على الفلتر' : classifyState(s.lastState).ar} {poured != null && <>· {plain ? '' : 'مصبوب '} <b className="num">{poured.toFixed(1)}</b> من <bdi dir="ltr">{c.ml} ml</bdi></>}</div>
-        <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void stop()}>إيقاف الترطيب</button>
+        <div className="small">الماء ينزل على الفلتر {poured != null && <>· <b className="num">{poured.toFixed(1)}</b> من <bdi dir="ltr">{c.ml} ml</bdi></>}</div>
+        {(j.msg || m.status !== 'connected') && <div className="small bad" role="status">{j.msg ?? 'انقطع الاتصال، ونرجع نتصل…'}</div>}
+        {link}
       </>}
       {ph === 'done' && <>
-        <div className="issue okay"><I.Check size={18} /><span>تم الترطيب — أفرغ الماء من الكوب</span></div>
-        <button className="btn primary block" onClick={onFinished}>تم</button>
+        <div className="issue okay"><I.Check size={18} /><span>ترطّب الفلتر. كبّ الماء اللي في الكوب</span></div>
+        <button className="btn primary block" onClick={() => { clearRinse(); onFinished(); }}>تم</button>
       </>}
       {ph === 'stopped' && <>
-        <div className="issue warning"><I.Alert size={18} /><span>توقف الترطيب قبل اكتماله. فرّغ الكوب إن نزل فيه ماء.</span></div>
-        <button className="btn block" onClick={onFinished}>متابعة</button>
+        <div className="issue warning"><I.Alert size={18} /><span>{j.msg ?? 'وقف الترطيب قبل ما يخلص. إذا نزل ماء في الكوب كبّه.'}</span></div>
+        <button className="btn block" onClick={() => { clearRinse(); onFinished(); }}>كمّل</button>
       </>}
-      {msg && <div className="small" style={{ color: 'var(--danger)' }}>{msg}</div>}
     </div>
   );
 }

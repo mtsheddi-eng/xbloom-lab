@@ -3,14 +3,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from '@supabase/supabase-js';
 import type { XConnection, XJob, XMapping } from './xbloom';
 import { clearPhotoCache, syncPhotoCache } from './photos';
+import { flush, waiting } from './outbox';
+import { forgetTrail } from './swipeBack';
 import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
 /** Per person. `doseG`/`brewWaterMl` = my hot defaults; `iced` = my own iced defaults (grams, whole cup hot water + ice, ice share). */
 export interface Prefs { city?: string; doneSound?: boolean; trackStock?: boolean; rinse?: { ml: number; tempC: number; pattern: 'spiral' | 'ring' | 'center' }; doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
 /** My last brew of one coffee: the base recipe + my choices (never the result, so tuning is never applied twice). */
 export interface BrewMemo { base: { kind: 'ours'; id: string } | { kind: 'ref' } | { kind: 'pasted'; p: unknown }; mode: 'hot' | 'iced'; doseG: number | null; cupMl: number | null; iceShare: number | null; strength: -1 | 0 | 1; goal: string; resultId: string; at: string; overrides?: unknown; iceFill?: number }
-/** stock tracking is retired for the whole household (decision 2026-12-16): no bags, quantities or deduction are shown anywhere */
-export const stockOn = (_p: Prefs) => false;
 export const DEFAULT_ICED = { doseG: 18, cupMl: 288, iceShare: 0.4 };
 export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true, iced: DEFAULT_ICED };
 /** My default amount for a mode: grams, and the water (hot) or whole cup (iced). */
@@ -51,10 +51,13 @@ interface Store extends Data {
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => { const s = useContext(Ctx); if (!s) throw new Error('store'); return s; };
 
-const cacheKey = (uid: string) => `xbl-cache-v1-${uid}`;
+const cacheKey = (uid: string) => `xbl-cache-v1-${uid}`, prefsKey = (uid: string) => `xbl-prefs-v1-${uid}`;
+function savedSession(): Session | null {
+  try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)), s = k ? JSON.parse(localStorage.getItem(k)!) as Session : null; return s?.user?.id ? s : null; } catch { return null; }
+}
 export function clearAllCaches() {
   // our cache + any leftover Supabase auth keys (token, PKCE verifiers) from this browser
-  try { Object.keys(localStorage).filter(k => k.startsWith('xbl-') || k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch { /* storage unavailable */ }
+  try { Object.keys(localStorage).filter(k => (k.startsWith('xbl-') && !k.startsWith('xbl-outbox-')) || k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch { /* storage unavailable */ }
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -70,18 +73,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadFailed, setLoadFailed] = useState(false);   // the first load could not reach the server (offline): never read as «no household yet»
   const uid = session?.user.id ?? null;
   const uidRef = useRef<string | null>(null); uidRef.current = uid;
+  const asked = useRef<Record<string, number>>({}), seq = useRef(0);   // the newest request per table: a slow older answer never lands on a newer one
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    // without internet an old session cannot be renewed and the answer can take half a minute: the session kept on the phone is enough to show the saved pages meanwhile
+    let answered = false;
+    const saved = () => { if (answered) return; const k = savedSession(); if (k) { setSession(p => p ?? k); setReady(true); } };
+    const early = setTimeout(saved, navigator.onLine ? 2500 : 300);
+    supabase.auth.getSession().then(({ data, error }) => { answered = true; clearTimeout(early); if (data.session || !error || !savedSession()) setSession(data.session); else setSession(p => p ?? savedSession()); setReady(true); })
+      .catch(() => { answered = true; clearTimeout(early); setSession(p => p ?? savedSession()); setReady(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (!s && e === 'INITIAL_SESSION') return;   // getSession above decides the first answer
       setSession(prev => {
         if (prev?.user.id && prev.user.id !== s?.user.id) { setData(EMPTY); setPrefs(DEFAULT_PREFS); } // A24: never mix users
         return s;
       });
     });
-    return () => sub.subscription.unsubscribe();
+    return () => { clearTimeout(early); sub.subscription.unsubscribe(); };
   }, []);
 
+  const saves = useRef(0);
+  const keepPrefs = useCallback((u: string, p: Partial<Prefs>) => { try { localStorage.setItem(prefsKey(u), JSON.stringify(p)); } catch { /* quota */ } setPrefs({ ...DEFAULT_PREFS, ...p }); setPrefsLoaded(true); }, []);
   const loadHousehold = useCallback(async () => {
     const { data: hh, error } = await supabase.from('households').select('id,name,created_by,max_members').maybeSingle();
     if (error) throw error;
@@ -92,8 +104,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const u = uidRef.current; if (!u) return;
     setLoading(true);
     try {
+      const ks = keys ?? (Object.keys(TABLES) as TableKey[]), my = ++seq.current; ks.forEach(k => { asked.current[k] = my; });
       const household = keys ? undefined : await loadHousehold();
-      const ks = keys ?? (Object.keys(TABLES) as TableKey[]);
       const results = await Promise.all(ks.map(async k => {
         const t = TABLES[k];
         let q = supabase.from(t.table).select('*');
@@ -106,7 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (uidRef.current !== u) return; // user changed mid-flight
       setData(prev => {
         const next: Data = { ...prev, ...(household !== undefined ? { household } : {}) };
-        for (const [k, rows] of results) (next as unknown as Record<string, unknown>)[k] = rows;
+        for (const [k, rows] of results) if (asked.current[k] === my) (next as unknown as Record<string, unknown>)[k] = rows;
         // a deleted experiment (status «cancelled») takes its ratings with it everywhere
         const gone = new Set(next.brews.filter(b => b.status === 'cancelled').map(b => b.id));
         if (gone.size) next.tastings = next.tastings.filter(t => !gone.has(t.brew_session_id));
@@ -114,16 +126,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return next;
       });
       if (!keys) {
-        const { data: s } = await supabase.from('user_settings').select('prefs').eq('user_id', u).maybeSingle();
-        if (s?.prefs) setPrefs({ ...DEFAULT_PREFS, ...(s.prefs as Prefs) });
-        setPrefsLoaded(true);
+        const at = saves.current, { data: s, error } = await supabase.from('user_settings').select('prefs').eq('user_id', u).maybeSingle();
+        if (error) throw error;
+        if (uidRef.current === u && at === saves.current) keepPrefs(u, (s?.prefs ?? {}) as Partial<Prefs>);   // a setting changed meanwhile is newer than this answer
       }
       setFromCache(false); if (!keys) setLoadFailed(false);
     } catch {
       // keep what we have; banner shows offline/cached state
       if (!keys) setLoadFailed(true);
     } finally { setLoading(false); if (!keys && uidRef.current === u) setLoaded(true); }
-  }, [loadHousehold]);
+  }, [loadHousehold, keepPrefs]);
 
   // initial load (+ cached read while loading / offline)
   useEffect(() => {
@@ -132,6 +144,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const c = localStorage.getItem(cacheKey(uid));
       if (c) { setData({ ...EMPTY, ...JSON.parse(c) }); setFromCache(true); }
+      const p = localStorage.getItem(prefsKey(uid)); if (p) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(p) });
     } catch { /* ignore */ }
     reload();
   }, [uid, reload]);
@@ -158,30 +171,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { Object.values(timers).forEach(clearTimeout); supabase.removeChannel(ch); };
   }, [uid, hid, reload]);
 
+  // cups that waited on the phone go out as soon as there is a way
+  const sendWaiting = useCallback(async () => { const u = uidRef.current; if (u && waiting(u) && await flush(u)) await reload(['brews']); }, [reload]);
+  useEffect(() => { if (!uid) return; void sendWaiting(); const h = setInterval(() => { void sendWaiting(); }, 20000); return () => clearInterval(h); }, [uid, sendWaiting]);
+
   // iOS suspends sockets: refetch on resume / reconnect
   useEffect(() => {
-    const onVis = () => { if (document.visibilityState === 'visible') reload(); };
-    const on = () => { setOnline(true); reload(); };
+    const onVis = () => { if (document.visibilityState === 'visible') { void sendWaiting(); reload(); } };
+    const on = () => { setOnline(true); void sendWaiting(); reload(); };
     const off = () => setOnline(false);
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, [reload]);
+  }, [reload, sendWaiting]);
 
+  // only what changed is sent, and the server puts it into the rest: nothing else can be written over (another phone, a slow first load, a second quick tap)
   const savePrefs = useCallback(async (p: Partial<Prefs>) => {
     const u = uidRef.current; if (!u) return;
-    const next = { ...prefs, ...p };
-    const { error } = await supabase.from('user_settings').update({ prefs: next }).eq('user_id', u);
-    if (error) throw error;
-    setPrefs(next);
-  }, [prefs]);
+    const my = ++saves.current, undo: Partial<Prefs> = {};
+    setPrefs(q => { for (const k of Object.keys(p) as (keyof Prefs)[]) (undo as Record<string, unknown>)[k] = q[k]; return { ...q, ...p, ...(p.lastBrew ? { lastBrew: { ...q.lastBrew, ...p.lastBrew } } : {}), ...(p.learnReset ? { learnReset: { ...q.learnReset, ...p.learnReset } } : {}) }; });
+    const { data, error } = await supabase.rpc('patch_prefs', { p: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])) });
+    if (error) { if (my === saves.current) setPrefs(q => ({ ...q, ...undo })); throw error; }
+    if (my === saves.current && uidRef.current === u) keepPrefs(u, (data ?? {}) as Partial<Prefs>);
+  }, [keepPrefs]);
 
   const signOut = useCallback(async () => {
     uidRef.current = null; // stop any in-flight reload from writing the cache back
-    await supabase.removeAllChannels();
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.removeAllChannels().catch(() => undefined);
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);   // this phone only, and also without internet
+    forgetTrail();
     clearAllCaches(); void clearPhotoCache();
-    setData(EMPTY); setPrefs(DEFAULT_PREFS);
+    setData(EMPTY); setPrefs(DEFAULT_PREFS); setPrefsLoaded(false); setSession(null);
   }, []);
 
   // keep every coffee photo on the device, fetched once in the background

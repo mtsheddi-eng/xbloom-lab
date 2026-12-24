@@ -8,9 +8,10 @@ import { getSession, useMachine } from '../machine/store';
 import { classifyState } from '../machine/status';
 import { deviceReport } from '../machine/report';
 import { RINSE_LIMITS, sanitizeRinse, type RinseCfg } from '../machine/rinse';
+import { startRinse, useRinse } from '../machine/rinseJob';
 import { useTick } from './LiveBrew';
 import { awakeReport } from '../lib/awake';
-import { ConnRow, DeviceDetails, RinsePanel, ScalePanel, rinseLine, useAutoConnect } from './MachineBits';
+import { ConnRow, DeviceDetails, RinsePanel, ScalePanel, rinseLine } from './MachineBits';
 
 const firmware = (t?: string[]) => t?.find(x => /^V\d/.test(x)) ?? null;
 
@@ -32,9 +33,9 @@ function RinseSettings() {
 
 export function MachineTools() {
   const m = useMachine(); const toast = useToast(); const d = useStore();
-  useAutoConnect(); useTick(500, m.status === 'connected');
+  useTick(500, m.status === 'connected');
   const [target, setTarget] = useState('');
-  const [rinsing, setRinsing] = useState(false);
+  const rinsing = useRinse().phase !== 'none';
   if (!m.supported) return <p className="muted small" style={{ margin: 0 }}>هذا المتصفح ما يدعم البلوتوث. في الآيفون افتح التطبيق من Portal أو Bluefy، وفي الأندرويد من كروم.</p>;
   const s = getSession(), connected = m.status === 'connected';
   const st = classifyState(s.lastState);
@@ -50,8 +51,8 @@ export function MachineTools() {
         <ScalePanel target={t > 0 ? t : undefined} />
         <Field label="الوزن المستهدف للبن (g)"><input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="مثلًا 15" /></Field>
         {rinsing
-          ? <RinsePanel cfg={cfg} onFinished={() => setRinsing(false)} onCancel={() => setRinsing(false)} />
-          : <button className="btn block" disabled={brewing} onClick={() => setRinsing(true)}>رطّب الفلتر الآن <span className="muted small">({rinseLine(cfg)})</span></button>}
+          ? <RinsePanel onFinished={() => undefined} onCancel={() => undefined} />
+          : <button className="btn block" disabled={brewing} onClick={() => void startRinse(cfg)}>رطّب الفلتر الآن <span className="muted small">({rinseLine(cfg)})</span></button>}
       </>}
       <details className="more"><summary><I.Chevron size={18} />إعدادات ترطيب الفلتر</summary><div style={{ marginTop: 8 }}><RinseSettings /></div></details>
       {connected && <details className="more"><summary><I.Chevron size={18} />معلومات الجهاز والتشخيص</summary><div className="stack" style={{ marginTop: 8 }}>

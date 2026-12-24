@@ -48,13 +48,15 @@ export class WebBluetoothTransport implements Transport {
     this.device = dev;
     dev.removeEventListener?.('gattserverdisconnected', this.onDisc);
     dev.addEventListener('gattserverdisconnected', this.onDisc);
+    try {
     const server: any = await withTimeout<any>(dev.gatt.connect(), 12000, 'الاتصال');
     const svc: any = await withTimeout<any>(server.getPrimaryService(SERVICE_UUID), 8000, 'الخدمة');
-    this.cmd = await svc.getCharacteristic(CHAR_COMMAND);
-    this.status = await svc.getCharacteristic(CHAR_STATUS);
+    this.cmd = await withTimeout<any>(svc.getCharacteristic(CHAR_COMMAND), 8000, 'الأوامر');
+    this.status = await withTimeout<any>(svc.getCharacteristic(CHAR_STATUS), 8000, 'الحالة');
     this.status.removeEventListener?.('characteristicvaluechanged', this.onChanged);
     this.status.addEventListener('characteristicvaluechanged', this.onChanged);
-    await this.status.startNotifications();
+    await withTimeout(this.status.startNotifications(), 8000, 'القراءات');
+    } catch (e) { try { dev.gatt.disconnect(); } catch { /* never opened */ } throw e; }   // a half-open link would keep the machine busy for every other app
   }
   /** ffe1 accepts only Write Without Response. */
   async write(bytes: Uint8Array) { await this.cmd.writeValueWithoutResponse(bytes); }

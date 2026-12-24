@@ -1,4 +1,6 @@
-import { RName, StarPick } from '../ui/kit';
+import { RName, Sheet, StarPick } from '../ui/kit';
+import type { EndAsk } from './Direct';
+import { canStayAwake } from '../lib/awake';
 import { LiveCup, type CupNow } from './LiveCup';
 import { StepsBar } from './wizard';
 import { HOT_W, ICED_W } from '../lib/ar';
@@ -11,9 +13,6 @@ import type { RecipeParams } from '../domain/recipe';
 import { Flag } from '../ui/Origin';
 import type { Session } from '../machine/session';
 import { planOf, progressOf, plannedTimeAtWater } from '../machine/plan';
-
-export const Real = () => <span className="lb-tag real">فعلي</span>;
-export const Est = ({ t = 'تقديري' }: { t?: string }) => <span className="lb-tag est">{t}</span>;
 
 export function useTick(ms: number, on = true) {
   const [, set] = useState(0);
@@ -41,24 +40,6 @@ export function useSmooth(target: number, tauMs = 260): number {
   return cur.current;
 }
 
-/** keeps the screen on while a brew is being followed (not every browser allows it) */
-export function useWakeLock(active: boolean): 'on' | 'off' | 'unsupported' {
-  const [st, setSt] = useState<'on' | 'off' | 'unsupported'>('off');
-  useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const wl = (navigator as any).wakeLock; if (!active) { setSt('off'); return; }
-    if (!wl?.request) { setSt('unsupported'); return; }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let lock: any = null, dead = false;
-    const get = async () => { try { lock = await wl.request('screen'); if (!dead) setSt('on'); lock.addEventListener?.('release', () => { if (!dead) setSt('off'); }); } catch { if (!dead) setSt('unsupported'); } };
-    void get();
-    const vis = () => { if (document.visibilityState === 'visible' && (!lock || lock.released)) void get(); };
-    document.addEventListener('visibilitychange', vis);
-    return () => { dead = true; document.removeEventListener('visibilitychange', vis); try { void lock?.release(); } catch { /* ok */ } };
-  }, [active]);
-  return st;
-}
-
 const last = <T,>(a: T[]): T | undefined => a[a.length - 1];
 
 /** Changing text never jumps: the old one slides up and fades while the new one comes in from below, both in the same spot
@@ -84,16 +65,17 @@ const mmss = (sec: number) => { const t = Math.max(0, Math.round(sec)); return `
 
 const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
 
-export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, before }: {
+export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, before, ask, onAsk, lost, onLink, onEnd }: {
   P: RecipeParams; title: string; label?: string; flag?: string; session: Session; finished: boolean; extra: string | null; note?: string | null; starting?: boolean;
   onRetry?: () => void; onStop?: () => void; onClose: () => void; onDone?: () => void;
   onRate?: (n: number) => void;             // a star touched in the full circle
+  ask?: EndAsk; onAsk?: (x: 'done' | 'no' | 'wait') => void;   // «خلص الكوب؟»: the machine did not say how it ended
+  lost?: boolean; onLink?: () => void; onEnd?: () => void;     // the link did not come back: connect again, or say how it ended
   before?: { stars: number; words: string } | null;   // this cup is a change of one I rated: ask only whether it is better
 }) {
   useTick(250, true);
   const [askStop, setAskStop] = useState(false);
-  const lock = useWakeLock(!finished);
-  const pl = planOf(P);
+    const pl = planOf(P);
   const run = session.run;
   const nowT = session.nowT();
   const brewing = run?.brewingT != null;
@@ -155,31 +137,30 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
         ? <>
           <div className="lv-say"><h2>بالعافية عليك</h2><p>{before ? <>التعديل: {before.words}</> : 'ذقها على راحتك، ونذكّرك تقيّمها بعد 18 دقيقة'}</p></div>
           <div className="lv-stats three">
-            <div><small>الماء</small><b dir="ltr">{Math.round(run?.maxWater ?? sw)}<em>ml</em></b></div>
+            <div><small>الماء</small><b dir="ltr">{Math.round(run?.maxWater || sw)}<em>ml</em></b></div>
             <div><small>الوقت</small><b dir="ltr">{dur != null ? mmss(dur) : '—'}</b></div>
-            <div><small>الكوب</small><b dir="ltr">{(run?.maxCoffee ?? sc).toFixed(1)}<em>g</em></b></div>
+            <div><small>الكوب</small><b dir="ltr">{(run?.maxCoffee || sc).toFixed(1)}<em>g</em></b></div>
           </div>
           {extra && <div className="lv-note">{extra}</div>}
           {onDone && <div className="lv-foot"><button type="button" className="lv-done-b" onClick={leave}>تم</button></div>}
         </>
         : <>
           <div className="lv-say" aria-live="polite"><Swap k={head}><h2>{head}</h2></Swap><p>{sub}</p></div>
-          {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span>{!starting && !brewing && onRetry && <button className="btn sm" onClick={onRetry}>حاول مرة ثانية</button>}</div>}
+          {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span>{!starting && !brewing && onRetry && <button className="btn sm" onClick={onRetry}>جرّب مرة ثانية</button>}</div>}
+          {lost && <div className="issue warning"><I.Alert size={18} /><span className="grow">انقطع الاتصال بالجهاز</span><button type="button" className="btn sm" onClick={onLink}>اتصل</button></div>}
           {brewing && <div className="lv-cw"><span>وزن الكوب</span><b dir="ltr">{coffee != null ? sc.toFixed(1) : '0.0'} g</b></div>}
-          {lock === 'unsupported' && <small className="lv-note">قد تنطفئ الشاشة، المسها أثناء التحضير.</small>}
-          <div className="lv-foot">{(brewing || run?.startSent) && onStop
+          {!canStayAwake() && <small className="lv-note">إذا بغت الشاشة تطفي، المسها.</small>}
+          <div className="lv-foot">{lost ? <button type="button" className="lv-stop" onClick={onEnd}>إنهاء</button> : (brewing || run?.startSent) && onStop
             ? <button type="button" className="lv-stop" onClick={() => setAskStop(true)}>إيقاف التحضير</button>
             : <button type="button" className="lv-stop quiet" onClick={onClose}>إغلاق</button>}</div>
         </>}
-      {askStop && !finished && <>
-        <div className="lb-ov" onClick={() => setAskStop(false)} />
-        <div className="lb-sh" role="alertdialog" aria-label="إيقاف التحضير">
-          <i className="lb-gr" aria-hidden />
-          <h3>إيقاف التحضير؟</h3>
-          <p>سيتوقف الجهاز ولا يمكن استئناف هذا التحضير من التطبيق.</p>
-          <button type="button" className="btn primary big block" autoFocus onClick={() => setAskStop(false)}>متابعة التحضير</button>
-          <button type="button" className="btn danger-o block" onClick={() => { setAskStop(false); onStop?.(); }}>إيقاف نهائي</button>
-        </div>
-      </>}
+      <div className="over-lb">
+        <Sheet open={askStop && !finished} onClose={() => setAskStop(false)} title="نوقف التحضير؟" footer={<div className="row" style={{ gap: 10 }}><button type="button" className="btn grow" autoFocus onClick={() => setAskStop(false)}>كمّل</button><button type="button" className="btn danger grow" onClick={() => { setAskStop(false); onStop?.(); }}>وقّفه</button></div>}>
+          <p style={{ margin: 0 }}>الجهاز بيوقف، وما تقدر تكمّل هالكوب.</p>
+        </Sheet>
+        <Sheet open={!!ask && !finished} onClose={() => onAsk?.('wait')} title="خلص الكوب؟" footer={<div className="row" style={{ gap: 10 }}><button type="button" className="btn grow" onClick={() => onAsk?.('no')}>لا، ما كمل</button><button type="button" className="btn primary grow" onClick={() => onAsk?.('done')}>إيه، خلص</button></div>}>
+          <p style={{ margin: 0 }}>{ask === 'idle' ? 'الجهاز وقف قبل ما يقول لنا إنه خلص.' : ask === 'lost' ? 'الاتصال مقطوع، فما ندري وين وصل.' : 'الجهاز ما عنده تحضير نوقفه.'} إذا خلص نحسبه في تجاربنا.</p>
+        </Sheet>
+      </div>
     </div>, document.body);
 }

@@ -4,7 +4,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as I from '../ui/icons';
-import { useToast } from '../ui/kit';
 import type { RecipeParams } from '../domain/recipe';
 import { toMachine } from '../machine/map';
 import { getSession, machine, useMachine } from '../machine/store';
@@ -14,16 +13,20 @@ import { chime, readySound, useAwake } from '../lib/awake';
 import { ConnRow, RinsePanel, ScalePanel, useAutoConnect } from './MachineBits';
 import { Cold, RinseArt, StartRing, openFromRing } from './PrepMotion';
 import { useStore } from '../lib/store';
-import { classifyState } from '../machine/status';
 import { sanitizeRinse } from '../machine/rinse';
+import { startRinse, useRinse } from '../machine/rinseJob';
+import { ABORTED } from '../machine/session';
 
 type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
-export type ConfirmResult = { status: 'confirmed' | 'already_confirmed' | 'insufficient' | 'error'; deducted?: number };
+export type ConfirmResult = 'saved' | 'queued' | 'error';   // queued: kept on the phone until the internet is back
+/** «لحظة» nothing was heard from the machine about how the cup ended: the person says */
+export type EndAsk = 'idle' | 'lost' | 'refused' | null;
 
 export type PrepDone = { beans?: number | 'skip'; ice?: number | 'skip' };
-export function DirectBrew({ P, title, label, flag, invalid, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, before }: {
+export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, before }: {
   P: RecipeParams; title: string; label?: string; flag?: string; invalid: boolean;
-  log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per sheet)
+  renew: () => void;                           // a new cup starts: a new id, nothing left from the one before
+  log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per cup)
   confirm: () => Promise<ConfirmResult>;       // confirm_brew (idempotent)
   discard: () => Promise<void>;                // cancels the logged brew when the person stops it (a stopped brew is not an experiment)
   onDone: () => void;                          // «تم» on the finished screen
@@ -38,13 +41,12 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const m = useMachine();
   const d = useStore();
   const rinseCfg = sanitizeRinse(d.prefs.rinse);
-  const [rinsing, setRinsing] = useState(false);
+  const rinsing = useRinse().phase !== 'none';
   const [rinsed, setRinsed] = useState(false);
   // prep, in order: beans → rinse → ice (iced only: the rinse empties the cup, so the ice goes in after it). Each weight is confirmed on its own (or skipped); the rinse is offered by default
   type W = 'beans' | 'ice' | 'rinse';
   const [wt, setWt] = useState<{ beans?: number | 'skip'; ice?: number | 'skip' }>({});
   const [rinseSkip, setRinseSkip] = useState(false);
-  const toast = useToast();
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const cold = useRef(0), from = useRef<DOMRect | null>(null);   // how much ice is in; the circle the live screen opens from
@@ -53,6 +55,9 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   const [extra, setExtra] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [ask, setAsk] = useState<EndAsk>(null);   // «خلص الكوب؟»
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => { job.current?.abort(); }, []);   // the page is left while the recipe is being sent: nothing more is written
   const logged = useRef(false), confirmed = useRef(false), started = useRef(false), stopped = useRef(false);
   const soundOn = useRef(true); soundOn.current = d.prefs.doneSound !== false;
   const check = toMachine(P);
@@ -65,6 +70,25 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   useLayoutEffect(() => { if (show && from.current) { openFromRing(from.current); from.current = null; } }, [show]);
   useEffect(() => { onBusy?.(phase !== 'idle' || rinsing); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [phase, rinsing]);
 
+  const closeRun = () => { const r = getSession().run; if (r) r.done = true; };   // whatever the machine says later belongs to no cup of ours
+  /** the cup is over and counts */
+  const finish = () => {
+    closeRun(); confirmed.current = true; setAsk(null); setNote(null); setPhase('done'); machine.setBusyBrew(false);
+    try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+    if (soundOn.current) void chime();
+    void (async () => {
+      if (!logged.current) { logged.current = true; await log(); }   // the first pour was missed (link dropped): the brew still really happened
+      const c = await confirm();
+      setExtra(c === 'saved' ? null : c === 'queued' ? 'ما فيه إنترنت. الكوب محفوظ في جوالك، وينضاف لتجاربنا أول ما يرجع.' : 'ما قدرنا نثبّت الكوب الحين. تلقاه في الرئيسية تحت «حضّرت؟».');
+    })();
+  };
+  /** the cup is over and does not count */
+  const drop = (text: string) => {
+    closeRun(); confirmed.current = true; setAsk(null); setNote(null); setPhase('idle'); setShow(false); machine.setBusyBrew(false);
+    if (logged.current) void discard();   // it had started: its row is cancelled, so it is never confirmed later by itself
+    setMsg({ ok: false, text });
+  };
+
   // follow the machine once a recipe is armed
   useEffect(() => {
     if (phase !== 'armed' && phase !== 'live') return;
@@ -74,25 +98,15 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
         logged.current = true; setPhase('live');
         void log().then(ok => { if (!ok) logged.current = false; });
       }
-      if (ev.kind === 'state' && ev.e.stateName === 'idle' && phase === 'armed' && !s.run?.brewingT && !s.run?.forced) { setPhase('idle'); setShow(false); machine.setBusyBrew(false); setMsg({ ok: false, text: 'أُلغي التحضير على الجهاز قبل أن يبدأ. لم نسجّل شيئًا.' }); }
-      if (ev.kind === 'state' && ev.e.stateName === 'idle' && stopped.current && !confirmed.current) {   // only after the person pressed «إيقاف»
-        confirmed.current = true; setPhase('idle'); setShow(false); machine.setBusyBrew(false);
-        if (logged.current) void discard();   // it had started: the logged brew is cancelled, so it is never auto-confirmed and no coffee is deducted
-        setMsg({ ok: false, text: 'أُوقف التحضير قبل اكتماله، فلم نحسبه تجربة.' });
+      if (ev.kind === 'state' && s.run?.brewingT != null && !s.run.done) setNote(ev.e.stateName === 'no_water' ? 'خلص الماء. عبّ الخزان والجهاز يكمل.' : null);
+      if (ev.kind === 'state' && ev.e.stateName === 'idle' && s.run?.brewingT == null && !confirmed.current && (stopped.current || (phase === 'armed' && !s.run?.forced))) {
+        drop(stopped.current ? 'وقّفت التحضير قبل ما يبدأ، وما سجّلنا شي.' : 'انلغى من الجهاز قبل ما يبدأ، وما سجّلنا شي.');
       }
-      if (ev.kind === 'complete' && !confirmed.current) {
-        confirmed.current = true; setPhase('done'); machine.setBusyBrew(false);
-        try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
-        if (soundOn.current) void chime();
-        void (async () => {
-          if (!logged.current) { logged.current = true; await log(); }   // brewing frame was missed (link dropped): the brew still really happened
-          const c = await confirm();
-          setExtra(c.status === 'confirmed' ? null
-            : c.status === 'already_confirmed' ? null
-            : c.status === 'insufficient' ? 'تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».'
-            : 'تعذّر تثبيت التجربة الآن، ستجدها في «حضّرت؟».');
-        })();
+      if (ev.kind === 'stopped' && !confirmed.current) {
+        if (stopped.current) drop('وقّفت التحضير قبل ما يخلص، فما حسبناه.');
+        else setAsk('idle');   // stopped on the machine itself, or we missed the end while the link was down
       }
+      if (ev.kind === 'complete' && !confirmed.current) finish();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -110,21 +124,27 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
   }, [phase, P.brewWaterMl]);
 
   /** loads the recipe into the machine; true = the machine confirmed it holds it (armed) */
-  const send = async (): Promise<boolean> => {
-    if (!check.ok || !check.recipe || phase !== 'idle') return false;
+  const send = async (again = false): Promise<boolean> => {
+    if (!check.ok || !check.recipe || (phase !== 'idle' && !again)) return false;
     if (started.current) return false; started.current = true;
     setMsg(null); setPhase('sending'); machine.setBusyBrew(true);
-    const s = getSession();
+    renew(); logged.current = confirmed.current = stopped.current = false; setExtra(null); setAsk(null); setNote(null);
+    const s = getSession(), my = job.current = new AbortController();
     try {
       const st = await s.knownState();
+      if (my.signal.aborted) throw new Error(ABORTED);
       const why = sendBlock(st);
       if (why) { setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: why }); return false; }
-      const res = await s.loadRecipe(check.recipe, {});
+      const res = await s.loadRecipe(check.recipe, { signal: my.signal });
       if (res.armed || res.reason === 'loaded_unconfirmed') { if (!res.armed) s.forceArm(); setPhase('armed'); setShow(true); setMsg(null); setNote(null); return true; }
       setPhase('idle'); machine.setBusyBrew(false);
-      setMsg({ ok: false, text: res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان وأعد المحاولة.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن.' : `ما أكّد الجهاز استلام الوصفة. ${classifyState(res.state).hint ?? ''} إن استمر فحضّرها من تطبيق xBloom.` });
+      setMsg({ ok: false, text: res.reason === 'no_water' ? 'خلص الماء. عبّ الخزان وجرّب مرة ثانية.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن. حطّه وجرّب مرة ثانية.' : 'الجهاز ما استلم الوصفة. ارفع الكوب ورجّعه وجرّب مرة ثانية.' });
       return false;
-    } catch (e) { setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: 'انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 100) }); toast('تعذّر الإرسال للجهاز', 'err'); return false; }
+    } catch (e) {
+      if ((e as Error).message === ABORTED) { try { await s.cancelBrew(); } catch { /* the link is gone */ } }   // it may already hold the recipe: take it back
+      setPhase('idle'); setShow(false); machine.setBusyBrew(false);
+      setMsg({ ok: false, text: (e as Error).message === ABORTED ? 'لغيته، وما اشتغل شي.' : 'انقطع الاتصال بالجهاز. قرّب الجوال وجرّب مرة ثانية.' }); return false;
+    }
     finally { started.current = false; }
   };
 
@@ -133,18 +153,30 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
     if (starting || (!fresh && phase !== 'armed')) return;
     setStarting(true); setNote(null);
     try {
-      const r = await getSession().startBrew();
-      if (!r.started) setNote(r.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان ثم اضغط حاول مرة ثانية.' : r.reason === 'no_beans' ? 'الجهاز يطلب البن. ضعه ثم اضغط حاول مرة ثانية.'
-        : r.reason === 'not_armed' ? 'الجهاز لم يعد في حالة استلام الوصفة. أغلق هذه الشاشة وأعد المحاولة.' : 'وصلت الوصفة للجهاز ولم يبدأ بعد. إن لم يبدأ خلال لحظات فاضغط المثلث على الجهاز.');
-    } catch (e) { setNote('انقطع الإرسال: ' + String((e as Error).message ?? e).slice(0, 80)); toast('تعذّر إرسال أمر البدء', 'err'); }
+      const r = await getSession().startBrew({ signal: job.current?.signal });
+      if (!r.started) setNote(r.reason === 'no_water' ? 'خلص الماء. عبّ الخزان وجرّب مرة ثانية.' : r.reason === 'no_beans' ? 'الجهاز يطلب البن. حطّه وجرّب مرة ثانية.'
+        : r.reason === 'not_armed' ? 'الجهاز ما عاد ماسك الوصفة. جرّب مرة ثانية.' : 'وصلت الوصفة وما بدأ الجهاز. إذا طوّل، اضغط المثلث على الجهاز نفسه.');
+    } catch (e) { if ((e as Error).message !== ABORTED) setNote('انقطع الاتصال بالجهاز. شيّك إذا بدأ قبل ما تجرّب مرة ثانية.'); }
     finally { setStarting(false); }
   };
   /** «ابدأ التحضير»: send + start in one go (the tap on the ready button is the explicit confirmation) */
   const begin = async () => { if (invalid) return; if (await send()) await startNow(true); };
-  const stopNow = async () => {
-    try { stopped.current = true; const ok = await getSession().cancelBrew(); if (!ok) { stopped.current = false; setNote('لا يوجد تحضير جارٍ لإيقافه.'); } else setNote('أُرسل أمر الإيقاف. ننتظر الجهاز…'); }
-    catch { stopped.current = false; setNote('تعذّر إرسال أمر الإيقاف. أوقفه من الجهاز نفسه.'); }
+  /** «جرّب مرة ثانية» on the live screen: a recipe the machine still holds is only started, anything else is sent again */
+  const again = async () => {
+    const s = getSession();
+    if (s.lastState === 0x1f && s.run && !s.run.startSent && !s.run.done) { await startNow(true); return; }
+    if (await send(true)) await startNow(true);
   };
+  const stopNow = async () => {
+    stopped.current = true;
+    try { if (await getSession().cancelBrew()) { setNote('نوقفه…'); window.setTimeout(() => { if (stopped.current && !confirmed.current) setAsk('refused'); }, 7000); return; } }
+    catch { setNote('ما وصل أمر الإيقاف. وقّفه من الجهاز نفسه.'); }
+    stopped.current = false; setAsk('refused');   // nothing to stop on the machine's side: the person says how the cup ended
+  };
+  // the link did not come back by itself
+  const lost = phase === 'live' && m.status !== 'connected';
+  const [gone, setGone] = useState(false);
+  useEffect(() => { if (!lost) { setGone(false); return; } const t = window.setTimeout(() => setGone(true), 6000); return () => window.clearTimeout(t); }, [lost]);
 
   const needIce = P.mode === 'iced' && P.iceG > 0;
   const order: W[] = needIce ? ['beans', 'rinse', 'ice'] : ['beans', 'rinse'];
@@ -196,10 +228,10 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
                   {active === 'rinse' && <>
                     <RinseArt on={rinsing} ml={rinseCfg.ml} />
                     <div className="dk-rz">{rinsing
-                      ? <RinsePanel plain cfg={rinseCfg} onFinished={() => { setRinsing(false); setRinsed(true); }} onCancel={() => setRinsing(false)} />
+                      ? <RinsePanel plain onFinished={() => setRinsed(true)} onCancel={() => undefined} />
                       : <>
                         <p className="dk-p">تأكد إن الفلتر في القمع والكوب فارغ</p>
-                        <button type="button" className="dk-go" onClick={() => { setMsg(null); setRinsing(true); }}><I.Drop size={19} />رطّب الفلتر</button>
+                        <button type="button" className="dk-go" onClick={() => { setMsg(null); void startRinse(rinseCfg); }}><I.Drop size={19} />رطّب الفلتر</button>
                       </>}</div>
                   </>}
                 </div>
@@ -211,7 +243,8 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
                 </div>
                 <div className="dk-body">
                   <StartRing iced={needIce} sending={phase === 'sending'} onStart={r => { from.current = r; setMsg(null); void begin(); }} />
-                  <p className="dk-p st-n" role="status">{phase === 'sending' ? 'نجهّز الجهاز…' : msg && !msg.ok ? <span className="bad">{msg.text}</span> : rinsed ? 'أفرغ ماء الترطيب من الكوب ورجّعه مكانه' : 'كل شي جاهز'}</p>
+                  <p className="dk-p st-n" role="status">{phase === 'sending' ? 'نجهّز الجهاز…' : msg && !msg.ok ? <span className="bad">{msg.text}</span> : rinsed ? 'كبّ ماء الترطيب من الكوب ورجّعه مكانه' : 'كل شي جاهز'}</p>
+                  {phase === 'sending' && <button type="button" className="link-btn" onClick={() => job.current?.abort()}>إلغاء</button>}
                   <div className="dk-list">{order.map(k => { const sk = k === 'rinse' ? rinseSkip : wt[k] === 'skip'; const val = k === 'rinse' ? null : wt[k];
                     return <div key={k}>
                       <span className={sk ? 'sk' : ''}><i aria-hidden>{sk ? <I.Minus size={13} /> : <I.Check size={13} />}</i>{SHORT[k]}</span>
@@ -231,6 +264,6 @@ export function DirectBrew({ P, title, label, flag, invalid, log, confirm, disca
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void startNow()} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }

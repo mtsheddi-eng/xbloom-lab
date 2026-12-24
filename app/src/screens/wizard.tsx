@@ -23,7 +23,7 @@ export function ConnPill() {
   const m = useMachine();
   if (!m.supported) return <span className="wz-side" aria-hidden />;
   const on = m.status === 'connected', wait = m.status === 'connecting' || m.status === 'lost';
-  const label = on ? 'الجهاز متصل' : m.status === 'connecting' ? 'جارٍ الاتصال…' : m.status === 'lost' ? 'نعيد الاتصال…' : m.remembered ? 'غير متصل' : 'اتصل بالجهاز';
+  const label = on ? 'الجهاز متصل' : wait ? 'نتصل…' : m.remembered ? 'غير متصل' : 'اتصل';
   if (on) return <span className="wz-bt" role="status" aria-label={label} title={label}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>;
   return <button type="button" className={`wz-conn ${wait ? 'wait' : ''}`} disabled={wait} aria-live="polite" onClick={() => { void machine.connect(false); }}><i />{label}</button>;
 }

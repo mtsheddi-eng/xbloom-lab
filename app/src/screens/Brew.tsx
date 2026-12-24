@@ -3,20 +3,19 @@ import { labelOf } from '../lib/loop';
 import { baseName, changeWord, LIKED, starsOf } from '../domain/taste';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase, type Brew, type Recipe, type Version } from '../lib/supabase';
-import { stockOn, useStore } from '../lib/store';
+import { type Brew, type Recipe, type Version } from '../lib/supabase';
+import { useStore } from '../lib/store';
+import { endBrew, logBrew, waiting } from '../lib/outbox';
 import { getSession, machine, useMachine } from '../machine/store';
-import { activeLot, fmtG, ratingsByUser, rootId } from '../lib/insights';
+import { ratingsByUser, rootId } from '../lib/insights';
 import { arError } from '../lib/errors';
 import { recipeToText } from '../domain/format';
-import { RName, Sheet, copyText, go, useToast } from '../ui/kit';
+import { RName, copyText, go, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
-import { OriginLine } from '../ui/Origin';
 import { activeConnection, fieldAr, mappingFor, xb, xbMessage, type SyncResult } from '../lib/xbloom';
 import { hasErrors, sameParams, validate, type RecipeParams } from '../domain/recipe';
 import { steps } from '../domain/brew';
 import { TastingSheet } from './Rate';
-import { ConnChip } from './MachineBits';
 import { DirectBrew, type ConfirmResult, type PrepDone } from './Direct';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
@@ -34,15 +33,8 @@ function useScaleUp(connected: boolean): boolean {
   return up;
 }
 
-/**
- * Brew flow without a proven xBloom link: we never fake a send.
- * The user brews from the official app (or by hand), then confirms here. Stock moves only on confirm.
- */
-/** `params`: this brew's version of the recipe (other amount and/or hot ↔ iced), worked out on the recipe page.
- *  Opened without it (home, coffee page), the sheet offers the same switch and starts on the user's own preferred mode.
- *  Either way the saved recipe stays unchanged; xBloom gets exactly what is shown. */
-/** Confirm: takes the final settings from «حضّر» as they are (no re-working), prepares + checks them in xBloom, logs the brew. */
-export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, page, onBusy }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; inPage?: () => void; onBrewed?: () => void; page?: boolean; onBusy?: (b: boolean) => void }) {
+/** The prep page: takes the final settings from «حضّر» as they are, prepares + checks them in xBloom when it is linked, and logs the brew. The saved recipe stays unchanged. */
+export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; onBrewed?: () => void; onBusy?: (b: boolean) => void }) {
   const d = useStore();
   // a passed recipe that is the saved one in substance (key order, a fresh copy) is the saved one: same xBloom link, no resize name
   const P0 = params;
@@ -52,9 +44,7 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const starting = useRef(false);
   const scaled = !same;
   const toast = useToast();
-  const track = stockOn(d.prefs);   // my own switch: off = no bags, no quantities, no deduction (lot_id stays empty)
   const m = useMachine();
-  const lots = track && recipe.coffee_id ? d.lots.filter(l => l.coffee_id === recipe.coffee_id && !l.archived_at) : [];
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
   const [rateN, setRateN] = useState<number | null>(null);   // rated in the circle, before leaving the live screen
   const ratedBrew = rateN ? d.brews.find(b => b.id === brewId.current) : undefined;
@@ -68,11 +58,8 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   const [prepW, setPrepW] = useState<PrepDone>({});
   const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
   // the prep page is a focus page: the tab bar steps aside, the start button takes its place
-  useLayoutEffect(() => { if (!page) return; document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, [page]);
-  const def = track && recipe.coffee_id ? activeLot(d, recipe.coffee_id) : undefined;
-  const [lotId, setLotId] = useState(def?.id ?? '');
+  useLayoutEffect(() => { document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, []);
   const [busy, setBusy] = useState(false);
-  const lot = lots.find(l => l.id === lotId);
   const conn = activeConnection(d, d.uid);
   const connected = conn?.status === 'connected';
   const mapping = scaled ? undefined : mappingFor(d, version.id, conn?.id);
@@ -89,7 +76,6 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     catch (e) { setSyncErr(xbMessage(e)); }
     finally { setSyncBusy(false); d.reload(['xbloomMappings', 'xbloomJobs', 'xbloomConnections']); }
   };
-  const low = lot?.remaining_g != null && lot.remaining_g < P.doseG;
   // Connected: the recipe is prepared in the background so «افتح في xBloom» is one tap. Re-prepared whenever any brew value changes.
   const sig = sigOf(P), have = !!shown && shown.status !== 'sending';
   useEffect(() => {
@@ -100,43 +86,32 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   }, [connected, invalid, have, sig, syncBusy, syncErr]);
   useEffect(() => { setSyncErr(null); }, [sig]);
 
-  /** logs this brew (one id per sheet: a retry, a double tap or the direct path can never log it twice) */
-  const logBrew = async () => {
+  /** logs this cup (one id per cup: a retry, a double tap or the direct path can never log it twice). Without internet it waits on the phone. */
+  const log = async () => {
     const eq = d.equipment.find(e => e.is_default) ?? null;
-    const { error } = await supabase.from('brew_sessions').insert({
-      id: brewId.current,                  // one id per press of this sheet: a retry or double tap can't log the same brew twice
-      household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, lot_id: lotId || null,
-      dose_g: P.doseG,
-      // what was actually brewed this time (mode and amounts), so a rating of an iced brew is never read as the hot original
-      // the full settings this brew used (pours, temperatures… as brewed), so the experiment and its rating stay true even if the recipe changes
+    const sent = await logBrew(d.uid!, {
+      id: brewId.current, household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, dose_g: P.doseG,
+      // the full settings this cup really used (mode, amounts, pours), so the cup and its rating stay true even if the recipe changes
       equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P } },
     });
-    if (error && error.code !== '23505') throw error;
-    await d.reload(['brews']);
+    if (sent === 'saved') await d.reload(['brews']);
+    return sent;
   };
   const start = async (opened = false) => {
-    if (!navigator.onLine) { toast('لا يوجد اتصال.', 'err'); return; }
     if (starting.current) return;            // a second tap while the first is on its way
     starting.current = true; setBusy(true);
     try {
-      await logBrew();
-      toast(track ? 'سجّلنا التحضير. نثبّته تلقائيًا بعد ربع ساعة ونذكّرك بالتقييم.' : 'سجّلنا التحضير. نذكّرك بتقييمه بعد 18 دقيقة.');
-      onBrewed?.();   // memory of my choices is updated only by a brew that was really logged
-      setTimeout(() => { onClose(); go('home'); }, opened ? 150 : 0);
+      const sent = await log();
+      toast(sent === 'saved' ? 'سجّلنا الكوب، ونذكّرك تقيّمه بعد ربع ساعة تقريبًا.' : 'ما فيه إنترنت. الكوب محفوظ في جوالك وينضاف أول ما يرجع.');
+      onBrewed?.();   // memory of my choices is updated only by a cup that was really logged
+      setTimeout(() => { onClose(); go('home', true); }, opened ? 150 : 0);
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); starting.current = false; }
   };
 
-  // direct (Bluetooth) path: the brew is logged when the machine really starts pouring, and confirmed (stock, rating reminder) when it says «ready»
-  const directLog = async () => { try { await logBrew(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
-  const directDiscard = async () => { try { await supabase.rpc('cancel_brew', { p_session_id: brewId.current }); await d.reload(['brews']); } catch { /* it stays pending; the person can delete it from «حضّرت؟» */ } };
-  const directConfirm = async (): Promise<ConfirmResult> => {
-    try {
-      const { data, error } = await supabase.rpc('confirm_brew', { p_session_id: brewId.current, p_allow_shortfall: false });
-      if (error) throw error;
-      await d.reload(['brews', 'lots']);
-      return { status: data?.status === 'insufficient' ? 'insufficient' : data?.status === 'already_confirmed' ? 'already_confirmed' : 'confirmed', deducted: Number(data?.deducted ?? 0) };
-    } catch { return { status: 'error' }; }
-  };
+  // direct (Bluetooth) path: the cup is logged when the machine really starts pouring, and confirmed when it says «done»
+  const directLog = async () => { try { await log(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
+  const directDiscard = async () => { try { await endBrew(d.uid!, brewId.current, 'cancel'); await d.reload(['brews']); } catch { toast('ما قدرنا نلغي الكوب. الغه من الرئيسية تحت «حضّرت؟».', 'err'); } };
+  const directConfirm = async (): Promise<ConfirmResult> => { try { const r = await endBrew(d.uid!, brewId.current, 'confirm'); if (r === 'saved') await d.reload(['brews']); return r; } catch { return 'error'; } };
 
   // proven different in xBloom (read back, fields differ) → no brewing from here; could not read back → said plainly, never shown as a match
   const mismatch = connected && shown?.status === 'synced_unverified' && (shown.diffs ?? []).some(x => x.field !== 'readback');
@@ -146,20 +121,11 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
   // Bluetooth path available: the device button is the main action; the xBloom-cloud path is a quieter second button and never blocks it
   // the steps open together with the scale's first number (or after a moment if it stays quiet), never as an empty dial that fills in later
   const scaleUp = useScaleUp(m.status === 'connected');
-  const bleMode = m.supported && m.status === 'connected' && !invalid && (scaleUp || !page);
+  const bleMode = m.supported && m.status === 'connected' && !invalid && scaleUp;
   // prep page, device not connected yet: a calm «connect» card; the xBloom-app path stays one tap away (and is the only one without Bluetooth)
   const [manual, setManual] = useState(false);
-  const waitDevice = page && !bleMode && m.supported && !invalid && !manual;
+  const waitDevice = !bleMode && m.supported && !invalid && !manual;
   const connecting = m.status !== 'off';
-  const foldEl = (
-<div className="stack" style={{ gap: 6 }}>
-          <details className="fold">
-            <summary><span>تفاصيل التحضير</span><span className="grow" /><span className="muted small">طحنة <b className="num">{P.grindSize}</b></span><I.Chevron size={16} /></summary>
-            <ol className="brew-steps small" style={{ paddingBottom: 6 }}>{steps(P).map(s => <li key={s}>{s}</li>)}</ol>
-          </details>
-          {scaled && <span className="small muted">لهذا التحضير فقط — الوصفة الأصلية ما تتغير</span>}
-        </div>
-  );
   const altLabel = 'حضّر الوصفة في تطبيق xBloom';
   // quiet second button: only when the recipe is really ready on the xBloom side; no retry, no error text (those live in the device details)
   const alt = bleMode && connected && shown?.status === 'synced_verified' && shown.share_url
@@ -169,23 +135,17 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
     ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
-      <div className={`stack${page ? ' pp' : ''}`}>
-        {page && <PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+      <div className="stack pp">
+        {<PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
           <b>{m.status === 'connected' ? 'نجهّز الميزان…' : connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
           <small>{connecting ? 'ثواني ويكون جاهز للتجهيز' : 'شغّل الجهاز وقرّب الجوال منه'}</small>
+          {!connecting && m.error && <small className="bad" role="alert">{m.error}</small>}
           {!connecting && <button type="button" className="btn primary pc-go" onClick={() => { void machine.connect(false); }}>اتصل</button>}
         </div>}
         {waitDevice && <button type="button" className="pc-alt" onClick={() => setManual(true)}>أو حضّرها من تطبيق xBloom</button>}
-        {!page && <div className="row" style={{ gap: 8, minWidth: 0 }}>
-          {bleMode && <ConnChip />}
-          {coffee ? <><OriginLine c={coffee} size={16} /><span className="small muted ellipsis grow" dir="auto">{[coffee.name, coffee.roaster].filter(Boolean).join(' · ')}</span></> : <span className="grow" />}
-          {recipe.coffee_id && <button className="icon-btn soft sm" aria-label="غيّر الوصفة" title="غيّر الوصفة" onClick={() => { onClose(); if (inPage) inPage(); else go(`brew?coffee=${recipe.coffee_id}&src=ours`); }}><I.Swap size={18} /></button>}
-        </div>}
-        {!bleMode && !page && <div className="brew-sum"><span><bdi dir="ltr"><b className="num">{P.doseG}</b> g</bdi> بن</span><span><bdi dir="ltr"><b className="num">{P.brewWaterMl}</b> ml</bdi> ماء حار</span>{P.mode === 'iced' && <span><bdi dir="ltr"><b className="num">{P.iceG}</b> g</bdi> ثلج بالكوب</span>}</div>}
-        {!bleMode && !page && foldEl}
-        {page && !bleMode && !waitDevice && <div className="pc-card pc-man">
+        {!bleMode && !waitDevice && <div className="pc-card pc-man">
           <div className="pc-h"><b>حضّرها من تطبيق xBloom</b>{manual && m.supported && <button type="button" className="link-btn" onClick={() => setManual(false)}>رجوع للجهاز</button>}</div>
           <div className="pc-rows">
             <span><small>البن</small><b><bdi dir="ltr">{P.doseG} g</bdi></b></span>
@@ -196,12 +156,9 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={page && !bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home'); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast('لحظة، نثبّت الكوب ثم تقيّمه', 'info'); }} before={before} alt={alt} fold={bleMode && !page ? foldEl : undefined} dock={page} onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نثبّت الكوب وتقيّمه', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
-          {page ? <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
-          : <div className="xb-line"><I.Machine size={16} /><span className="grow">{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'} — حضّرها من تطبيق xBloom بنفس الإعدادات</span>
-            <button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'ربط'}</button>
-            <button className="icon-btn soft sm" aria-label="نسخ الإعدادات" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={16} /></button></div>}
+          <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
         </> : <div className="xb-state">
           {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
           {!invalid && (syncBusy || (!have && !syncErr)) && <div className="issue okay"><span className="spinner" /><span>نجهّز الوصفة في xBloom ونتحقق منها…</span></div>}
@@ -214,22 +171,10 @@ export function BrewSheet({ recipe, version, params, onClose, inPage, onBrewed, 
             <button className="btn block" onClick={send}>أعد الإرسال والتحقق</button></>}
         </div>}
         {!connected && recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
-        {lots.length > 0 && <div className="lot-pick"><span className="muted small">من أي عبوة؟</span>
-          <div className="chips" role="radiogroup" aria-label="من أي عبوة؟" style={{ margin: 0 }}>
-            {lots.map(l => <button key={l.id} type="button" role="radio" className="chip sm" aria-checked={lotId === l.id} aria-pressed={lotId === l.id} onClick={() => setLotId(l.id)}>{l.remaining_g == null ? 'عبوة' : <><bdi dir="ltr"><span className="num">{fmtG(l.remaining_g)}</span> g</bdi></>}</button>)}
-            <button type="button" role="radio" className="chip sm" aria-checked={!lotId} aria-pressed={!lotId} onClick={() => setLotId('')}>بدون خصم</button>
-          </div></div>}
-        {low && <div className="issue warning small"><I.Alert size={16} /><span>المخزون <bdi dir="ltr"><span className="num">{fmtG(lot!.remaining_g)}</span> g</bdi> أقل من الجرعة <bdi dir="ltr"><span className="num">{P.doseG}</span> g</bdi>.</span></div>}
-        {track && !bleMode && <p className="muted small" style={{ margin: 0 }}>البن ينخصم تلقائيًا بعد ربع ساعة من البدء.</p>}
       </div>
   );
-  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} onClose={() => { setRateN(null); onClose(); go('home'); }} /></div>, document.body);
-  if (page) return (<>{inner}{rating}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
-  return (<>{rating}
-    <Sheet open onClose={onClose} title={`حضّر: ${brewName(d, recipe, coffee).filter(Boolean).join(' · ')}`} footer={footer}>
-      {inner}
-    </Sheet>
-  </>);
+  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} onClose={() => { setRateN(null); onClose(); go('home', true); }} /></div>, document.body);
+  return (<>{inner}{rating}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
 }
 
 /** "حضّرت؟" card: done / cancel / later. */
@@ -238,24 +183,19 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   const toast = useToast();
   const r = d.recipes.find(x => x.id === brew.recipe_id);
   const [busy, setBusy] = useState(false);
-  const [shortfall, setShortfall] = useState<number | null>(null);
 
-  const confirmBrew = async (allow = false) => {
-    if (!navigator.onLine) { toast('لا يوجد اتصال. لم يتم التأكيد.', 'err'); return; }
+  const confirmBrew = async () => {
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc('confirm_brew', { p_session_id: brew.id, p_allow_shortfall: allow });
-      if (error) throw error;
-      if (data?.status === 'insufficient') { setShortfall(Number(data.remaining)); return; }
-      setShortfall(null);
-      await d.reload(['brews', 'lots']);
-      toast(data?.deducted ? `تم — خصمنا \u200E${fmtG(data.deducted)} g من العبوة` : 'تم التأكيد');
+      const sent = await endBrew(d.uid!, brew.id, 'confirm');
+      if (sent === 'queued') { toast('ما فيه إنترنت. نثبّته أول ما يرجع.', 'info'); return; }
+      await d.reload(['brews']); toast('ثبّتناه في تجاربنا');
       onConfirmed(brew); // parent owns the tasting sheet: this card unmounts once the brew is no longer pending
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
   const cancel = async () => {
     setBusy(true);
-    try { const { error } = await supabase.rpc('cancel_brew', { p_session_id: brew.id }); if (error) throw error; await d.reload(['brews']); toast('تم الإلغاء — بدون خصم'); }
+    try { const sent = await endBrew(d.uid!, brew.id, 'cancel'); if (sent === 'saved') await d.reload(['brews']); toast(sent === 'saved' ? 'ألغيناه، وما ينحسب' : 'ما فيه إنترنت. نلغيه أول ما يرجع.', sent === 'saved' ? 'ok' : 'info'); }
     catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
 
@@ -264,9 +204,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
     <span className="ht-ic" style={{ background: '#F1ECE3', color: '#8C6A2A' }}><I.Clock size={22} /></span>
     <div className="grow" style={{ minWidth: 0 }}><b>حضّرت؟</b>
       <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi> · يتثبّت بعد {left} د</small></div>
-    {shortfall !== null
-      ? <button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew(true)}>تم</button>
-      : <><button className="ht-btn" disabled={busy} onClick={cancel}>إلغاء</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>تم</button></>}
+    <button className="ht-btn" disabled={busy} onClick={cancel}>إلغاء</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>تم</button>
   </div>;
 }
 

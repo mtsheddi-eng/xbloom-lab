@@ -15,8 +15,16 @@ export function useRoute(): [string[], (path: string) => void] {
   useEffect(() => { const f = () => { setR(parse()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   return [r, go];
 }
-export const go = (p: string) => { if (location.hash !== `#/${p}`) leaving(); location.hash = '/' + p; };
-export const back = (fallback: string) => { if (history.length > 1) history.back(); else go(fallback); };
+/** `instead`: the new page takes the place of this one, so «رجوع» never returns to a page that is over (a finished cup, a deleted recipe, an open add sheet) */
+export const go = (p: string, instead = false) => {
+  if (location.hash === `#/${p}`) return;
+  const n = deep();
+  if (instead) location.replace(`${location.pathname}${location.search}#/${p}`); else { leaving(); location.hash = '/' + p; }
+  history.replaceState({ n: instead ? n : n + 1 }, '');
+};
+/** how many of our own pages are behind this one (kept with the page, so a refresh does not lose it): «رجوع» never walks out of the app */
+const deep = () => Number((history.state as { n?: number } | null)?.n ?? 0);
+export const back = (fallback: string) => { if (deep() > 0) history.back(); else go(fallback, true); };
 
 // ───────── toast ─────────
 export type ToastAction = { label: string; to: string };

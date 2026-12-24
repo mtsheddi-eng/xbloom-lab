@@ -9,11 +9,15 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const MAX_FRAMES = 4000, MAX_WEIGHTS = 12000;
 
 export type RunKind = 'brew' | 'rinse';
-export interface Run { kind: RunKind; startSent: boolean; startT: number; brewingT: number | null; readyT: number | null; maxWater: number; maxCoffee: number; done: boolean; forced?: boolean }
+export interface Run { kind: RunKind; startSent: boolean; startT: number; brewingT: number | null; readyT: number | null; maxWater: number; maxCoffee: number; done: boolean; forced?: boolean; targetMl?: number; gap?: boolean }   // gap: the link dropped while it ran, so what we heard from it may have holes
 export type SessionEvent =
   | { kind: 'disconnected' } | { kind: 'junk'; t: number; hex: string } | { kind: 'complete'; t: number; run: Run }
+  | { kind: 'stopped'; t: number; run: Run }   // the machine went back to «ready» before the recipe's water was out
   | { kind: 'state' | 'water' | 'coffee' | 'ack' | 'other'; t: number; e: Notif };
 export interface StartResult { started: boolean; reason?: 'not_armed' | 'already_sent' | 'no_water' | 'no_beans' | 'unconfirmed'; sentStart: boolean }
+/** a job the person walked away from: nothing more may be written for it */
+export const ABORTED = 'aborted';
+const live = (sig?: AbortSignal) => { if (sig?.aborted) throw new Error(ABORTED); };
 export interface LoadResult { armed: boolean; acks: number[]; reason?: 'timeout' | 'no_water' | 'no_beans' | 'busy' | 'loaded_unconfirmed'; state: number | null }
 
 export class Session {
@@ -32,7 +36,7 @@ export class Session {
   constructor(private t: Transport, private now: () => number = () => performance.now()) {
     this.t0 = this.now();
     t.onNotify(d => this.on(d));
-    t.onDisconnect(() => this.emit({ kind: 'disconnected' }));
+    t.onDisconnect(() => { if (this.run && !this.run.done) this.run.gap = true; this.emit({ kind: 'disconnected' }); });
   }
   /** start a clean record (keeps the connection) */
   clear() { this.frames = []; this.weights = []; this.states = []; this.counts = {}; this.run = null; this.water = null; this.coffee = null; this.waterAt = -1; this.coffeeAt = -1; this.t0 = this.now(); this.lastState = null; this.lastStateAt = -1; this.state = null; }
@@ -45,8 +49,8 @@ export class Session {
     if (this.frames.length < MAX_FRAMES) this.frames.push({ t, hex });
     if (!e) { this.emit({ kind: 'junk', t, hex }); return; }
     const c = (this.counts[e.type] ??= { n: 0, lastHex: '', crcBad: 0 }); c.n++; c.lastHex = hex; if (!e.crcOk) c.crcBad++;
-    if (e.kind === 'water' && e.waterG != null) { this.water = e.waterG; this.waterAt = t; if (this.weights.length < MAX_WEIGHTS) this.weights.push({ t, water: e.waterG }); }
-    if (e.kind === 'coffee' && e.coffeeG != null) { this.coffee = e.coffeeG; this.coffeeAt = t; if (this.weights.length < MAX_WEIGHTS) this.weights.push({ t, coffee: e.coffeeG }); }
+    if (e.kind === 'water' && e.waterG != null) { this.water = e.waterG; this.waterAt = t; this.keep({ t, water: e.waterG }); }
+    if (e.kind === 'coffee' && e.coffeeG != null) { this.coffee = e.coffeeG; this.coffeeAt = t; this.keep({ t, coffee: e.coffeeG }); }
     if (e.type === 0x49) this.info = { t, hex, text: asciiRuns(e.raw) };
     if (e.kind === 'state') {
       this.lastState = e.state!; this.lastStateAt = t;
@@ -54,16 +58,26 @@ export class Session {
     }
     this.emit({ kind: e.kind, t, e });
   }
+  /** the newest readings always have room: when the list is full its older half goes */
+  private keep(w: { t: number; water?: number; coffee?: number }) { if (this.weights.length >= MAX_WEIGHTS) this.weights.splice(0, MAX_WEIGHTS / 2); this.weights.push(w); }
+  private newRun(kind: RunKind, t: number, more: Partial<Run> = {}): Run { this.weights = []; return { kind, startSent: false, startT: t, brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false, targetMl: this.targetMl, ...more }; }
+  private targetMl: number | undefined;   // the water of the recipe being loaded
+  private finish(r: Run, t: number) {
+    r.readyT = t; r.done = true;
+    for (const w of this.weights) if (w.t >= r.startT) { r.maxWater = Math.max(r.maxWater, w.water ?? 0); r.maxCoffee = Math.max(r.maxCoffee, w.coffee ?? 0); }
+  }
   private track(e: Notif, t: number) {
-    const n = e.stateName;
-    if (n === 'armed' || n === 'loading') this.run = { kind: this.runKind, startSent: false, startT: t, brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false };
+    const n = e.stateName, had = this.run;
+    // a start already sent for this recipe stays sent, even when the machine says «armed» late: a second start would stop a running cup
+    if ((n === 'armed' || n === 'loading') && !(had && !had.done && had.startSent && had.brewingT == null)) this.run = this.newRun(this.runKind, t);
     const r = this.run;
     if (r && !r.done) {
       if (n === 'brewing' && r.brewingT == null) r.brewingT = t;
       if (n && TERMINAL.has(n) && r.brewingT != null) {   // completion = the machine's own «ready» after REAL brewing
-        r.readyT = t; r.done = true;
-        for (const w of this.weights) if (w.t >= r.startT) { r.maxWater = Math.max(r.maxWater, w.water ?? 0); r.maxCoffee = Math.max(r.maxCoffee, w.coffee ?? 0); }
-        this.emit({ kind: 'complete', t, run: r });
+        this.finish(r, t); this.emit({ kind: 'complete', t, run: r });
+      } else if (n === 'idle' && r.brewingT != null) {   // back to «ready» without saying «done»: all the water out = a finished cup, else it was stopped
+        const whole = r.targetMl != null && this.water != null && this.waterAt >= r.brewingT && this.water >= r.targetMl - 2;
+        this.finish(r, t); this.emit({ kind: whole ? 'complete' : 'stopped', t, run: r });
       }
     }
   }
@@ -108,7 +122,7 @@ export class Session {
    * sending 0x46 into a running brew aborts it). ⚠️ Dispenses hot water: call ONLY after the person confirmed in the UI.
    * Refuses unless the machine reported «armed» for a recipe this session loaded and no brewing has begun.
    */
-  async startBrew({ settleMs = 8000, nudgeMs = 5000 }: { settleMs?: number; nudgeMs?: number } = {}): Promise<StartResult> {
+  async startBrew({ settleMs = 8000, nudgeMs = 5000, signal }: { settleMs?: number; nudgeMs?: number; signal?: AbortSignal } = {}): Promise<StartResult> {
     const r = this.run;
     if (!r || r.done || r.brewingT != null || (this.lastState !== 0x1f && !r.forced)) return { started: false, reason: 'not_armed', sentStart: false };
     if (r.startSent) return { started: false, reason: 'already_sent', sentStart: false };   // a slow answer or a dropped link never re-sends the start
@@ -120,46 +134,50 @@ export class Session {
       return a.name === 'no_water' || a.name === 'no_beans' ? { started: false, reason: a.name, sentStart } : { started: true, sentStart };
     };
     // the machine checks water/beans right after commit; if it refused, cancel back to idle (what the original library's CLI does)
-    const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') { r.startSent = false; await this.t.write(buildCancel()); } return o; };
+    const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') { r.startSent = false; r.forced = false; await this.t.write(buildCancel()); } return o; };   // refused: whatever comes next starts with a fresh load
+    live(signal);
     await this.t.write(buildCommit());
     let t0 = this.now();
     while (this.now() - t0 < settleMs) { const o = outcome(false); if (o) return done(o); await sleep(150); }
+    live(signal);
     await this.t.write(buildStart());     // it stalled in awaiting-confirm (the vendor app's own sequence)
     t0 = this.now();
     while (this.now() - t0 < nudgeMs) { const o = outcome(true); if (o) return done(o); await sleep(150); }
     return { started: false, reason: 'unconfirmed', sentStart: true };   // sent; the live screen follows the machine's real states
   }
   /** The recipe was sent while the machine still showed «finished»: treat it as loaded, so the start command (the same sequence as always) can follow. */
-  forceArm(kind: RunKind = 'brew') { this.runKind = kind; this.run = { kind, startSent: false, startT: this.nowT(), brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false, forced: true }; }
+  forceArm(kind: RunKind = 'brew') { this.runKind = kind; this.run = this.newRun(kind, this.nowT(), { forced: true }); }
   /** Abort an armed/running brew (0x47). Only while a brew of ours is armed or running. */
   async cancelBrew(): Promise<boolean> {
     const r = this.run;
-    if (!r || r.done || ![0x1f, 0x1e, 0x22, 0x10, 0x23, 0x3b].includes(this.lastState ?? -1)) return false;
+    if (!r || r.done || ![0x1f, 0x1e, 0x22, 0x10, 0x23, 0x3b, 0x0c, 0x0f].includes(this.lastState ?? -1)) return false;
     await this.t.write(buildCancel()); return true;
   }
 
   /** Load only (a4 → 0x56 → a6 → a8 → pours). Never starts a brew. Accepted ONLY by an «armed» frame the machine sent after the pours frame. */
-  async loadRecipe(recipe: MRecipe, { timeoutMs = 12000, log = () => undefined, kind = 'brew' }: { timeoutMs?: number; log?: (s: string) => void; kind?: RunKind } = {}): Promise<LoadResult> {
-    this.runKind = kind;
+  async loadRecipe(recipe: MRecipe, { timeoutMs = 12000, log = () => undefined, kind = 'brew', signal }: { timeoutMs?: number; log?: (s: string) => void; kind?: RunKind; signal?: AbortSignal } = {}): Promise<LoadResult> {
+    this.runKind = kind; this.targetMl = recipe.pours.reduce((a, p) => a + p.ml, 0);
     const [a4, a6, a8, pours] = buildLoadFrames(recipe) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
     const seen = new Set<number>();
     const off = this.subscribe(ev => { if (ev.kind === 'ack') seen.add(ev.e.type); });
     const from = this.states.length;
     try {
-      log('a4'); await this.t.write(a4); await sleep(500);
-      log('0x56'); await this.t.write(buildStatusQuery()); await sleep(2000);
+      live(signal); log('a4'); await this.t.write(a4); await sleep(500);
+      live(signal); log('0x56'); await this.t.write(buildStatusQuery()); await sleep(2000);
       let tPours = 0;
-      for (const [n, f] of [['a6', a6], ['a8', a8], ['pours', pours]] as const) { log(n); if (f === pours) tPours = this.nowT(); await this.t.write(f); await sleep(400); }
+      for (const [n, f] of [['a6', a6], ['a8', a8], ['pours', pours]] as const) { live(signal); log(n); if (f === pours) tPours = this.nowT(); await this.t.write(f); await sleep(400); }
       const t0 = this.now();
       while (this.now() - t0 < timeoutMs) {
+        live(signal);
         if (this.lastState === 0x1f && this.lastStateAt >= tPours) {
           // the machine may stay «armed» across a re-load without a state change: make sure the run is THIS recipe's, of the right kind
-          if (!this.run || this.run.done || this.run.brewingT != null) this.run = { kind, startSent: false, startT: this.nowT(), brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false };
-          else { this.run.kind = kind; this.run.startSent = false; }
+          if (!this.run || this.run.done || this.run.brewingT != null) this.run = this.newRun(kind, this.nowT());
+          else { this.run.kind = kind; this.run.startSent = false; this.run.targetMl = this.targetMl; }
           return { armed: true, state: this.lastState, acks: [...seen] };
         }
         // after a finished brew / rinse the machine (0x41 / 0x24) takes the recipe but never reports «armed»: after a short wait the caller may start anyway
-        if ((this.lastState === 0x41 || this.lastState === 0x24) && this.now() - t0 > 2500) return { armed: false, state: this.lastState, acks: [...seen], reason: 'loaded_unconfirmed' };
+        // (a machine that answers our other frames but not the recipe itself did not take it: never start on top of that, it may still hold an older one)
+        if ((this.lastState === 0x41 || this.lastState === 0x24) && this.now() - t0 > 2500 && (seen.has(0x41) || seen.has(0x44) || !(seen.has(0xa6) || seen.has(0xa8)))) return { armed: false, state: this.lastState, acks: [...seen], reason: 'loaded_unconfirmed' };
         const bad = this.states.slice(from).find(s => s.name === 'no_water' || s.name === 'no_beans');
         if (bad) return { armed: false, state: this.lastState, acks: [...seen], reason: bad.name as 'no_water' | 'no_beans' };
         await sleep(150);

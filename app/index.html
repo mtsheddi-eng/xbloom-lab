@@ -23,17 +23,18 @@
   <body>
     <div id="root"><div id="splash"><img src="/icons/icon-192.png" alt="" width="92" height="92" /><b>xBloom Lab</b></div></div>
     <script>
-      // Self-heal a white page: an old cached copy can ask for files a newer release deleted. If the app's own scripts fail to load, or the splash is still up after 5 s,
+      // Self-heal a white page: an old cached copy can ask for files a newer release deleted. If the app's own scripts fail to load, or the app has not come up after 8 s,
       // drop the service worker and its caches and reload — once per session, so it can never loop.
       (function () {
         function heal() {
+          if (navigator.onLine === false || window.__xblUp) return;   // without internet a reload would find nothing: the saved copy is all there is
           try { if (sessionStorage.getItem('xbl-heal')) return; sessionStorage.setItem('xbl-heal', '1'); } catch (e) { return; }
           var go = function () { location.reload(); };
           var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
-          sw.then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; }).then(go, go);
+          sw.then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return /photo/.test(k) ? 0 : caches.delete(k); })); }) : 0; }).then(go, go);
         }
         window.addEventListener('error', function (e) { var t = e.target; if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) heal(); }, true);
-        setTimeout(function () { if (document.getElementById('splash')) heal(); }, 5000);
+        setTimeout(function () { heal(); }, 8000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 type Lock = { release(): Promise<void>; addEventListener?: (t: string, f: () => void) => void };
 type WL = { request(t: 'screen'): Promise<Lock> };
 const api = () => (navigator as unknown as { wakeLock?: WL }).wakeLock;
+/** false: this browser cannot keep the screen on */
+export const canStayAwake = () => !!api()?.request && last !== 'refused';
 let lock: Lock | null = null, want = 0, asking = false, last: 'on' | 'refused' | 'none' = 'none';
 
 async function take() {

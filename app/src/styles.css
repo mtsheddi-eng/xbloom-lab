@@ -2650,3 +2650,7 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 /* going back by hand (lib/swipeBack.ts): copies of the two pages, above the page and under the bar */
 .swl { position: fixed; inset: 0; z-index: 12; overflow: hidden; background: var(--bg); will-change: transform; pointer-events: none; } .swl.sh { background: #403128; opacity: 0; } .swl.to { z-index: 13; border-radius: 30px; box-shadow: 0 0 44px rgba(64,49,40,.22); }
 .swi { position: absolute; inset-inline: 0; } #root .swl *, #root .swl *::before, #root .swl *::after { animation: none !important; transition: none !important; }
+
+/* messages sit above everything, the live cup included */
+.toast { z-index: 400; } body:has(.lb) .toast { bottom: calc(env(safe-area-inset-bottom) + 92px); }
+.small.bad, .bad[role="alert"] { color: var(--danger); }

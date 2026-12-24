@@ -29,11 +29,14 @@ function shoot(): Shot | null {
 export function leaving() {
   try {
     if (busy || trail[trail.length - 1]?.id === idNow()) return;
-    const s = shoot(); if (!s) return; trail.push(s); if (trail.length > 12) trail.shift(); if (s.hash === '#/home') home = s;
+    const s = shoot(); if (!s) return; trail.push(s); if (trail.length > 4) trail.shift(); if (s.hash === '#/home') home = s;
   } catch { /* no picture: the page underneath stays plain */ }
 }
 /** the wizard went back to its step before */
 export const steppedBack = () => { if (trail[trail.length - 1]?.hash === hashNow()) trail.pop(); };
+
+/** signing out: no picture of someone's pages stays behind */
+export const forgetTrail = () => { trail.length = 0; home = null; };
 
 let still = false, busy = false;
 /** true for a page that was already seen under the finger: it must not fade in again */
@@ -87,11 +90,18 @@ export function installSwipeBack() {
     requestAnimationFrame(wait);
   };
 
+  /** anything that breaks a pull half-way (a second finger, the app going to the background) lets the page fall back into place */
+  const letGo = () => { const q = s; s = null; if (q?.on && L) { cancelAnimationFrame(raf); settle(q.at, 0, false, q.d, q.btn!); } };
   const start = (e: TouchEvent) => {
-    s = null; if (busy || e.touches.length !== 1 || taken(e.target as Element)) return;
+    letGo(); if (busy || e.touches.length !== 1 || taken(e.target as Element)) return;
     const close = last('button[aria-label="إغلاق"]') ?? null, btn = close ? null : last('button[aria-label="رجوع"]') ?? null; if (!close && (!btn || btn.disabled || document.querySelector('.lb'))) return;   // never away from a cup that is being poured or rated
     const t = e.touches[0]; s = { id: t.identifier, x: t.clientX, y: t.clientY, t: Date.now(), close, btn, on: false, d: 1, at: 0, tr: [[e.timeStamp, t.clientX]] };
+    // the element under the finger can leave the page meanwhile (a step that confirms itself): its events then only reach the element, not the document
+    const el = e.target as Element; own?.(); el.addEventListener('touchmove', stray as EventListener, { passive: false }); el.addEventListener('touchend', stray as EventListener); el.addEventListener('touchcancel', stray as EventListener);
+    own = () => { el.removeEventListener('touchmove', stray as EventListener); el.removeEventListener('touchend', stray as EventListener); el.removeEventListener('touchcancel', stray as EventListener); own = null; };
   };
+  let own: (() => void) | null = null;
+  const stray = (e: TouchEvent) => { if ((e.target as Element).isConnected) return; if (e.type === 'touchmove') move(e); else end(e); };
   const move = (e: TouchEvent) => {
     if (!s || !s.btn) return; const id = s.id, t = [...e.touches].find(q => q.identifier === id); if (!t) return; const dx = t.clientX - s.x, dy = t.clientY - s.y;
     if (!s.on) {
@@ -103,14 +113,16 @@ export function installSwipeBack() {
     let x = dx - s.d * NEAR; if (x * s.d < 0) x *= .12; s.at = x; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(x));
   };
   const end = (e: TouchEvent) => {
-    const q = s; s = null; if (!q) return;
+    const q = s; s = null; own?.(); if (!q) return;
     if (q.close) { const t = e.changedTouches[0], dx = t.clientX - q.x, dy = t.clientY - q.y; if (e.type === 'touchend' && Math.abs(dx) >= 80 && Math.abs(dy) <= Math.abs(dx) * .55 && Date.now() - q.t <= 800 && q.close.isConnected && !q.close.disabled) q.close.click(); return; }
     if (!q.on || !L) return; cancelAnimationFrame(raf);
     const a = q.tr[0], b = q.tr[q.tr.length - 1], v = e.timeStamp - b[0] > 90 ? 0 : (b[1] - a[1]) / Math.max(1, b[0] - a[0]), far = q.at * q.d / L.w;
     const yes = e.type === 'touchend' && !!q.btn?.isConnected && !q.btn.disabled && ((v * q.d > FLICK && far > .04) || (far > FAR && v * q.d > -.15));
     settle(q.at, v, yes, q.d, q.btn!);
   };
+  const away = () => { if (document.visibilityState === 'hidden') { letGo(); if (busy) { cancelAnimationFrame(raf); drop(); } } };
+  document.addEventListener('visibilitychange', away);
   document.addEventListener('touchstart', start, { passive: true }); document.addEventListener('touchmove', move, { passive: false });
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
-  return () => { window.removeEventListener('hashchange', onHash); document.removeEventListener('touchstart', start); document.removeEventListener('touchmove', move); document.removeEventListener('touchend', end); document.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); drop(); };
+  return () => { document.removeEventListener('visibilitychange', away); own?.(); window.removeEventListener('hashchange', onHash); document.removeEventListener('touchstart', start); document.removeEventListener('touchmove', move); document.removeEventListener('touchend', end); document.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); drop(); };
 }
