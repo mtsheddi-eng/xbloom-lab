@@ -191,9 +191,11 @@ export function RinsePanel({ cfg, onFinished, onCancel, plain }: { plain?: boole
       const why = sendBlock(await s.knownState());
       if (why) { setPh('fail'); machine.setBusyBrew(false); setMsg(why); return; }
       const res = await s.loadRecipe(rinseRecipe(c), { kind: 'rinse' });
-      if (!res.armed) {
+      // right after a cup the machine (0x41 / 0x24) takes the recipe without ever answering «armed»: start anyway, exactly as a brew does
+      if (!res.armed && res.reason === 'loaded_unconfirmed') s.forceArm('rinse');
+      else if (!res.armed) {
         setPh('fail'); machine.setBusyBrew(false);
-        setMsg(res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : 'لم يقبل الجهاز وصفة الترطيب. لم نشغّل شيئًا. ' + (classifyState(res.state).hint ?? ''));
+        setMsg(res.reason === 'no_water' ? 'الجهاز يقول: لا ماء. عبّئ الخزان.' : 'الجهاز ما استقبل الترطيب، وما اشتغل شيء. ارفع الكوب ورجّعه وحاول مرة ثانية.');
         return;
       }
       const r = await s.startBrew();     // the confirmation the person just gave covers this start

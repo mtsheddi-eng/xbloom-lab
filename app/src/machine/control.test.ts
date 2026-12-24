@@ -166,4 +166,15 @@ describe('start is never repeated, and a run knows whether it is a rinse', () =>
     expect(ops(tr)).toContain(0x42);
     expect(r.started === true || r.reason === 'unconfirmed').toBe(true);
   }, 15000);
+  it('a rinse right after a cup (state 0x41) starts too, and ends as a rinse when the machine is done', async () => {
+    const tr = rig(); let t = 0; const s = new Session(tr as unknown as Transport, () => (t += 100));
+    const kinds: string[] = []; s.subscribe(e => { if (e.kind === 'complete') kinds.push(e.run.kind); });
+    tr.push(notif(0x57, [0x41]));
+    expect(await s.loadRecipe(rinseRecipe(), { kind: 'rinse', timeoutMs: 8000 })).toMatchObject({ armed: false, reason: 'loaded_unconfirmed' });
+    s.forceArm('rinse');
+    await s.startBrew({ settleMs: 100, nudgeMs: 100 });
+    expect(ops(tr)).toContain(0x42);
+    for (const x of [0x22, 0x3b, 0x41]) tr.push(notif(0x57, [x]));
+    expect(kinds).toEqual(['rinse']);
+  }, 15000);
 });
