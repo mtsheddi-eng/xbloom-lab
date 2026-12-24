@@ -1,6 +1,7 @@
 import { arCount, RATINGS, RECIPES, TRIALS, POURS, HOT_W, ICED_W } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, type Brew, type Coffee, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
+import type { Data } from '../lib/store';
 import { prefFor, useStore } from '../lib/store';
 import { brewsForRecipe, ratingsByUser, isPinned, rankRecipesForCoffee, rootId, sharedTaste, relTime } from '../lib/insights';
 import { arError, duplicateId } from '../lib/errors';
@@ -13,7 +14,7 @@ import { RecipeEditor } from './RecipeEditor';
 import { TastingSheet } from './Rate';
 import { BagFrame } from './Coffees';
 import { labelOf } from '../lib/loop';
-import { baseName, differs, isAutoTitle, OCCASIONS, occasionsOf, ownTitle, starsOf, type Occasion } from '../domain/taste';
+import { baseName, differs, earnedName, isAutoTitle, LIKED, OCCASIONS, occasionsOf, ownTitle, starsOf, type Occasion } from '../domain/taste';
 import { greetingAt } from '../domain/dayPart';
 import { cityOf } from '../domain/cities';
 import { derive, iceShareOf } from '../domain/brew';
@@ -205,12 +206,13 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
       return { k, c: d.coffees.find(c => c.id === k), rs: [...rs].sort((a, b) => at(a) - at(b)) }; });
   }, [list, d]);
   // «التجارب»: every real brew (its own date, person, rating), newest first; many brews can share one recipe
+  const [shown, setShown] = usePageState('n', 60);   // older cups come with a tap, so a long year of coffee opens as fast as the first week
   const log = useMemo(() => {
     if (tab !== 'exp') return [];
     const ql = q.trim();
     return d.brews.filter(b => b.status !== 'cancelled').map(b => ({ b, r: d.recipes.find(x => x.id === b.recipe_id) }))
       .filter(({ r }) => !!r && (!ql || matches(ql, haystack([r.title, d.coffees.find(c => c.id === r.coffee_id)?.name]))))
-      .sort((a, z) => z.b.created_at.localeCompare(a.b.created_at)).slice(0, 200);
+      .sort((a, z) => z.b.created_at.localeCompare(a.b.created_at));
   }, [tab, d.brews, d.recipes, d.coffees, q]);
 
   return (<>
@@ -247,9 +249,9 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
     {tab === 'exp' && !archived
       ? (log.length === 0
         ? <Empty icon={<I.Dripper size={28} />} title={q ? 'ما لقينا شي' : 'ما فيه تجارب بعد'} text={q ? undefined : 'كل تحضير يتسجّل هنا بتاريخه وتقييمه، واللي تعطيها 4 نجوم أو أكثر تنتقل لوصفاتنا.'} />
-        : <div className="xl">{log.map(({ b }, k) => { const g = dayGroup(b.confirmed_at ?? b.created_at); const head = k === 0 || dayGroup(log[k - 1].b.confirmed_at ?? log[k - 1].b.created_at) !== g;
+        : <div className="xl">{log.slice(0, shown).map(({ b }, k) => { const g = dayGroup(b.confirmed_at ?? b.created_at); const head = k === 0 || dayGroup(log[k - 1].b.confirmed_at ?? log[k - 1].b.created_at) !== g;
             return <div key={b.id}>{head && <h3 className="xl-h">{g}</h3>}<ExpCard b={b} /></div>;
-          })}</div>)
+          })}{log.length > shown && <button type="button" className="btn soft block" onClick={() => setShown(n => n + 60)}>عرض الأقدم</button>}</div>)
       : list.length === 0
       ? (d.recipes.length === 0
         ? <Empty icon={<I.Book size={28} />} title="مكتبة الوصفات فاضية" text="الصق وصفة من مساعدك، أو رابط xBloom، أو اكتبها بنفسك."><button className="btn primary" onClick={() => go('recipes/new')}><I.Plus size={18} />أضف أول وصفة</button></Empty>
@@ -263,6 +265,16 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
 // ───────────────────────── one experiment (a real brew) ─────────────────────────
 /** What one brew was really made with, its ratings and notes — laid out like the recipe page. «أعدها» brews it again
  *  through «حضّر» (a new, separate brew); saving keeps these final settings, never the recipe's current ones. */
+/** the name a kept cup gets when nobody typed one, the same wherever it is saved from: its own name, else what it earned in its rating */
+function keptName(d: Pick<Data, 'recipes' | 'versions' | 'coffees'> & { uid: string | null }, r: Recipe, p: RecipeParams | undefined, ts: Tasting[]): string {
+  const cn = d.coffees.find(c => c.id === r.coffee_id)?.name;
+  if (!isAutoTitle(r.title, cn)) return ownTitle(r.title, cn);
+  const t = ts.find(x => x.user_id === d.uid) ?? ts[0];
+  if (!t || !p || starsOf(t) < LIKED) return 'تجربة محفوظة';
+  const sib = d.recipes.filter(x => x.id !== r.id && x.coffee_id === r.coffee_id && x.mode === r.mode && !x.archived_at && x.in_library !== false);
+  return earnedName(t.descriptors, starsOf(t), p, sib.map(x => ({ title: x.title, params: d.versions.find(v => v.id === x.current_version_id)?.params })));
+}
+
 export function ExperimentDetail({ id }: { id: string }) {
   const d = useStore();
   const toast = useToast();
@@ -276,7 +288,7 @@ export function ExperimentDetail({ id }: { id: string }) {
   const r = f.recipe, P = f.params;
   const coffee = d.coffees.find(c => c.id === r.coffee_id);
   const tastes = d.tastings.filter(t => t.brew_session_id === b.id);
-  const plainName = isAutoTitle(r.title, coffee?.name) ? 'تجربة محفوظة' : ownTitle(r.title, coffee?.name);
+  const plainName = keptName(d, r, P, tastes);
   const inLib = d.recipes.find(x => !x.archived_at && x.in_library !== false && x.coffee_id === r.coffee_id && (() => { const xv = d.versions.find(y => y.id === x.current_version_id); return !!xv && sameParams(xv.params, P); })());
   /** only the person who made the experiment can delete it; it is a soft cancel (the row stays, hidden everywhere), and its rating goes with it */
   const canDelBrew = b.created_by === d.uid && b.status !== 'cancelled';
@@ -364,12 +376,13 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
   const [editOpen, setEditOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   const [name, setName] = useState(''), [tagEdit, setTagEdit] = useState<string[]>([]);
   const [keepName, setKeepName] = useState<string | null>(null);   // saving an experiment to the library
+  const cupsOf = (rid: string) => Object.values(ratingsByUser(d, rid)).filter(Boolean) as Tasting[];
   const keepInLibrary = () => run(async () => {
     // the same recipe already in the library? open it instead of adding a copy
     const mine = v ? JSON.stringify(canonical(v.params)) : '';
     const twin = d.recipes.find(x => x.id !== r!.id && x.coffee_id === r!.coffee_id && !x.archived_at && x.in_library !== false && mine && (() => { const xv = d.versions.find(y => y.id === x.current_version_id); return !!xv && JSON.stringify(canonical(xv.params)) === mine; })());
     if (twin) { setKeepName(null); toast(`موجودة في وصفاتنا باسم «${twin.title}»`); go(`recipe/${twin.id}`); return; }
-    const title = keepName?.trim() || (isAutoTitle(r!.title, coffee?.name) ? 'تجربة محفوظة' : ownTitle(r!.title, coffee?.name));
+    const title = keepName?.trim() || keptName(d, r!, v?.params, cupsOf(r!.id));
     const { error } = await supabase.from('recipes').update({ in_library: true, title }).eq('id', r!.id); if (error) throw error;
     await d.reload(['recipes']); setKeepName(null); toast(`حفظناها في وصفاتنا باسم «${title}»`);
   });
@@ -483,7 +496,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     <Sheet open={keepName !== null} onClose={() => setKeepName(null)} title="احفظها في وصفاتنا"
       footer={<button className="btn primary block" disabled={busy} onClick={() => void keepInLibrary()}>حفظ</button>}>
       <Field label="اسم الوصفة"><input className="input" dir="auto" autoFocus maxLength={120} placeholder="اكتب اسم الوصفة" value={keepName ?? ''} onChange={e => setKeepName(e.target.value)} /></Field>
-      <small className="muted">إذا ما كتبت اسم، نسميها «{isAutoTitle(r.title, coffee?.name) ? 'تجربة محفوظة' : ownTitle(r.title, coffee?.name)}».</small>
+      <small className="muted">إذا ما كتبت اسم، نسميها «{keptName(d, r, v?.params, cupsOf(r.id))}».</small>
     </Sheet>
     {/* header: as on «حضّر» — flag, the coffee small (opens it), the recipe's own name big */}
     <div className="rhead">

@@ -81,7 +81,9 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
   const brewing = run?.brewingT != null;
   const elapsed = brewing ? ((run!.readyT ?? nowT) - run!.brewingT!) / 1000 : 0;
   const water = session.water;
-  const recent = session.weights.filter(w => w.water != null && w.t >= nowT - 1500);
+  // the newest readings only, from the end: a long session never makes the live screen heavier
+  const W = session.weights; let i0 = W.length; while (i0 > 0 && W[i0 - 1]!.t >= nowT - 1500) i0--;
+  const recent = W.slice(i0).filter(w => w.water != null);
   const rising = recent.length > 1 && last(recent)!.water! - recent[0]!.water! > 0.4 && !finished;
   const prog = brewing && water != null ? progressOf(P, water, elapsed, rising) : null;
   const coffee = session.coffee;
@@ -90,7 +92,6 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
   const sc = useSmooth(brewing && coffee != null ? coffee : 0);
 
   const from = run ? (run.brewingT ?? run.startT) : 0;
-  const pts = session.weights.filter(w => w.t >= from);
 
   // which part we are in, from the water itself (a short stall in the readings mid-pour is not a rest):
   // a pour has started once its own water began (≥1 ml); before that, after an earlier pour, it is the rest
@@ -101,7 +102,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
     && (pl.segs[prog.pourIndex - 1] ? pl.segs[prog.pourIndex - 1]!.endS - pl.segs[prog.pourIndex - 1]!.startS - pl.segs[prog.pourIndex - 1]!.pourS > 0 : false);   // no rest planned: straight to the next pour
   // estimate: the REAL water reading mapped onto the plan's clock (so a slower or faster machine corrects it); inside a pause the pause counts down
   let sinceRise = 0;
-  if (waiting && water != null) { for (let i = pts.length - 1; i >= 0; i--) { const w = pts[i]!.water; if (w != null && w <= water - 0.4) { sinceRise = (nowT - pts[i]!.t) / 1000; break; } } }
+  if (waiting && water != null) { for (let i = W.length - 1; i >= 0 && W[i]!.t >= from; i--) { const w = W[i]!.water; if (w != null && w <= water - 0.4) { sinceRise = (nowT - W[i]!.t) / 1000; break; } } }
   const gapS = waiting && prog ? (() => { const sg = pl.segs[prog.pourIndex - 1]; return sg ? Math.max(0, sg.endS - sg.startS - sg.pourS) : 0; })() : 0;
   const drawdown = !!prog && !finished && prog.phase === 'drawdown';
   const remainS = finished ? 0 : prog && water != null ? Math.max(0, Math.round(pl.totalS - plannedTimeAtWater(pl, water) - Math.min(gapS, sinceRise))) : Math.round(pl.totalS);

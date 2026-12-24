@@ -10,8 +10,6 @@ export const rootId = (r: Pick<Recipe, 'id' | 'tags'>) => r.tags?.find(t => t.st
 
 export const daysSince = (iso: string | null | undefined) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
 
-export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
-
 export function brewsForRecipe(d: Pick<Data, 'brews'> & Partial<Pick<Data, 'recipes'>>, recipeId: string): Brew[] {
   const inside = new Set((d.recipes ?? []).filter(r => r.id !== recipeId && rootId(r) === recipeId).map(r => r.id));
   return d.brews.filter(b => (b.recipe_id === recipeId || inside.has(b.recipe_id)) && b.status === 'brewed');
@@ -25,17 +23,6 @@ export function ratingsByUser(d: Pick<Data, 'brews' | 'tastings'> & Partial<Pick
   return out;
 }
 export const isSuccess = (t?: Tasting) => !!t && starsOf(t) >= LIKED;
-
-/** The last recipe that worked for *me* (my own tasting), for one-tap re-brew without AI. */
-export function lastSuccess(d: Data, uid: string): { recipe: Recipe; brew: Brew; tasting: Tasting } | null {
-  const mine = d.tastings.filter(t => t.user_id === uid && isSuccess(t)).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  for (const t of mine) {
-    const brew = d.brews.find(b => b.id === t.brew_session_id);
-    const recipe = brew && d.recipes.find(r => r.id === brew.recipe_id && !r.archived_at);
-    if (brew && recipe) return { recipe, brew, tasting: t };
-  }
-  return null;
-}
 
 export interface Ranked { recipe: Recipe; why: string; stars?: number; pinned?: boolean }
 /** Recipes of a coffee in my order: the one I pinned, then my own stars, then the other's, then newest. One never tried stands between «ينقصها شيء» and «زينة». */
@@ -104,11 +91,6 @@ export function relTime(iso: string): string {
   if (m < 60) return `قبل ${m} د`;
   const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
   const dd = Math.round(h / 24); return dd === 1 ? 'أمس' : dd === 2 ? 'قبل يومين' : `قبل ${dd} ${dd <= 10 ? 'أيام' : 'يوم'}`;
-}
-
-/** The recipe «حضّر» uses for a coffee: best ranked recipe with a version, or null (then a reference suggestion is built). */
-export function brewTarget(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): { recipe: Recipe; why: string } | null {
-  return rankRecipesForCoffee(d, uid, coffeeId, mode).find(x => x.recipe.current_version_id) ?? null;
 }
 
 /** How a recipe sits with the two of us, in one short phrase (from each person's latest tasting). */

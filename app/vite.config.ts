@@ -13,7 +13,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'icons/*.png', 'brand/*.png'],
+      includeAssets: ['favicon.ico', 'icons/*.png'],
       manifest: {
         name: 'xBloom Lab',
         short_name: 'xBloom Lab',
@@ -24,7 +24,6 @@ export default defineConfig({
         icons: [
           { src: `${BASE}icons/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: `${BASE}icons/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: `${BASE}icons/icon-1024.png`, sizes: '1024x1024', type: 'image/png', purpose: 'any' },
           { src: `${BASE}icons/maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
@@ -37,8 +36,6 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/rest\//, /^\/auth\//],
         runtimeCaching: [
           { urlPattern: /\/assets\/[a-z]{2}-[\w-]+\.svg$/i, handler: 'CacheFirst', options: { cacheName: 'flags', expiration: { maxEntries: 60 } } },
-          { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i, handler: 'CacheFirst',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 31536000 }, cacheableResponse: { statuses: [0, 200] } } },
         ],
       },
     }),

@@ -137,8 +137,6 @@ export function similarity(t: Profile, r: Profile): { score: number; level: Matc
 export type RefKind = 'roaster' | 'indirect' | 'official' | 'expert' | 'community' | 'own' | 'assistant';
 export const KIND_AR: Record<RefKind, string> = { roaster: 'وصفة المحمصة', indirect: 'وصفة منشورة للمحمصة عبر موقع آخر', official: 'وصفة xBloom الرسمية', expert: 'وصفة خبير', community: 'وصفة منشورة من مجتمع xBloom', own: 'وصفة من تجاربكم', assistant: 'وصفة من مساعد' };
 const KIND_W: Record<RefKind, number> = { roaster: 1, indirect: 0.8, official: 0.9, expert: 0.85, own: 0.75, community: 0.7, assistant: 0.5 };
-/** Source labels users can pick when saving a link — stored in recipes.source_label. */
-export const SOURCE_CHOICES = ['المحمصة', 'xBloom الرسمي', 'خبير', 'مجتمع xBloom'] as const;
 
 const host = (u?: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
 /** Classified only from what was saved (label, link, how it was added) — never guessed beyond that. */
@@ -289,7 +287,7 @@ export function fit(p: RecipeParams): RecipeParams {
     grindRpm: Math.round(clamp(Number.isFinite(p.grindRpm) ? p.grindRpm : 80, T.grindRpm.min, T.grindRpm.max)),
     pours: p.pours.slice(0, SAFE.maxPours).map(x => ({
       volumeMl: x.volumeMl,
-      temperatureC: Math.round(clamp(x.temperatureC, 80, T.temperatureC.max)),
+      temperatureC: Math.round(clamp(x.temperatureC, T.temperatureC.min, T.temperatureC.max)),
       flowMlS: r1(clamp(Number.isFinite(x.flowMlS) ? x.flowMlS : 3.0, T.flowMlS.min, T.flowMlS.max)),
       pattern: (T.patterns.includes(x.pattern) ? x.pattern : 'spiral') as PourPattern,
       pauseAfterS: Math.round(clamp(Number.isFinite(x.pauseAfterS) ? x.pauseAfterS : 0, T.pauseAfterS.min, T.pauseAfterS.max)),

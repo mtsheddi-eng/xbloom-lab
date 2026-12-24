@@ -27,7 +27,7 @@ import { labelOf, nextCup } from '../lib/loop';
 import { promiseOf, starsOf } from '../domain/taste';
 import { baseName, createFor, labIceFor, suggestFor, useTemplate } from './Recipes';
 import { ORIGINAL_NAME, ORIGINAL_TAG, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
-import { CreatePanel, LabQuick, RCard, WayRow, tagVs, type CreateDraft } from './Create';
+import { CreatePanel, LabQuick, RCard, TASTES, WayRow, tagVs, type CreateDraft } from './Create';
 import { liftBag, Shelf } from './Shelf';
 import { arrivesStill, leaving, steppedBack } from '../lib/swipeBack';
 import { Cta, Dock, WzHead, centerIn } from './wizard';
@@ -582,23 +582,15 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </div>);
 
   /** the import box: a real, editable text box; the clipboard button only helps filling it. What was understood shows before anything is saved */
+  const pasteBox = (
+    <div className={`wy-ln${pasteTxt.trim() ? ' has' : ''}${pasteErr ? ' err' : ''}`}>
+            <textarea rows={1} value={pasteTxt} dir={/^\s*(https?:|www\.|share)/i.test(pasteTxt) ? 'ltr' : 'rtl'} aria-label="الصق الرابط أو رد المساعد" placeholder="الصق الرابط أو رد المساعد" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => void processPaste(e.target.value)} />
+            {pasteTxt.trim() ? <button type="button" aria-label="امسح" onClick={() => void processPaste('')}><I.Close size={18} /></button> : <button type="button" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={19} /></button>}
+          </div>);
   const importUi = (
     <div className="stack">
-      {reading
-        ? <div className="bp-reading"><span className="spinner" /><span>نقرأ الوصفة من xBloom…</span></div>
-        : <div className={`bp-paste big${pasteErr ? ' err' : ''}`}>
-            <div className="bp-paste-row">
-              <textarea rows={3} dir="rtl" value={pasteTxt} aria-label="الصق هنا" placeholder="الصق هنا" onChange={e => void processPaste(e.target.value)} />
-              <button type="button" className="bp-mini icon" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={18} /></button>
-            </div>
-            {pasteErr && <div className="bp-err"><I.Alert size={16} /><span>{pasteErr}</span><button type="button" className="link-btn" onClick={() => { setPasteTxt(''); setPasteErr(null); }}>امسح</button></div>}
-          </div>}
-      {!saveOnly && !reading && pasted && (pasted.kind === 'link' || pasted.kind === 'reply') && <div className="wz-got" key={pasted.title + pasted.params.doseG}>
-        <div className="wz-got-h"><span className="ok"><I.Check size={18} strokeWidth={2.6} /></span><span className="grow"><b dir="auto">{pasted.title.trim() || (pasted.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>فهمنا الوصفة · {modeWord(pasted.params.mode)}</small></span></div>
-        <div className="pp-sum-s"><div><b className="num">{Number.isFinite(pasted.params.doseG) ? pasted.params.doseG : '—'}</b><small>g بن</small></div><div><b className="num">{Number.isFinite(pasted.params.brewWaterMl) ? pasted.params.brewWaterMl : '—'}</b><small>ml ماء</small></div><div><b className="num">{pasted.params.pours.length}</b><small>صبات</small></div></div>
-        {stillMissing.length > 0 && <small className="bp-note">ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. تكمله في الخطوة التالية، ما نخمّن.</small>}
-        {pasted.warnings.filter(w => WARN_AR(w)).map(w => <small key={w} className="bp-note">{WARN_AR(w)}</small>)}
-      </div>}
+      {pasteBox}
+      {reading ? <div className="wy-rd" role="status"><span className="spinner" />نقرأ الوصفة…</div> : pasteErr ? <p className="wy-er" role="alert">{pasteErr}</p> : null}
       {askUi}
     </div>);
 
@@ -631,7 +623,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     {(coffeeObj || kind !== 'ref') && <div className="bp-sec rk-box">
       <small className="rk-lb">وش تبي في الكوب؟</small>
       <div className="rk-chips fade-x" role="radiogroup" aria-label="المذاق">
-        {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={goal === g} onClick={() => { if (goal !== g) pickTaste(g); }}>{l}</button>)}
+        {TASTES.map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={goal === g} onClick={() => { if (goal !== g) pickTaste(g); }}>{l}</button>)}
       </div>
       <div className="bp-seg3" role="radiogroup" aria-label="القوة">
         {([[-1, 'خفيفة'], [0, 'متوسطة'], [1, 'قوية']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={cupUser == null && strength === v} onClick={() => pickStrength(v)}>{l}</button>)}
@@ -688,10 +680,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         </> },
       { k: 'imp', title: 'وصفة خارجية', sub: 'الصق رابطها أو رد المساعد',
         body: show('imp') && <>
-          <div className={`wy-ln${pasteTxt.trim() ? ' has' : ''}${pasteErr ? ' err' : ''}`}>
-            <textarea rows={1} value={pasteTxt} dir={/^\s*(https?:|www\.|share)/i.test(pasteTxt) ? 'ltr' : 'rtl'} aria-label="الصق الرابط أو رد المساعد" placeholder="الصق الرابط أو رد المساعد" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => void processPaste(e.target.value)} />
-            {pasteTxt.trim() ? <button type="button" aria-label="امسح" onClick={() => void processPaste('')}><I.Close size={18} /></button> : <button type="button" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={19} /></button>}
-          </div>
+          {pasteBox}
           {reading ? <div className="wy-rd" role="status"><span className="spinner" />نقرأ الوصفة…</div> : pasteErr ? <p className="wy-er" role="alert">{pasteErr}</p> : got ? <>
             <div className="wo still wy-in"><span className="wo-1"><b dir="auto">{got.title.trim() || (got.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>{got.kind === 'link' ? 'من الرابط' : 'من مساعدك'}</small></span>
               <span className="wo-2"><em className={got.params.mode === 'iced' ? 'c' : 'h'}>{modeWord(got.params.mode)}</em>{P && <span><bdi dir="ltr">{Number.isFinite(P.doseG) ? P.doseG : '—'} g</bdi> · <bdi dir="ltr">{Number.isFinite(P.brewWaterMl) ? P.brewWaterMl : '—'} ml</bdi>{P.mode === 'iced' && !iceNeeded ? <> · ثلج <bdi dir="ltr">{P.iceG} g</bdi></> : null}</span>}</span></div>

@@ -21,13 +21,6 @@ export type CreateDraft = { mode: 'hot' | 'iced'; doseG: number; goal: Goal; str
 const meanT = (c: Creation) => Math.round(c.params.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, c.params.brewWaterMl));
 const facts = (c: Creation) => `طحنة ${c.params.grindSize} · ${meanT(c)}° · ${c.params.pours.length} ${c.params.pours.length === 1 ? 'صبة' : 'صبات'}`;
 
-/** the pour profile as little bars (what each pour holds), so two candidates can be told apart at a glance */
-export function PourBars({ pours, ghost }: { pours: number[]; ghost?: number[] }) {
-  const mx = Math.max(1, ...pours, ...(ghost ?? []));
-  return <div className="cr-bars" aria-hidden>{pours.map((v, j) => <div key={j}>
-    <span>{ghost?.[j] != null && <u style={{ height: `${Math.round(ghost[j] / mx * 100)}%` }} />}<i style={{ height: `${Math.round(v / mx * 100)}%`, ['--j' as string]: j }} /></span><small className="num">{Math.round(v)}</small></div>)}</div>;
-}
-
 /** the short word on a card's corner: «الأنسب لك» on the best one; on another, its biggest difference from the best (none when nothing differs clearly) */
 export type TagK = 'best' | 'sweet' | 'bitter' | 'body' | 'light' | 'clear' | 'acid';
 export const TAG_AR: Record<TagK, string> = { best: 'الأنسب لك', sweet: 'حلاوة أعلى', bitter: 'مرارة أقل', body: 'قوام أعلى', light: 'أخف', clear: 'وضوح أعلى', acid: 'حموضة أقل' };
@@ -123,7 +116,7 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
       <small className="rk-lb">وش تبي في الكوب؟</small>
       <ModeSwitch size="l" value={iced ? 'iced' : 'hot'} onChange={m => set({ mode: m })} />
       <div className="rk-chips fade-x" role="radiogroup" aria-label="المذاق">
-        {([['متوازنة', 'متوازنة'], ...TASTE_TILES] as [Goal, string][]).map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={draft.goal === g} onClick={() => set({ goal: g })}>{l}</button>)}
+        {TASTES.map(([g, l]) => <button key={g} type="button" role="radio" aria-checked={draft.goal === g} onClick={() => set({ goal: g })}>{l}</button>)}
       </div>
       <button type="button" className={`rk-qty${edit ? ' open' : ''}`} aria-expanded={edit} onClick={() => setEdit(x => !x)}>
         <span>الكمية</span><b><bdi dir="ltr">{draft.doseG} g</bdi> بن · <bdi dir="ltr">{cupNow} ml</bdi> {iced ? 'كوب' : 'ماء'}{draft.cupMl == null && draft.strength !== 0 ? ` · ${STR[String(draft.strength) as '-1' | '1']}` : ''}</b><em>{edit ? 'تم' : 'تعديل'}<I.Chevron size={14} /></em></button>

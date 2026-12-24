@@ -10,7 +10,7 @@ import { useStore } from '../lib/store';
 
 // ───────── router (hash based: works in an installed iOS PWA without server rewrites) ─────────
 export function useRoute(): [string[], (path: string) => void] {
-  const parse = () => (location.hash.replace(/^#\/?/, '') || 'home').split('/').map(decodeURIComponent);
+  const parse = () => (location.hash.replace(/^#\/?/, '') || 'home').split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } });
   const [r, setR] = useState(parse);
   useEffect(() => { const f = () => { setR(parse()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   return [r, go];
@@ -98,13 +98,6 @@ export function Sheet({ open, onClose: close, title, children, footer, dirty }: 
     </div>
   );
 }
-
-/** Initials (first letters of up to two words). Same neutral style for both people. */
-export const initials = (name?: string | null) => {
-  const w = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (!w.length) return '؟';
-  return (w.length > 1 ? w[0][0] + w[1][0] : w[0][0]).toUpperCase();
-};
 /** A person's drawn avatar: the one they picked, else the owner gets the hot cup and the partner the iced glass. */
 export function avatarKeyOf(p: Profile | null | undefined, role?: string): AvatarKey {
   return isAvatarKey(p?.avatar) ? p!.avatar as AvatarKey : role === 'owner' ? 'hot' : 'iced';
@@ -153,10 +146,6 @@ export function Gone({ title, to }: { title: string; to: string }) {
     <div className="gone"><Empty icon={<I.Search size={28} />} title={title} text={`يمكن ${title.includes('المحصول') ? 'انحذف' : 'انحذفت'}، أو الرابط قديم.`}><button className="btn" onClick={() => go(to, true)}>رجوع للقائمة</button></Empty></div></>;
 }
 
-export function Busy({ on, children }: { on: boolean; children: ReactNode }) {
-  return <>{on ? <span className="spinner" aria-label="لحظة" /> : children}</>;
-}
-
 /** Run an async action with busy state + error toast. */
 export function useAction() {
   const toast = useToast();
@@ -183,29 +172,6 @@ export async function shareOrCopy(data: { title: string; text?: string; url?: st
   if (navigator.share) { try { await navigator.share(data); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'failed'; } }
   return (await copyText([data.text, data.url].filter(Boolean).join('\n'))) ? 'copied' : 'failed';
 }
-
-/** A whole number that glides to its new value instead of jumping. */
-export function Tween({ v, fromZero = false }: { v: number; fromZero?: boolean }) {
-  const start = fromZero ? 0 : v;
-  const [shown, setShown] = useState(start);
-  const cur = useRef(start);
-  useEffect(() => {
-    if (cur.current === v) return;
-    const from = cur.current, t0 = performance.now(), dur = 520; let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      const val = k >= 1 ? v : Math.round(from + (v - from) * e);
-      cur.current = val; setShown(val);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [v]);
-  return <>{shown}</>;
-}
-
-/** «حار» in red / «بارد» in blue — wherever a recipe's mode is written */
-export const ModeWord = ({ m, text }: { m: string; text?: string }) => <b className={`mw ${m === 'iced' ? 'c' : 'h'}`}>{text ?? (m === 'iced' ? ICED_W : HOT_W)}</b>;
 
 /** حار / بارد: one switch for the whole app (home, new recipe, lab, own, settings). A tinted thumb slides under the chosen word, the other side stays quiet. */
 export function ModeSwitch({ value, onChange, size = 'm', label = 'حار أو بارد' }: { value: 'hot' | 'iced'; onChange: (m: 'hot' | 'iced') => void; size?: 'm' | 'l'; label?: string }) {

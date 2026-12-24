@@ -16,7 +16,6 @@ export const Bean = mk(<>
 export const Home = mk(<><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9.2V19a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1V9.2" /></>);
 export const Book = mk(<><path d="M5 4.8A1.8 1.8 0 0 1 6.8 3H19v15H6.8A1.8 1.8 0 0 0 5 19.8z" /><path d="M5 19.8A1.8 1.8 0 0 0 6.8 21H19v-3" /><path d="M9 7h6M9 10.5h4" /></>);
 export const Flask = mk(<><path d="M9.5 3h5M10.5 3v5.6L5.2 18a2 2 0 0 0 1.8 3h10a2 2 0 0 0 1.8-3l-5.3-9.4V3" /><path d="M7.6 14.5h8.8" /></>);
-export const Gear = mk(<><circle cx="12" cy="12" r="3" /><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z" /></>);
 export const Plus = mk(<path d="M12 5v14M5 12h14" />);
 export const Minus = mk(<path d="M5 12h14" />);
 export const Sun = mk(<><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>);
@@ -46,31 +45,14 @@ export const Bell = mk(<><path d="M6 17h12l-1.5-2v-4.5a4.5 4.5 0 0 0-9 0V15z" />
 export const Seal = mk(<><path d="M12 3l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 21l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" /><path d="M9 12l2 2 4-4" /></>);
 export const Info = mk(<><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></>);
 export const Branch = mk(<><circle cx="6.5" cy="5.5" r="2" /><circle cx="6.5" cy="18.5" r="2" /><circle cx="17.5" cy="8.5" r="2" /><path d="M6.5 7.5v9M17.5 10.5c0 4-5 3-9.5 6" /></>);
-export const Scale = mk(<><path d="M5 20h14" /><path d="M12 4v16M6.5 8l-3 6.5a3 3 0 0 0 6 0zM17.5 8l-3 6.5a3 3 0 0 0 6 0zM6.5 8h11" /></>);
-export const Tag = mk(<><path d="M3.5 12.3V4.5a1 1 0 0 1 1-1h7.8l8.2 8.2a1 1 0 0 1 0 1.4l-6.9 6.9a1 1 0 0 1-1.4 0z" /><circle cx="8" cy="8" r="1.3" /></>);
 export const Sparkle = mk(<><path d="M12 3.5c.6 4.2 2.3 5.9 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.6 5.9-2.3 6.5-6.5z" /><path d="M18.5 16v4M16.5 18h4" /></>);
-export const Note = mk(<><path d="M5 4h10l4 4v12H5z" /><path d="M15 4v4h4M8.5 12h7M8.5 15.5h5" /></>);
 export const Clock = mk(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>);
 export const Image = mk(<><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5" /></>);
-export const Wand = mk(<><path d="m4 20 11-11M14 4v2M19 9h-2M17.5 5.5 16 7M9 4l.5 1.5L11 6l-1.5.5L9 8l-.5-1.5L7 6l1.5-.5z" /></>);
 export const Users = mk(<><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M15.5 5.5a3.2 3.2 0 0 1 0 6.1M17 13.6A5.5 5.5 0 0 1 20.5 19" /></>);
 export const Trash = mk(<><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1L17.5 7" /></>);
 export const More = mk(<><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>);
 export const Undo = mk(<><path d="M9 14 4.5 9.5 9 5" /><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3" /></>);
 export const Drop = mk(<path d="M12 3.5c3.5 4.4 5.8 7.6 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3 2.3-6.2 5.8-10.6z" />);
-
-/** Filled illustrative bean for placeholders (warm, not flat grey). */
-export function BeanArt({ size = 40 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable={false}>
-      <g transform="rotate(38 24 24)">
-        <ellipse cx="24" cy="24" rx="12.5" ry="17.5" fill="var(--bean)" />
-        <ellipse cx="20.5" cy="18" rx="4" ry="7" fill="#fff" opacity=".08" />
-      </g>
-      <path d="M15.6 33.4c4-2.5 4.7-6.6 6.6-10.1 1.9-3.4 5.5-5.8 11-9.4" fill="none" stroke="var(--bean-cut)" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 // ── xBloom Lab's own set for the main navigation (same grid and stroke as the rest) ──
 /** Home: rounded roof, arched door. */
@@ -86,11 +68,6 @@ export const ScanBean = mk(<>
   <path d="M4 8.2V5.6A1.6 1.6 0 0 1 5.6 4h2.6M15.8 4h2.6A1.6 1.6 0 0 1 20 5.6v2.6M20 15.8v2.6a1.6 1.6 0 0 1-1.6 1.6h-2.6M8.2 20H5.6A1.6 1.6 0 0 1 4 18.4v-2.6" />
   <ellipse cx="12" cy="12" rx="3" ry="4.3" transform="rotate(32 12 12)" /><path d="M10.2 15.1c1.2-.9 1.4-2 1.8-3.1.4-1.1 1.2-1.9 2.6-2.9" />
 </>);
-/** Recipe card: a drop and the lines of a recipe. */
-export const RecipeCard = mk(<>
-  <rect x="5" y="3.5" width="14" height="17" rx="2.4" />
-  <path d="M12 7c1.5 1.9 2.4 3.1 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.2.9-2.4 2.4-4.3z" /><path d="M9 16.3h6" />
-</>);
 /** Pour-over dripper over a cup (the xBloom brew). */
 /** «وصفاتنا»: the app's own mark as a line icon — a lab flask with a coffee bean and bubbles (our recipes are the lab's results). */
 export const Lab = mk(<>
@@ -104,33 +81,6 @@ export const Dripper = mk(<>
   <rect x="15" y="2.25" width="6" height="19.5" rx="2.25" /><path d="M15 5.25H6.4a1.5 1.5 0 0 0-1.5 1.5v.4" /><path d="M3.75 8.6h6.75l-1.95 3.75h-2.85z" />
   <path d="M5.6 15.4h4.5V18a1.5 1.5 0 0 1-1.5 1.5H7.1A1.5 1.5 0 0 1 5.6 18z" /><path d="M2.6 21.75h18.4" /><circle cx="18" cy="7.5" r=".9" fill="currentColor" stroke="none" />
 </>);
-
-/** Hot cup illustration (mode switch). Colours come from the theme. */
-export function HotArt({ size = 56, on = false, animate = false }: { size?: number; on?: boolean; animate?: boolean }) {
-  return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
-    <g className="steam-wrap" fill="none" stroke={on ? 'var(--hot)' : 'var(--text-3, #9a8f83)'} strokeWidth="2.6" strokeLinecap="round" opacity={on ? 1 : .55}>
-      <path d="M24 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s1' : ''} /><path d="M32 4c-2.6 3 2.6 5.6 0 9.4" className={on && animate ? 'steam s2' : ''} /><path d="M40 6c-2.6 3 2.6 5.2 0 8.6" className={on && animate ? 'steam s3' : ''} />
-    </g>
-    <path d="M14 22h36v16a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill={on ? 'var(--hot-bg)' : 'var(--surface)'} stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinejoin="round" />
-    <path d="M17 27h30v10a11 11 0 0 1-11 11h-8a11 11 0 0 1-11-11z" fill={on ? '#6b3f26' : '#b9a99a'} opacity={on ? .92 : .5} />
-    <path d="M50 27h3.5a6 6 0 0 1 0 12H49" fill="none" stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinecap="round" />
-    <path d="M10 56h44" stroke={on ? 'var(--hot)' : 'var(--text-2)'} strokeWidth="2.6" strokeLinecap="round" opacity=".5" />
-  </svg>;
-}
-/** Iced glass illustration: coffee over ice cubes. */
-export function IcedArt({ size = 56, on = false }: { size?: number; on?: boolean }) {
-  const ice = on ? 'var(--cold)' : 'var(--text-2)';
-  return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden focusable={false}>
-    <path d="M16 8h32l-3.6 46.4a3 3 0 0 1-3 2.6H22.6a3 3 0 0 1-3-2.6z" fill={on ? 'var(--cold-bg)' : 'var(--surface)'} stroke={ice} strokeWidth="2.6" strokeLinejoin="round" />
-    <path d="M18.4 24h27.2l-2.5 30H20.9z" fill={on ? '#6b3f26' : '#b9a99a'} opacity={on ? .9 : .5} />
-    <g className={on ? 'ice-cubes on' : 'ice-cubes'} fill={on ? '#eaf3fa' : '#efe9e1'} stroke={ice} strokeWidth="2" strokeLinejoin="round" opacity={on ? 1 : .7}>
-      <rect x="22" y="17" width="11" height="11" rx="2.4" transform="rotate(-12 27.5 22.5)" />
-      <rect x="32" y="25" width="10" height="10" rx="2.2" transform="rotate(14 37 30)" />
-      <rect x="24" y="33" width="9" height="9" rx="2" transform="rotate(-6 28.5 37.5)" />
-    </g>
-    <path d="M38 4l-4 16" stroke={ice} strokeWidth="2.6" strokeLinecap="round" />
-  </svg>;
-}
 
 /** Placeholder for a coffee without a photo: a drawn bag, coloured per coffee so the shelf doesn't look the same everywhere. */
 const BAG_COLORS = [['#b9643f', '#f3d9c9'], ['#6f8a5b', '#dde8d2'], ['#c4923a', '#f4e4c1'], ['#7d5a86', '#e7dbea'], ['#4f6f86', '#d6e3ec'], ['#a85563', '#f1d9dd']] as const;
@@ -153,11 +103,6 @@ export function BagArt({ seed = '', size = 40 }: { seed?: string; size?: number 
 export const Machine = mk(<>
   <rect x="5" y="3.5" width="14" height="17" rx="2.4" /><path d="M5 8.5h14" /><path d="M9.5 11.5h5l-1 3h-3z" />
   <path d="M8.5 17.2h7" /><circle cx="16.3" cy="6" r=".6" fill="currentColor" />
-</>);
-/** An outside assistant's reply (ChatGPT, Claude…), distinct from the in-app smart lab sparkle. */
-export const Chat = mk(<>
-  <path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.2 3.2V16.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z" />
-  <path d="M8 10h8M8 13h5" />
 </>);
 /** Adjust a recipe (from a rating). */
 export const Tune = mk(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>);

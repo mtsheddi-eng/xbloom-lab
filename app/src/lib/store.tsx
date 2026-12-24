@@ -30,7 +30,7 @@ const TABLES: Record<TableKey, { table: string; order?: string; limit?: number }
   members: { table: 'household_members' }, profiles: { table: 'profiles' }, equipment: { table: 'equipment_profiles' },
   coffees: { table: 'coffees', order: 'created_at' },
   recipes: { table: 'recipes', order: 'updated_at' }, versions: { table: 'recipe_versions', order: 'created_at' },
-  favorites: { table: 'favorites' }, brews: { table: 'brew_sessions', order: 'created_at', limit: 300 },
+  favorites: { table: 'favorites' }, brews: { table: 'brew_sessions', order: 'created_at', limit: 1000 },
   tastings: { table: 'tastings', order: 'created_at', limit: 600 },
   xbloomConnections: { table: 'xbloom_connections' }, xbloomMappings: { table: 'external_recipe_mappings', order: 'updated_at' },
   xbloomJobs: { table: 'sync_jobs', order: 'updated_at', limit: 200 },

@@ -4,7 +4,7 @@
 import type { Recipe } from '../lib/supabase';
 
 export type SrcKey = 'xbloom' | 'rashf' | 'sulala' | 'roaster' | 'chatgpt' | 'lab' | 'self';
-export const SRC_LABEL: Record<SrcKey, string> = { xbloom: 'xBloom', rashf: 'رشف', sulala: 'سلالة', roaster: 'موقع المحمصة', chatgpt: 'ChatGPT', lab: 'المختبر', self: 'بنفسي' };
+export const SRC_LABEL: Record<SrcKey, string> = { xbloom: 'xBloom', rashf: 'رشف', sulala: 'سلالة', roaster: 'موقع المحمصة', chatgpt: 'ChatGPT', lab: 'المعمل', self: 'بنفسي' };
 export const SRC_KEYS = Object.keys(SRC_LABEL) as SrcKey[];
 export const ORIGINAL_TAG = '·original';
 /** the roaster's original needs no name: the seal is its name, everywhere */
@@ -18,7 +18,7 @@ const host = (u?: string | null) => { try { return u ? new URL(u).hostname.repla
 type R = Pick<Recipe, 'source_label' | 'source_type' | 'source_url' | 'parent_recipe_id'>;
 /** the source, and whether the recipe was changed from it (then it is «مبنية على …») */
 export function sourceOf(r: R, byId?: (id: string) => R | undefined, depth = 0): { key: SrcKey; derived: boolean } {
-  const chosen = SRC_KEYS.find(k => SRC_LABEL[k] === r.source_label);
+  const chosen = SRC_KEYS.find(k => SRC_LABEL[k] === (r.source_label === 'المختبر' ? SRC_LABEL.lab : r.source_label))   /* its older name */;
   if (chosen) return { key: chosen, derived: false };
   const h = host(r.source_url);
   if (/xbloom\.com$/.test(h) || r.source_type === 'xbloom_import') return { key: 'xbloom', derived: false };

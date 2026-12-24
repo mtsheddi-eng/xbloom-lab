@@ -432,8 +432,7 @@ export function CoffeeDetail({ id }: { id: string }) {
     {!mine && !next && ranked.length === 0 && <p className="small muted center" style={{ margin: '10px 0 0' }}>ما عندكم وصفة له بعد: نجهّز لك وصفة وتحضّرها مباشرة.</p>}
 
     <div className="section-t">{mine ? 'وصفات ثانية لها' : 'وصفاتها'} <button className="btn soft sm hd-add" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
-    {others.length === 0 ? <div className="card flat muted small">{mine ? 'ما فيه غير معتمدتك.' : 'ما فيه وصفات لهذا المحصول بعد.'}</div>
-      : <CoffeeGroup plain c={c} rs={others} />}
+    {others.length > 0 && <CoffeeGroup plain c={c} rs={others} />}
 
     {d.uid && <Journey steps={journey(d, d.uid, c.id)} />}
     <div className="card cd">
@@ -447,7 +446,6 @@ export function CoffeeDetail({ id }: { id: string }) {
     </div>
 
     <MenuSheet open={menu} onClose={() => setMenu(false)} items={[
-      { icon: <I.Plus />, label: 'وصفة جديدة لهالمحصول', onClick: () => go(`recipes/new?coffee=${c.id}`) },
       !!c.source_url && { icon: <I.LinkI />, label: 'صفحة المحمصة', onClick: () => { window.open(c.source_url!, '_blank', 'noopener'); } },
       c.archived_at ? { icon: <I.Undo />, label: 'استعادة المحصول', onClick: () => void run(async () => { const { error } = await supabase.from('coffees').update({ archived_at: null }).eq('id', c.id); if (error) throw error; await d.reload(['coffees']); }, 'تمت الاستعادة') }
         : { icon: <I.Archive />, label: 'أرشفة المحصول', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة المحصول؟', text: 'يختفي من قهوتنا، وتبقى تجاربه ووصفاته محفوظة. تقدر ترجعه من المؤرشفة.', yes: 'أرشفه' }))) return;

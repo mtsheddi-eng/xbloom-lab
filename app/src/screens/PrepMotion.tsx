@@ -12,7 +12,7 @@ export function Cold({ of }: { of: { current: number } }) {
   const c = useRef<HTMLCanvasElement>(null), bg = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const w = new Weather(c.current!); let v = 0, raf = 0;
-    const tick = () => { const to = clamp(of.current); v += (to - v) * .09; if (Math.abs(to - v) < .003) v = to; bg.current!.style.opacity = (v * .95).toFixed(3); w.set(-.72 * v); raf = 0; if (v !== to) raf = requestAnimationFrame(tick); };
+    const tick = () => { if (!bg.current) return; const to = clamp(of.current); v += (to - v) * .09; if (Math.abs(to - v) < .003) v = to; bg.current!.style.opacity = (v * .95).toFixed(3); w.set(-.72 * v); raf = 0; if (v !== to) raf = requestAnimationFrame(tick); };
     const id = window.setInterval(() => { if (!raf && Math.abs(clamp(of.current) - v) > .003) raf = requestAnimationFrame(tick); }, 120);
     const warm = window.setTimeout(() => { if (!v) { w.set(-.02); w.set(0); } }, 700);   // the frost is grown now, while nothing moves, not at the first cube
     return () => { window.clearTimeout(warm); window.clearInterval(id); cancelAnimationFrame(raf); w.stop(); };

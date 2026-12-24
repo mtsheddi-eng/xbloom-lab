@@ -11,7 +11,7 @@ export function LiveCup({ of, children }: { of: MutableRefObject<CupNow>; childr
     let raf = 0, last = performance.now(), s = 0, lv = 0, amp = 0, pour = 0, words = 1;
     const ice = Array.from({ length: 6 }, (_, i) => ({ o: (i - 2.5) * 30 + (i % 2 ? 6 : -4), a: i * 1.3, d: i % 2 * 9 }));
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); if (dt < .012) return; last = now; s += dt;
+      raf = 0; if (!arc.current) return; raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); if (dt < .012) return; last = now; s += dt;
       const n = of.current; lv += (Math.min(1, n.level) - lv) * Math.min(1, dt * 5); pour += ((n.pouring ? 1 : 0) - pour) * Math.min(1, dt * 7); amp += ((n.pouring ? 1 : .3) - amp) * Math.min(1, dt * 4); words = Math.max(0, Math.min(1, words + (n.done ? -1 : 1) * dt * 2.6));
       arc.current!.setAttribute('stroke-dasharray', `${(LEN * lv).toFixed(1)} 999`); arc.current!.style.stroke = n.done ? '#5E8A4E' : n.iced ? '#4F82AE' : '#C4923E'; arc.current!.style.opacity = lv > .004 ? '1' : '0';
       x.clearRect(0, 0, Z, Z); x.save(); x.beginPath(); x.arc(C, C, R, 0, 7); x.clip(); x.fillStyle = '#FFFDF8'; x.fillRect(0, 0, Z, Z);

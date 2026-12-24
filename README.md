@@ -8,7 +8,7 @@ app/                     React + TypeScript + Vite + vite-plugin-pwa
   src/domain/            عقد الوصفة، التحقق الحتمي، اللصق، التصدير (بلا شبكة وبلا AI) + اختبارات
   src/lib/               Supabase، المتجر المشترك (Realtime + إعادة الجلب)، التوصيات بالكود، الصور
   src/screens/           الشاشات
-  public/icons, brand/   الأيقونة المعتمدة ونسخ PWA
+  public/icons           الأيقونات المستخدمة (الأصل الكبير في tools/assets)
 supabase/migrations/     الجداول، RLS، الدوال الذرية (تُطبق بالترتيب)
 supabase/tests/          سيناريوهات قبول قاعدة البيانات (SQL داخل معاملة)
 HANDOFF.md               الحالة، نتائج القبول، ما يلزم من المالك، الخطوة التالية

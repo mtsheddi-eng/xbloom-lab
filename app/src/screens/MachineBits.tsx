@@ -49,14 +49,11 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
   const st = classifyState(s.lastState);
   const age = s.coffeeAt >= 0 ? Math.round((s.nowT() - s.coffeeAt) / 1000) : null;
   return (
-    <details className="fold dx-details">
-      <summary><span>تفاصيل الجهاز</span><span className="grow" /><I.Chevron size={16} /></summary>
       <div className="small muted stack" style={{ gap: 4, paddingBottom: 6 }}>
         <span>الحالة: {st.ar}{st.hint ? `. ${st.hint}` : ''}</span>
         {age != null && <span>آخر قراءة وزن قبل {age} ث.</span>}
         {notes.map(n => <span key={n}>{n}</span>)}
       </div>
-    </details>
   );
 }
 
@@ -147,13 +144,6 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
       {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
   );
-}
-
-/** the whole connection status in one calm pill (the device name and raw state live in Settings → أدوات الجهاز) */
-export function ConnChip() {
-  const m = useMachine();
-  if (m.status !== 'connected') return null;
-  return <span className="conn-chip"><i />الجهاز متصل</span>;
 }
 
 

@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 /** Re-encode through a canvas: shrinks the file and drops EXIF/GPS metadata. */
 export async function compressImage(file: File, max = 1600, quality = 0.82): Promise<Blob> {
   const bmp = await createImageBitmap(file).catch(async () => {
-    const img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); return img as unknown as ImageBitmap;
+    const img = new Image(), u = URL.createObjectURL(file); img.src = u; try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } return img as unknown as ImageBitmap;
   });
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -121,12 +121,16 @@ export function usePhoto(path: string | undefined | null): string | null {
 /** @deprecated name kept for existing imports */
 export const useSignedUrl = usePhoto;
 
+/** what else is held in memory for these photos (cut bags) goes with them at sign-out */
+export const onClear = new Set<() => void>();
 /** Warm the device cache in the background so pages open with photos already there; drops photos no longer used. */
 export async function syncPhotoCache(paths: string[]) {
   const want = new Set(paths);
   // first everything already on the device, all at once (milliseconds), then the missing ones from the server one by one
   await Promise.all(paths.map(async p => { if (mem.has(p) || inflight.has(p)) return; const b = await fromDevice(p); if (b && !mem.has(p)) { const u = URL.createObjectURL(b); mem.set(p, u); listeners.get(p)?.forEach(f => f(u)); } }));
   for (const p of paths) { if (!mem.has(p)) { await loadPhoto(p); } }
+  const keys = await idbDo<IDBValidKey[]>('readonly', st => st.getAllKeys());
+  for (const k of keys ?? []) if (!want.has(String(k).replace(CUT, ''))) await idbDo('readwrite', st => st.delete(k));
   if (!hasCaches()) return;
   try {
     const c = await caches.open(CACHE);
@@ -137,6 +141,7 @@ export async function syncPhotoCache(paths: string[]) {
   } catch { /* ignore */ }
 }
 export async function clearPhotoCache() {
+  onClear.forEach(f => f());
   mem.forEach(u => URL.revokeObjectURL(u)); mem.clear();
   if (hasCaches()) { try { await caches.delete(CACHE); } catch { /* ignore */ } }
   await idbDo('readwrite', st => st.clear());
@@ -147,4 +152,5 @@ export async function deleteBagPhoto(path: string): Promise<void> {
   await supabase.storage.from('coffee-photos').remove([path]);
   const u = mem.get(path); if (u) URL.revokeObjectURL(u); mem.delete(path);
   if (hasCaches()) { try { await (await caches.open(CACHE)).delete(keyFor(path)); } catch { /* ignore */ } }
+  await idbDo('readwrite', st => st.delete(path)); await idbDo('readwrite', st => st.delete(CUT + path));
 }

@@ -169,7 +169,7 @@ try {
   // ── bag photo: upload (compressed, metadata stripped) → visible to partner via signed URL
   await A.goto(coffeeUrl); await A.reload(); await waitText(A, 'العبوة الحالية');
   await A.getByRole('button', { name: 'تعديل المحصول' }).click();
-  await A.locator('.sheet input[type=file]').setInputFiles('/home/claude/xbloom-lab/app/public/brand/xBloom_Lab_Icon.png');
+  await A.locator('.sheet input[type=file]').setInputFiles('/home/claude/xbloom-lab/tools/assets/xBloom_Lab_Icon.png');
   await A.locator('.photo').first().waitFor({ timeout: 5000 });
   await A.getByRole('button', { name: 'حفظ المحصول' }).click();
   await A.waitForTimeout(2500);
@@ -251,7 +251,7 @@ try {
 
   // ── brew screen: snap the bag → saved coffee → suggested recipe straight away
   await A.goto(APP + '/#/home'); await A.reload(); await A.waitForTimeout(800);
-  await A.locator('.nav .snap input').setInputFiles('/home/claude/xbloom-lab/app/public/brand/xBloom_Lab_Icon.png');
+  await A.locator('.nav .snap input').setInputFiles('/home/claude/xbloom-lab/tools/assets/xBloom_Lab_Icon.png');
   await waitText(A, 'احفظ واقترح وصفة');
   await A.waitForTimeout(500);
   await A.locator('.sheet .spinner').first().waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});

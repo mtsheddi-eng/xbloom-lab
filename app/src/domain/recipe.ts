@@ -67,13 +67,6 @@ export const SAFE = {
   pourWarnPerGram: 6,
 } as const;
 
-/** Which fields are confirmed writable on the real xBloom integration. Phase 0 fills this in. */
-export const FIELD_SUPPORT: Record<string, 'unverified' | 'verified' | 'unsupported'> = {
-  doseG: 'unverified', grindSize: 'unverified', grindRpm: 'unverified',
-  'pours.volumeMl': 'unverified', 'pours.temperatureC': 'unverified', 'pours.flowMlS': 'unverified',
-  'pours.pattern': 'unverified', 'pours.pauseAfterS': 'unverified',
-};
-
 export type Severity = 'error' | 'warning';
 export interface Issue { field: string; severity: Severity; message: string; suggestion?: string }
 

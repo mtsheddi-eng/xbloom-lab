@@ -7,10 +7,6 @@ export const STATE_NAMES: Record<number, string> = {
   0x1e: 'awaiting_confirm', 0x22: 'starting', 0x23: 'brewing', 0x24: 'ready', 0x3b: 'brewing', 0x41: 'complete',
   0x43: 'saving_slots', 0x25: 'slots_saved',
 };
-export const STATE_AR: Record<string, string> = {
-  idle: 'جاهز (خامل)', no_water: 'لا ماء', no_beans: 'ينتظر البن', brewing: 'يحضّر / يصب', loading: 'يستقبل الوصفة', armed: 'استلم الوصفة (مُهيَّأ)',
-  awaiting_confirm: 'ينتظر التأكيد على الجهاز', starting: 'يبدأ (طحن)', ready: 'اكتمل التحضير', complete: 'اكتمل', saving_slots: 'يحفظ مقابض', slots_saved: 'حُفظت المقابض',
-};
 const WATER_TYPE = 0x4b, COFFEE_TYPE = 0x15, STATUS_TYPE = 0x57, MARKER = 0xc1;
 
 const markerIdx = (d: Uint8Array) => (d.length > 9 && d[9] === MARKER ? 9 : d.indexOf(MARKER, 5));

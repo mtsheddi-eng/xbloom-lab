@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Coffee } from './supabase';
 import { clearPaper, seeBag } from './bagCut';
-import { CUT, fromDevice, keepOnDevice, loadPhoto, mainPhoto, todayPhoto, useSignedUrl } from './photos';
+import { CUT, onClear, fromDevice, keepOnDevice, loadPhoto, mainPhoto, todayPhoto, useSignedUrl } from './photos';
 
 export interface FreeBag { src: string; ratio: number; free: boolean }
 const done = new Map<string, FreeBag>();
@@ -18,6 +18,7 @@ export function freeBag(key: string, url: string): Promise<FreeBag> {
 }
 const drawn = new Map<string, HTMLImageElement>();   // kept decoded, so a bag is on the screen in the same frame as its name
 const going = new Map<string, Promise<FreeBag>>();
+onClear.add(() => { done.clear(); drawn.clear(); });
 let line: Promise<void> = Promise.resolve();   // a shelf of bags is cut one after another, so the page never freezes
 async function cut(key: string, url: string): Promise<FreeBag> {
   const kept = await fromDevice(CUT + key).catch(() => null);

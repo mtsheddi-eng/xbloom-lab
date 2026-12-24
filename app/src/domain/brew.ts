@@ -11,8 +11,6 @@
 import { API_RANGES, SAFE, type BrewMode, type Pour, type RecipeParams } from './recipe';
 
 export const ICE = { share: 0.4, min: 0.2, max: 0.6, step: 0.05, grindPerShare: 10 } as const;
-/** Quick splits shown to the user (hot water / ice). */
-export const ICE_PRESETS = [0.4, 0.5, 0.3] as const;
 /** Dry grounds keep roughly 2 ml of water per gram (commonly quoted 2–2.2). */
 export const ABSORB_ML_PER_G = 2;
 
@@ -24,8 +22,6 @@ const sum = (ps: Pour[]) => ps.reduce((s, x) => s + x.volumeMl, 0);
 export const cupMl = (p: Pick<RecipeParams, 'brewWaterMl' | 'iceG' | 'postBrewWaterMl'>) => (p.brewWaterMl || 0) + (p.iceG || 0) + (p.postBrewWaterMl || 0);
 /** Strength of the finished cup (1:x). For hot recipes this is the brew ratio. */
 export const cupRatio = (p: RecipeParams) => p.doseG > 0 ? r1(cupMl(p) / p.doseG) : 0;
-/** Water through the machine per gram (1:x). */
-export const brewRatio = (p: RecipeParams) => p.doseG > 0 ? r1(p.brewWaterMl / p.doseG) : 0;
 export const iceShareOf = (p: RecipeParams) => { const c = cupMl(p); return c > 0 ? (p.iceG || 0) / c : 0; };
 /** Roughly what ends up in the cup: machine water minus what the grounds keep, plus ice and added water. */
 export const yieldMl = (p: RecipeParams) => Math.max(0, Math.round(p.brewWaterMl - p.doseG * ABSORB_ML_PER_G + (p.iceG || 0) + (p.postBrewWaterMl || 0)));
@@ -40,7 +36,12 @@ export function setBrewWater(pours: Pour[], water: number, keepBloom: boolean): 
   const fixed = keepBloom && out.length > 1 ? out[0].volumeMl : 0;
   const from = fixed ? 1 : 0;
   const target = water - fixed;
-  if (fixed && target < SAFE.minPourMl * (out.length - 1)) return setBrewWater(pours, water, false); // not enough water left → proportional
+  // not enough water left for this many pours → the last two become one (heavy ice on a small dose); proportional only when two are left
+  if (fixed && target < SAFE.minPourMl * (out.length - 1)) {
+    if (out.length <= 2) return setBrewWater(pours, water, false);
+    const a = out[out.length - 2], b = out[out.length - 1];
+    return setBrewWater([...out.slice(0, -2), { ...a, volumeMl: a.volumeMl + b.volumeMl, pauseAfterS: b.pauseAfterS }], water, true);
+  }
   const now = sum(out.slice(from)) || 1;
   for (let i = from; i < out.length; i++) out[i].volumeMl = Math.max(SAFE.minPourMl, Math.round(out[i].volumeMl * target / now));
   // rounding lands on the last pour; if that leaves it too small, the shortfall comes from the largest pour
@@ -132,7 +133,6 @@ export function derive(orig: RecipeParams, v: BrewView = {}): RecipeParams {
   // split again at the final size so hot water + ice show the exact chosen share (no rounding drift from scaling)
   return sized.mode === 'iced' && sized !== p ? (v.iceShare != null ? withIceShare(sized, v.iceShare) : withIceShare(sized, iceShareOf(p), true)) : sized;
 }
-export const isDerived = (a: RecipeParams, orig: RecipeParams) => a !== orig;
 
 /** Short brewing steps for the card (what to put where, before pressing start). */
 export function steps(p: RecipeParams): string[] {

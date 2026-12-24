@@ -17,8 +17,6 @@ export interface Coffee {
   field_sources: Record<string, string>; source_url: string | null; photo_paths: string[]; archived_at: string | null; revision: number;
   created_by: string | null; updated_by: string | null; created_at: string; updated_at: string;
 }
-export interface Lot { id: string; household_id: string; coffee_id: string; roast_date: string | null; bag_weight_g: number | null; remaining_g: number | null; archived_at: string | null; created_by: string | null; created_at: string; updated_at: string; updated_by: string | null }
-export interface Movement { id: string; lot_id: string; kind: string; delta_g: number; brew_session_id: string | null; note: string | null; created_by: string | null; created_at: string }
 export interface Recipe {
   id: string; household_id: string; title: string; coffee_id: string | null; kind: 'structured' | 'link_only'; source_type: string;
   source_url: string | null; source_url_norm: string | null; source_label: string | null; mode: 'hot' | 'iced' | null; tags: string[]; notes: string | null;

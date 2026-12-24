@@ -67,7 +67,7 @@ const split = (p: RecipeParams): RecipeParams => {
   const h = Math.round(x.volumeMl / 2);
   return { ...p, pours: [...p.pours.slice(0, i), { ...x, volumeMl: h, pauseAfterS: Math.max(10, x.pauseAfterS || 10) }, { ...x, volumeMl: x.volumeMl - h }, ...p.pours.slice(i + 1)] };
 };
-const temp = (p: RecipeParams, d: number): RecipeParams => d ? { ...p, pours: p.pours.map(x => ({ ...x, temperatureC: clamp(x.temperatureC + d, 80, T_MAX) })) } : p;
+const temp = (p: RecipeParams, d: number): RecipeParams => d ? { ...p, pours: p.pours.map(x => ({ ...x, temperatureC: clamp(x.temperatureC + d, Math.min(80, x.temperatureC), T_MAX) })) } : p;
 const meanT = (p: RecipeParams) => sum(p.pours) ? p.pours.reduce((s, x) => s + x.temperatureC * x.volumeMl, 0) / sum(p.pours) : 0;
 
 export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Strength; goal?: TasteGoal; learned?: Learned | null }): { params: RecipeParams; notes: TuneNote[] } {
