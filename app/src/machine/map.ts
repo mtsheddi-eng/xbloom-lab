@@ -31,6 +31,6 @@ export function toMachine(P: RecipeParams): DirectCheck {
       rpm: i === 0 && p.pattern !== 'centered' ? Math.round(P.grindRpm) : 0, flow: p.flowMlS,
     })),
   };
-  if (Math.round(recipe.pours.reduce((a, p) => a + p.ml, 0) / Math.max(1, P.doseG) * 10) > 255) blockers.push('الماء كثير على كمية البن');
+  if (Math.ceil(recipe.pours.reduce((a, p) => a + p.ml, 0) / Math.max(1, P.doseG) * 10 - 1e-9) > 255) blockers.push('الماء كثير على كمية البن');
   return { ok: blockers.length === 0, blockers, notes, recipe: blockers.length ? undefined : recipe };
 }

@@ -69,11 +69,12 @@ export function build41(pours: MPour[], grind: number, tail = 0xa0) {
   return Uint8Array.from([0x01, body.length & 0xff, ...body, grindByte(grind), tail & 0xff]);
 }
 
-/** ratio×10 byte: the machine rejects a load whose ratio byte differs from Σml/dose. */
+/** ratio×10 byte, rounded UP. The machine multiplies it back by the dose: when that is even a little less than the pours (125 ml on 18 g sent as 69 → 124.2)
+ *  it says nothing, never grinds and pours the water over whole beans. Seen here 2026-12-24 and documented by XBRW, which also finds a small overshoot is accepted. */
 export function ratioByte(r: MRecipe): number {
   if (r.tail != null) return r.tail & 0xff;
   const total = r.pours.reduce((a, p) => a + Math.trunc(p.ml), 0), dose = Math.trunc(r.dose ?? 0);
-  return dose ? pyRound(total / dose * 10) & 0xff : 0xa0;
+  return dose ? Math.min(255, Math.ceil(total / dose * 10 - 1e-9)) : 0xa0;
 }
 
 /** [a4, a6, a8, pours] — the four LOAD frames. Never contains commit/start/cancel. */

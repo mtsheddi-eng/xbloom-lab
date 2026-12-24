@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import golden from './golden.json';
-import { buildLoadFrames, buildSessionStart, buildStatusQuery, crc16Kermit, fromHex, toHex, type MRecipe } from './protocol';
+import { ratioByte, buildLoadFrames, buildSessionStart, buildStatusQuery, crc16Kermit, fromHex, toHex, type MRecipe } from './protocol';
 import { parseNotification } from './telemetry';
 import { toMachine } from './map';
 import { planOf, plannedWaterAt, progressOf } from './plan';
@@ -22,7 +22,19 @@ describe('protocol is byte-identical to the original library', () => {
   });
   it('load frames for 60 random recipes', () => {
     expect(golden.recipes.length).toBeGreaterThanOrEqual(40);
-    for (const g of golden.recipes) expect(buildLoadFrames(toProto(g.recipe as unknown as GRecipe)).map(toHex)).toEqual(g.frames);
+    let exact = 0, up = 0;
+    for (const g of golden.recipes) {
+      const r = toProto(g.recipe as unknown as GRecipe), mine = buildLoadFrames(r).map(toHex), tenths = r.pours.reduce((a, p) => a + Math.trunc(p.ml), 0) / Math.trunc(r.dose) * 10;
+      if (tenths > 255) continue;   // blocked before it is ever sent
+      if (Math.ceil(tenths - 1e-9) === (Math.abs(tenths % 1 - .5) < 1e-9 ? 2 * Math.round(tenths / 2) : Math.round(tenths))) { expect(mine).toEqual(g.frames); exact++; continue; }
+      // the one deliberate difference: the original rounds the ratio DOWN here and the machine then never grinds. Only that byte (+1) and its CRC may differ
+      const diff = mine.flatMap((h, i) => { const a = fromHex(h), b = fromHex((g.frames as string[])[i]!); expect(a.length).toBe(b.length); return [...a].map((x, j) => ({ d: x - b[j]!, tail: j >= a.length - 2, same: x === b[j] })).filter(x => !x.same); });
+      expect(diff.filter(x => !x.tail).map(x => x.d)).toEqual([1]); up++;
+    }
+    expect(exact).toBeGreaterThan(5); expect(up).toBeGreaterThan(5);
+  });
+  it('the ratio byte always covers the pours (125 ml on 18 g was sent as 69 → 124.2 and the machine did not grind)', () => {
+    for (const [ml, dose, want] of [[125, 18, 70], [250, 18, 139], [270, 18, 150], [240, 16, 150]] as const) expect(ratioByte({ dose, pours: [{ ml }] } as unknown as MRecipe)).toBe(want);
   });
   it('notifications decode like the original (state, water mg→g, coffee g, noise dropped, CRC ok)', () => {
     for (const n of golden.notifs) {
@@ -118,6 +130,16 @@ describe('session logic (FAKE transport: proves the logic only, not a real conne
     tr.push(notif(0x4b, f32(60000))); tr.push(notif(0x15, f32(12.5)));
     tr.push(notif(0x57, [0x24]));
     expect(done).toHaveLength(1); expect(s.weights).toHaveLength(2); expect(s.water).toBe(60); expect(s.run!.maxWater).toBe(60);
+  });
+  it('«done» after a cancel (0x41 with the water not poured) is a stopped cup, never a finished one', async () => {
+    for (const [water, want] of [[null, 'stopped'], [40, 'stopped'], [190, 'stopped'], [239, 'complete']] as const) {
+      const tr = fake(); let t = 0; const s = new Session(tr as unknown as Transport, () => (t += 100)); const kinds: string[] = [];
+      s.subscribe(e => { if (e.kind === 'complete' || e.kind === 'stopped') kinds.push(e.kind); });
+      void s.loadRecipe(recipe, { timeoutMs: 300 }).catch(() => {});
+      await new Promise(r => setTimeout(r, 5));
+      tr.push(notif(0x57, [0x1f])); tr.push(notif(0x57, [0x3b])); if (water != null) tr.push(notif(0x4b, f32(water * 1000))); tr.push(notif(0x57, [0x41]));
+      expect([water, ...kinds]).toEqual([water, want]);
+    }
   });
   it('settle: ends the brew from real readings (all water out, cup steady) — not before', () => {
     const tr = fake(); let t = 0; const s = new Session(tr as unknown as Transport, () => t); const done: unknown[] = [];

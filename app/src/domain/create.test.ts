@@ -92,9 +92,15 @@ describe('createRecipes', () => {
     const out = run(C.kenya, 'hot');
     expect(out[0].basis).toBe('trial'); expect(out[0].sources).toEqual([]);
   });
+  it('the lab’s own amounts keep a whole-tenth ratio, so the machine and the xBloom app take them', () => {
+    for (const c of Object.values(C)) for (const mode of ['hot', 'iced'] as const) for (const strength of [-1, 0, 1] as const) for (const x of run(c, mode, { strength })) {
+      const w = x.params.pours.reduce((a, p) => a + p.volumeMl, 0); expect(w).toBe(x.params.brewWaterMl);
+      if (!x.existingRecipeId) expect([x.key, c.name, mode, strength, w, (w * 10) % 18, x.derived.join()]).toEqual([x.key, c.name, mode, strength, w, 0, x.derived.join()]);
+    }
+  });
   it('strength is applied once: alternatives carry the pick cup, not a second 7 %', () => {
     const plain = run(C.guji, 'hot'), strong = run(C.guji, 'hot', { strength: 1 });
-    expect(cupMl(strong[0].params)).toBe(Math.round(cupMl(plain[0].params) * 0.93));
+    expect(Math.abs(cupMl(strong[0].params) - cupMl(plain[0].params) * 0.93)).toBeLessThanOrEqual(5.5);   // a few ml to a whole-tenth ratio
     for (const x of strong) expect(cupMl(x.params)).toBe(cupMl(strong[0].params));
   });
 });

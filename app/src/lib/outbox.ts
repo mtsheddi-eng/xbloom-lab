@@ -10,6 +10,9 @@ const write = (uid: string, a: Item[]) => { if (a.length) localStorage.setItem(k
 const put = (uid: string, id: string, p: Partial<Item>) => { const a = read(uid), x = a.find(i => i.id === id); if (x) Object.assign(x, p); else a.push({ id, at: new Date().toISOString(), tries: 0, ...p }); write(uid, a); };
 export const waiting = (uid: string | null) => uid ? read(uid).length : 0;
 
+/** brewed over Bluetooth with the app watching: when its end was never seen, only the person can say it was a cup (it is never counted by itself) */
+export const isLive = (b: { equipment_snapshot?: unknown }) => !!(b.equipment_snapshot as { brewed?: { live?: boolean } } | null)?.brewed?.live;
+
 /** no answer from the server (offline, timed out, gateway down): worth trying again. Anything the server itself refused is not. */
 export function isNetwork(e: unknown): boolean {
   const x = e as { message?: string; code?: string; status?: number } | null;

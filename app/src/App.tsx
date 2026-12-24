@@ -12,6 +12,7 @@ import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
 import { arrivesStill, forgetSteps, installSwipeBack } from './lib/swipeBack';
+import { isLive } from './lib/outbox';
 import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
@@ -52,7 +53,7 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   useEffect(() => {
     const t = Date.now();
     for (const b of d.brews) {
-      if (b.status !== 'pending' || b.created_by !== d.uid || tried.current.has(b.id) || t - new Date(b.created_at).getTime() < RATE_AFTER_MS) continue;
+      if (b.status !== 'pending' || isLive(b) || b.created_by !== d.uid || tried.current.has(b.id) || t - new Date(b.created_at).getTime() < RATE_AFTER_MS) continue;
       tried.current.add(b.id);
       void (async () => { try { const { error } = await supabase.rpc('confirm_brew', { p_session_id: b.id, p_allow_shortfall: true }); if (error) throw error; await d.reload(['brews']); } catch { setTimeout(() => tried.current.delete(b.id), 60000); /* tried again in a minute */ } })();
     }

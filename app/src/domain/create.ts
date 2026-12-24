@@ -8,7 +8,7 @@
 //    IS an existing recipe or a new suggestion built from it.
 //  - Alternatives are other ways of BUILDING the recipe (styles.ts), shown only when they really differ and the coffee
 //    does not argue against them. Fewer is fine; none is fine.
-import { cupMl, iceShareOf, rewater, withIceShare } from './brew';
+import { cupMl, evenWater, iceShareOf, setBrewWater, rewater, withIceShare } from './brew';
 import { arCount, POURS, RECIPES } from '../lib/ar';
 import { STYLES, difference, type StyleId } from './styles';
 import { baseFor, fit, toMode, type BaseInput, type Goal, type RankedRef } from './refEngine';
@@ -98,7 +98,7 @@ const srcOf = (r: RankedRef): Source => r.recipe.shelf
   : { by: r.recipe.source_label || 'وصفاتنا', link: r.recipe.source_url ?? undefined, title: r.recipe.title };
 
 /** The steps every candidate shares, so all of them end with the same amounts and the same strength/taste applied once. */
-function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>[1]['coffee'], derivedOnly = false, dflt?: number) {
+function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>[1]['coffee'], derivedOnly = false, dflt?: number, pick?: RecipeParams, src?: RecipeParams | null) {
   const m = toMode(p, input.mode, input.iceShare ?? dflt);
   const t = tune(m.params, { coffee: tp, strength: input.cupMl != null ? 0 : input.strength, goal: input.goal ?? 'متوازنة', learned: input.learned });
   let q = t.params;
@@ -106,7 +106,10 @@ function finish(p: RecipeParams, input: CreateInput, tp: Parameters<typeof tune>
   if (q.mode === 'iced' && input.iceShare != null) q = withIceShare(q, input.iceShare, true);
   // a recipe the engine built (not a published one) keeps at least 60 % of the hot water after the bloom
   if (derivedOnly && q.pours.length > 1 && q.pours[0].volumeMl > q.brewWaterMl * 0.4) q = { ...q, pours: rewater(q.pours, q.brewWaterMl) };
-  const out = fit(q);
+  let out = fit(q);
+  // amounts the lab chose itself (never a typed cup, never a recipe kept as it was written); the other candidates take the pick's exact water and ice
+  const w = pick ? pick.brewWaterMl : input.cupMl == null && !(src && src.doseG === out.doseG && src.brewWaterMl === out.brewWaterMl) ? evenWater(out.brewWaterMl, out.doseG) : out.brewWaterMl;
+  if (w !== out.brewWaterMl && Math.abs(w - out.brewWaterMl) <= 5) out = fit({ ...out, brewWaterMl: w, ...(pick ? { iceG: pick.iceG } : {}), pours: setBrewWater(out.pours, w, true) });
   const modeNote = m.note ? (out.mode === 'iced' ? `بارد: \u200E${out.brewWaterMl} ml ماء حار فوق \u200E${out.iceG} g ثلج، ترطيب البن كما هو، وطحن أنعم من الحار` : 'حار: الثلج صار ماء تحضير بنفس قوة الكوب، وطحن أخشن') : undefined;
   return { params: out, modeNote, notes: t.notes };
 }
@@ -118,7 +121,7 @@ export function createRecipes(input: CreateInput): Creation[] {
   const b = loved ? baseFor({ ...input, base: { id: loved.recipe.id, title: loved.recipe.title, params: loved.recipe.params! } }) : probe;
   const top: RankedRef | undefined = loved ?? b.used[0];
 
-  const lab = finish(b.params, input, b.tp, false, b.iceShare);
+  const lab = finish(b.params, input, b.tp, false, b.iceShare, undefined, top?.recipe.params);
   // every other candidate gets exactly the pick's amounts: the person's cup (or the pick's, strength already inside) and ice split
   const same: CreateInput = { ...input, cupMl: input.cupMl ?? cupMl(lab.params), iceShare: input.iceShare ?? (lab.params.mode === 'iced' ? iceShareOf(lab.params) : undefined) };
   const orig = top?.recipe.params ? fit(top.recipe.params) : null;
@@ -151,7 +154,7 @@ export function createRecipes(input: CreateInput): Creation[] {
     const sameIds = new Set(b.ranked.filter(r => r.level === 'same').map(r => r.recipe.coffee_id));
     const sim = baseFor({ ...input, base: undefined, recipes: input.recipes.filter(r => !sameIds.has(r.coffee_id)) });
     if (sim.basis !== 'general') {
-      const done = finish(sim.params, same, b.tp, true);
+      const done = finish(sim.params, same, b.tp, true, undefined, lab.params);
       const ct = contrast(done.params, lab.params);
       if (!hasErrors(validate(done.params)) && out.every(o => difference(o.params, done.params) >= 2) && ct.points.length >= 2 && !stacked(ct) && Math.abs(done.params.grindSize - lab.params.grindSize) <= 4) out.push({   // a grind far from the pick is sources disagreeing, not a method
         contrast: ct,
@@ -179,7 +182,7 @@ export function createRecipes(input: CreateInput): Creation[] {
     const mT = (p: RecipeParams) => Math.round(p.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, p.pours.reduce((a, x) => a + x.volumeMl, 0)));
     const dT = mT(built) - mT(anchor);
     const calib = `مقارنة بوصفة جهازنا: الطحنة ${dG ? `${dG > 0 ? 'أخشن' : 'أنعم'} ${Math.abs(dG)}` : 'كما هو'}، الحرارة ${dT ? `${dT > 0 ? '+' : '−'}${Math.abs(dT)}` : 'كما هي'}`;
-    const done = finish(built, same, b.tp, true);
+    const done = finish(built, same, b.tp, true, undefined, lab.params);
     if (hasErrors(validate(done.params))) continue;
     if (out.some(o => difference(o.params, done.params) < 2)) continue;   // not really a different approach
     const ct = contrast(done.params, lab.params);

@@ -106,7 +106,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
         if (stopped.current) drop('وقّفت التحضير قبل ما يخلص، فما حسبناه.');
         else setAsk('idle');   // stopped on the machine itself, or we missed the end while the link was down
       }
-      if (ev.kind === 'complete' && !confirmed.current) finish();
+      if (ev.kind === 'complete' && !confirmed.current) { if (stopped.current) setAsk('idle'); else finish(); }   // stopped, yet all the water was out: only the person knows
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);

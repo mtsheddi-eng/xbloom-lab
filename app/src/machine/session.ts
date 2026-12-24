@@ -74,7 +74,9 @@ export class Session {
     if (r && !r.done) {
       if (n === 'brewing' && r.brewingT == null) r.brewingT = t;
       if (n && TERMINAL.has(n) && r.brewingT != null) {   // completion = the machine's own «ready» after REAL brewing
-        this.finish(r, t); this.emit({ kind: 'complete', t, run: r });
+        // «done» is also what it says after a cancel: with the recipe's water not poured, this cup was stopped, not finished
+        const cut = r.kind === 'brew' && !r.gap && r.targetMl != null && (this.water == null || this.waterAt < r.brewingT || this.water < r.targetMl * .85);
+        this.finish(r, t); this.emit({ kind: cut ? 'stopped' : 'complete', t, run: r });
       } else if (n === 'idle' && r.brewingT != null) {   // back to «ready» without saying «done»: all the water out = a finished cup, else it was stopped
         const whole = r.targetMl != null && this.water != null && this.waterAt >= r.brewingT && this.water >= r.targetMl - 2;
         this.finish(r, t); this.emit({ kind: whole ? 'complete' : 'stopped', t, run: r });

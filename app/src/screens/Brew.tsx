@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Brew, type Recipe, type Version } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { endBrew, logBrew, waiting } from '../lib/outbox';
+import { endBrew, isLive, logBrew, waiting } from '../lib/outbox';
 import { getSession, machine, useMachine } from '../machine/store';
 import { ratingsByUser, rootId } from '../lib/insights';
 import { arError } from '../lib/errors';
@@ -87,12 +87,12 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   useEffect(() => { setSyncErr(null); }, [sig]);
 
   /** logs this cup (one id per cup: a retry, a double tap or the direct path can never log it twice). Without internet it waits on the phone. */
-  const log = async () => {
+  const log = async (live = false) => {   // live: over Bluetooth, the app sees how it ends
     const eq = d.equipment.find(e => e.is_default) ?? null;
     const sent = await logBrew(d.uid!, {
       id: brewId.current, household_id: recipe.household_id, recipe_id: recipe.id, recipe_version_id: version.id, dose_g: P.doseG,
       // the full settings this cup really used (mode, amounts, pours), so the cup and its rating stay true even if the recipe changes
-      equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P } },
+      equipment_snapshot: { ...(eq ?? {}), brewed: { mode: P.mode, doseG: P.doseG, brewWaterMl: P.brewWaterMl, iceG: P.iceG, grindSize: P.grindSize, derived: scaled, params: P, ...(live ? { live: true } : {}) } },
     });
     if (sent === 'saved') await d.reload(['brews']);
     return sent;
@@ -109,7 +109,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   };
 
   // direct (Bluetooth) path: the cup is logged when the machine really starts pouring, and confirmed when it says «done»
-  const directLog = async () => { try { await log(); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
+  const directLog = async () => { try { await log(true); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
   const directDiscard = async () => { try { await endBrew(d.uid!, brewId.current, 'cancel'); await d.reload(['brews']); } catch { toast('ما قدرنا نلغي الكوب. الغه من الرئيسية تحت «حضّرت؟».', 'err'); } };
   const directConfirm = async (): Promise<ConfirmResult> => { try { const r = await endBrew(d.uid!, brewId.current, 'confirm'); if (r === 'saved') await d.reload(['brews']); return r; } catch { return 'error'; } };
 
@@ -203,7 +203,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   return <div className="ht">
     <span className="ht-ic" style={{ background: '#F1ECE3', color: '#8C6A2A' }}><I.Clock size={22} /></span>
     <div className="grow" style={{ minWidth: 0 }}><b>حضّرت؟</b>
-      <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi> · ينحسب لحاله بعد {left} د</small></div>
+      <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi>{isLive(brew) ? '' : ` · ينحسب لحاله بعد ${left} د`}</small></div>
     <button className="ht-btn" disabled={busy} onClick={cancel}>لا</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>إيه</button>
   </div>;
 }

@@ -144,3 +144,9 @@ export function steps(p: RecipeParams): string[] {
   if (p.mode === 'iced') out.push('حرّك الكوب لين يذوب أغلب الثلج، وصبّها على ثلج جديد');
   return out;
 }
+
+/** water whose ratio to the beans is a whole tenth (18 g → 126 ml, not 125): the machine and the xBloom app both work in tenths. Only a few ml are moved, else it is left */
+export function evenWater(waterMl: number, doseG: number): number {
+  for (let d = 0; d <= 5; d++) for (const w of [waterMl + d, waterMl - d]) if ((w * 10) % doseG === 0) return w;
+  return waterMl;
+}
