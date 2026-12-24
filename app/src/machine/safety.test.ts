@@ -23,7 +23,7 @@ describe('a job that was left', () => {
     await vi.advanceTimersByTimeAsync(700); ctl.abort(); await vi.advanceTimersByTimeAsync(20000);
     expect(await p).toBe(ABORTED); expect(r.w).toEqual([0xa4, 0x56]);
   });
-  it('aborted between commit and the second start frame: the second one is not sent', async () => {
+  it('aborted while waiting for the start: reported as aborted, nothing more is sent', async () => {
     const r = rig(), ctl = new AbortController(); r.push(st(0x1f));
     const p = r.s.startBrew({ signal: ctl.signal }).catch(e => (e as Error).message); await vi.advanceTimersByTimeAsync(500); ctl.abort(); await vi.advanceTimersByTimeAsync(20000);
     expect(await p).toBe(ABORTED); expect(r.w).toEqual([0x42]);

@@ -8,7 +8,7 @@ export function classifyState(state: number | null): DeviceStatus {
   switch (state) {
     case 0x01: return { group: 'ready', ar: 'جاهز', canLoad: true, state };
     case 0x1f: return { group: 'armed', ar: 'استلم الوصفة', canLoad: true, state };
-    case 0x1d: case 0x1e: case 0x22: case 0x10: case 0x23: case 0x3b:
+    case 0x1d: case 0x1e: case 0x20: case 0x22: case 0x10: case 0x23: case 0x3b:
       return { group: 'busy', ar: state === 0x1e ? 'ينتظر التأكيد' : state === 0x1d ? 'يستقبل الوصفة' : state === 0x22 ? 'يطحن' : 'يحضّر', hint: 'الجهاز شغّال، انتظر لين يخلص.', canLoad: false, state };
     case 0x43: case 0x25:
       return { group: 'busy', ar: 'يحفظ مقابض A/B/C', hint: 'تطبيق xBloom يحفظ على الجهاز. انتظر لين يخلص.', canLoad: false, state };

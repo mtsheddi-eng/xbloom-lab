@@ -23,7 +23,7 @@ function follow() {
   off = s.subscribe(ev => {
     if (s.run?.kind !== 'rinse') return;
     if (ev.kind === 'state' && s.run.brewingT != null && !s.run.done && (job.phase === 'wait' || job.phase === 'fail' || job.phase === 'sending')) { clearTimeout(timer as unknown as ReturnType<typeof setTimeout>); machine.setBusyBrew(true); set({ phase: 'running', msg: null }); }
-    if (ev.kind === 'state' && job.phase === 'running' && !s.run.done) set({ msg: ev.e.stateName === 'no_water' ? 'خلص الماء. عبّ الخزان والجهاز يكمل.' : null });
+    if (ev.kind === 'state' && job.phase === 'running' && !s.run.done) set({ msg: ev.e.stateName === 'no_water' ? 'خلص الماء. عبّ الخزان والجهاز يكمل.' : ev.e.stateName === 'armed' ? 'الجهاز موقّف مؤقت. اضغط المثلث على الجهاز عشان يكمل.' : null });
     if (ev.kind === 'state' && ev.e.stateName === 'idle' && job.phase === 'wait' && ctl?.signal.aborted && s.run.brewingT == null) { end('stopped', 'انلغى قبل ما ينزل الماء.'); return; }
     if (ev.kind === 'complete') { end('done'); try { navigator.vibrate?.(150); } catch { /* not supported */ } }
     if (ev.kind === 'stopped') end('stopped');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCancel, buildCommit, buildLoadFrames, buildStart, crc16Kermit, toHex } from './protocol';
+import { buildCancel, buildCommit, buildLoadFrames, crc16Kermit, toHex } from './protocol';
 import { Session } from './session';
 import { classifyState, sendBlock } from './status';
 import { scaleView } from './scale';
@@ -11,7 +11,6 @@ import type { Transport } from './transport';
 describe('brew-control frames', () => {
   it('match the original library byte for byte', () => {
     expect(toHex(buildCommit())).toBe('580101421f0c000000017fcf');
-    expect(toHex(buildStart())).toBe('580101469e0c0000000180a1');
     expect(toHex(buildCancel())).toBe('580101479e0c00000001553e');
   });
   it('are only ever produced by their own builders: load frames never carry them', () => {
@@ -30,36 +29,44 @@ function rig(afterCommit?: number, afterStart?: number) {
     write: async (b: Uint8Array) => { written.push(b); if (b[3] === 0x42 && afterCommit != null) setTimeout(() => cb(notif(0x57, [afterCommit])), 20); if (b[3] === 0x46 && afterStart != null) setTimeout(() => cb(notif(0x57, [afterStart])), 20); } };
   return tr;
 }
-const armed = () => { const tr = rig(); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f])); return { tr, s }; };
 const ops = (tr: { written: Uint8Array[] }) => tr.written.map(f => f[3]);
 
 describe('startBrew (FAKE transport: proves the logic only)', () => {
   it('refuses when nothing was armed by this session — writes nothing', async () => {
     const tr = rig(); const s = new Session(tr as unknown as Transport);
-    expect(await s.startBrew({ settleMs: 100, nudgeMs: 100 })).toMatchObject({ started: false, reason: 'not_armed' });
+    expect(await s.startBrew({ settleMs: 100 })).toMatchObject({ started: false, reason: 'not_armed' });
     tr.push(notif(0x57, [0x01]));
-    expect(await s.startBrew({ settleMs: 100, nudgeMs: 100 })).toMatchObject({ started: false, reason: 'not_armed' });
+    expect(await s.startBrew({ settleMs: 100 })).toMatchObject({ started: false, reason: 'not_armed' });
     expect(tr.written).toHaveLength(0);
   });
   it('commit only, when the machine proceeds by itself (0x46 into a running brew would abort it)', async () => {
     const tr = rig(0x22); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
-    expect(await s.startBrew({ settleMs: 1500, nudgeMs: 300 })).toEqual({ started: true, sentStart: false });
+    expect(await s.startBrew({ settleMs: 1500 })).toEqual({ started: true });
     expect(ops(tr)).toEqual([0x42]);
   });
-  it('commit, then 0x46 only if it stalls in awaiting-confirm', async () => {
-    const tr = rig(0x1e, 0x3b); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
-    expect(await s.startBrew({ settleMs: 300, nudgeMs: 1500 })).toEqual({ started: true, sentStart: true });
-    expect(ops(tr)).toEqual([0x42, 0x46]);
+  it('a stalled or silent machine never gets 0x46: that is its pause', async () => {
+    for (const after of [0x1e, undefined]) {
+      const tr = rig(after); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
+      expect(await s.startBrew({ settleMs: 300 })).toEqual({ started: false, reason: 'unconfirmed' });
+      expect(ops(tr)).toEqual([0x42]);
+    }
+  });
+  it('a state hidden behind a water reading in the same packet is still seen', async () => {
+    const tr = rig(); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
+    setTimeout(() => tr.push(Uint8Array.from([...notif(0x4b, f32(0)), ...notif(0x57, [0x22])])), 50);
+    expect(await s.startBrew({ settleMs: 1000 })).toEqual({ started: true }); expect(s.lastState).toBe(0x22);
+  });
+  it('paused in the middle (0x1f) and resumed: still the same cup, finished once', () => {
+    const tr = rig(); const s = new Session(tr as unknown as Transport); const kinds: string[] = [];
+    s.subscribe(e => { if (e.kind === 'complete' || e.kind === 'stopped') kinds.push(e.kind); });
+    for (const x of [0x1f, 0x22, 0x3b]) tr.push(notif(0x57, [x])); const run = s.run;
+    for (const x of [0x1f, 0x23, 0x24]) tr.push(notif(0x57, [x]));
+    expect(s.run).toBe(run); expect(kinds).toEqual(['complete']);
   });
   it('machine refuses (no water): reported, and cancelled back to idle like the original CLI', async () => {
     const tr = rig(0x0c); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
-    expect(await s.startBrew({ settleMs: 1500, nudgeMs: 300 })).toMatchObject({ started: false, reason: 'no_water' });
+    expect(await s.startBrew({ settleMs: 1500 })).toMatchObject({ started: false, reason: 'no_water' });
     expect(ops(tr)).toEqual([0x42, 0x47]);
-  });
-  it('silent machine: both frames sent, reported as unconfirmed (never as started)', async () => {
-    const { tr, s } = armed();
-    expect(await s.startBrew({ settleMs: 200, nudgeMs: 200 })).toEqual({ started: false, reason: 'unconfirmed', sentStart: true });
-    expect(ops(tr)).toEqual([0x42, 0x46]);
   });
   it('cannot start twice once brewing began', async () => {
     const tr = rig(0x3b); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
@@ -137,8 +144,8 @@ describe('filter rinse = a normal recipe with the grinder off', () => {
 describe('start is never repeated, and a run knows whether it is a rinse', () => {
   it('a second startBrew after the first was sent does nothing (slow answer, double tap, reconnect)', async () => {
     const tr = rig(); const s = new Session(tr as unknown as Transport); tr.push(notif(0x57, [0x1f]));
-    await s.startBrew({ settleMs: 100, nudgeMs: 100 }); const n = tr.written.length;
-    expect(await s.startBrew({ settleMs: 100, nudgeMs: 100 })).toMatchObject({ started: false, reason: 'already_sent' });
+    await s.startBrew({ settleMs: 100 }); const n = tr.written.length;
+    expect(await s.startBrew({ settleMs: 100 })).toMatchObject({ started: false, reason: 'already_sent' });
     expect(tr.written).toHaveLength(n);
   });
   it('after a refusal (no water) the start may be retried', async () => {
@@ -162,7 +169,7 @@ describe('start is never repeated, and a run knows whether it is a rinse', () =>
     expect(res).toMatchObject({ armed: false, reason: 'loaded_unconfirmed' });
     expect(ops(tr)).not.toContain(0x42);
     s.forceArm('brew');
-    const r = await s.startBrew({ settleMs: 100, nudgeMs: 100 });
+    const r = await s.startBrew({ settleMs: 100 });
     expect(ops(tr)).toContain(0x42);
     expect(r.started === true || r.reason === 'unconfirmed').toBe(true);
   }, 15000);
@@ -172,7 +179,7 @@ describe('start is never repeated, and a run knows whether it is a rinse', () =>
     tr.push(notif(0x57, [0x41]));
     expect(await s.loadRecipe(rinseRecipe(), { kind: 'rinse', timeoutMs: 8000 })).toMatchObject({ armed: false, reason: 'loaded_unconfirmed' });
     s.forceArm('rinse');
-    await s.startBrew({ settleMs: 100, nudgeMs: 100 });
+    await s.startBrew({ settleMs: 100 });
     expect(ops(tr)).toContain(0x42);
     for (const x of [0x22, 0x3b, 0x41]) tr.push(notif(0x57, [x]));
     expect(kinds).toEqual(['rinse']);

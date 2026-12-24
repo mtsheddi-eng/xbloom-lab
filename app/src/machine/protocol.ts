@@ -92,7 +92,6 @@ export function buildLoadFrames(r: MRecipe): Uint8Array[] {
 }
 // Brew control — byte-exact vs the original library's captures. ⚠️ commit/start dispense hot water: call only from an explicit user confirmation.
 export const buildCommit = () => xbloomFrame(0x42, LOAD_SEQ, Uint8Array.of(1));
-export const buildStart = () => xbloomFrame(0x46, 0x9e, Uint8Array.of(1));
 export const buildCancel = () => xbloomFrame(0x47, 0x9e, Uint8Array.of(1));
 export const buildSessionStart = () => xbloomFrame(0xa4, LOAD_SEQ, buildA4());
 export const buildStatusQuery = () => xbloomFrame(0x56, LOAD_SEQ, Uint8Array.of(1));

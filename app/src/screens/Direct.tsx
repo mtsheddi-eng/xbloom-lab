@@ -98,7 +98,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
         logged.current = true; setPhase('live');
         void log().then(ok => { if (!ok) logged.current = false; });
       }
-      if (ev.kind === 'state' && s.run?.brewingT != null && !s.run.done) setNote(ev.e.stateName === 'no_water' ? 'خلص الماء. عبّ الخزان والجهاز يكمل.' : null);
+      if (ev.kind === 'state' && s.run?.brewingT != null && !s.run.done) setNote(ev.e.stateName === 'no_water' ? 'خلص الماء. عبّ الخزان والجهاز يكمل.' : ev.e.stateName === 'armed' ? 'الجهاز موقّف مؤقت. اضغط المثلث على الجهاز عشان يكمل.' : null);
       if (ev.kind === 'state' && ev.e.stateName === 'idle' && s.run?.brewingT == null && !confirmed.current && (stopped.current || (phase === 'armed' && !s.run?.forced))) {
         drop(stopped.current ? 'وقّفت التحضير قبل ما يبدأ، وما سجّلنا شي.' : 'انلغى من الجهاز قبل ما يبدأ، وما سجّلنا شي.');
       }
@@ -264,6 +264,6 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={() => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={phase === 'live' ? undefined : () => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }

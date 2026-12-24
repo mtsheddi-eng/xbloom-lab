@@ -1,8 +1,8 @@
 // Transport-agnostic machine session: open, ask for info, load a recipe, collect REAL telemetry. No DOM, no Bluetooth API.
 // Ported from the tested ble-test page. Loading only arms the machine. startBrew()/cancelBrew() exist but are gated on an armed recipe THIS session loaded,
 // and the UI calls them only after an explicit confirmation.
-import { buildCancel, buildCommit, buildLoadFrames, buildSessionStart, buildStart, buildStatusQuery, toHex, type MRecipe } from './protocol';
-import { asciiRuns, parseNotification, TERMINAL, type Notif } from './telemetry';
+import { buildCancel, buildCommit, buildLoadFrames, buildSessionStart, buildStatusQuery, toHex, type MRecipe } from './protocol';
+import { asciiRuns, parseNotification, splitFrames, TERMINAL, type Notif } from './telemetry';
 import type { Transport } from './transport';
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -14,7 +14,7 @@ export type SessionEvent =
   | { kind: 'disconnected' } | { kind: 'junk'; t: number; hex: string } | { kind: 'complete'; t: number; run: Run }
   | { kind: 'stopped'; t: number; run: Run }   // the machine went back to «ready» before the recipe's water was out
   | { kind: 'state' | 'water' | 'coffee' | 'ack' | 'other'; t: number; e: Notif };
-export interface StartResult { started: boolean; reason?: 'not_armed' | 'already_sent' | 'no_water' | 'no_beans' | 'unconfirmed'; sentStart: boolean }
+export interface StartResult { started: boolean; reason?: 'not_armed' | 'already_sent' | 'no_water' | 'no_beans' | 'unconfirmed' }
 /** a job the person walked away from: nothing more may be written for it */
 export const ABORTED = 'aborted';
 const live = (sig?: AbortSignal) => { if (sig?.aborted) throw new Error(ABORTED); };
@@ -44,7 +44,8 @@ export class Session {
   private emit(e: SessionEvent) { for (const l of this.listeners) l(e); }
   nowT() { return this.now() - this.t0; }
 
-  private on(data: Uint8Array) {
+  private on(packet: Uint8Array) { for (const f of splitFrames(packet)) this.onFrame(f); }
+  private onFrame(data: Uint8Array) {
     const t = this.nowT(), e = parseNotification(data), hex = toHex(data);
     if (this.frames.length < MAX_FRAMES) this.frames.push({ t, hex });
     if (!e) { this.emit({ kind: 'junk', t, hex }); return; }
@@ -69,6 +70,8 @@ export class Session {
   private track(e: Notif, t: number) {
     const n = e.stateName, had = this.run;
     // a start already sent for this recipe stays sent, even when the machine says «armed» late: a second start would stop a running cup
+    // «armed» in the middle of a cup is a pause, not a new recipe: the same cup goes on (a real re-load makes its own run in loadRecipe)
+    if (n === 'armed' && had && !had.done && had.brewingT != null) return;
     if ((n === 'armed' || n === 'loading') && !(had && !had.done && had.startSent && had.brewingT == null)) this.run = this.newRun(this.runKind, t);
     const r = this.run;
     if (r && !r.done) {
@@ -120,39 +123,36 @@ export class Session {
   }
 
   /**
-   * Start the brew the machine has armed (commit 0x42, then 0x46 only if it stalls in awaiting-confirm — exactly the original library's logic;
-   * sending 0x46 into a running brew aborts it). ⚠️ Dispenses hot water: call ONLY after the person confirmed in the UI.
+   * Start the brew the machine has armed: commit (0x42), and nothing else. ⚠️ Dispenses hot water: call ONLY after the person confirmed in the UI.
+   * 0x46 is never sent: it used to follow a slow answer as «start», but it is the machine's PAUSE (XBRW, settled on hardware 2026-10-08), so it could freeze a running cup.
    * Refuses unless the machine reported «armed» for a recipe this session loaded and no brewing has begun.
    */
-  async startBrew({ settleMs = 8000, nudgeMs = 5000, signal }: { settleMs?: number; nudgeMs?: number; signal?: AbortSignal } = {}): Promise<StartResult> {
+  async startBrew({ settleMs = 13000, signal }: { settleMs?: number; signal?: AbortSignal } = {}): Promise<StartResult> {
     const r = this.run;
-    if (!r || r.done || r.brewingT != null || (this.lastState !== 0x1f && !r.forced)) return { started: false, reason: 'not_armed', sentStart: false };
-    if (r.startSent) return { started: false, reason: 'already_sent', sentStart: false };   // a slow answer or a dropped link never re-sends the start
+    if (!r || r.done || r.brewingT != null || (this.lastState !== 0x1f && !r.forced)) return { started: false, reason: 'not_armed' };
+    if (r.startSent) return { started: false, reason: 'already_sent' };   // a slow answer or a dropped link never re-sends the start
     r.startSent = true;
     const from = this.states.length;
     const acted = () => this.states.slice(from).find(s => ['starting', 'brewing', 'no_water', 'no_beans'].includes(s.name));
-    const outcome = (sentStart: boolean): StartResult | null => {
+    const outcome = (): StartResult | null => {
       const a = acted(); if (!a) return null;
-      return a.name === 'no_water' || a.name === 'no_beans' ? { started: false, reason: a.name, sentStart } : { started: true, sentStart };
+      return a.name === 'no_water' || a.name === 'no_beans' ? { started: false, reason: a.name } : { started: true };
     };
     // the machine checks water/beans right after commit; if it refused, cancel back to idle (what the original library's CLI does)
     const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') { r.startSent = false; r.forced = false; await this.t.write(buildCancel()); } return o; };   // refused: whatever comes next starts with a fresh load
     live(signal);
     await this.t.write(buildCommit());
-    let t0 = this.now();
-    while (this.now() - t0 < settleMs) { const o = outcome(false); if (o) return done(o); await sleep(150); }
+    const t0 = this.now();
+    while (this.now() - t0 < settleMs) { const o = outcome(); if (o) return done(o); await sleep(150); }
     live(signal);
-    await this.t.write(buildStart());     // it stalled in awaiting-confirm (the vendor app's own sequence)
-    t0 = this.now();
-    while (this.now() - t0 < nudgeMs) { const o = outcome(true); if (o) return done(o); await sleep(150); }
-    return { started: false, reason: 'unconfirmed', sentStart: true };   // sent; the live screen follows the machine's real states
+    return { started: false, reason: 'unconfirmed' };   // sent; the live screen follows the machine's real states
   }
   /** The recipe was sent while the machine still showed «finished»: treat it as loaded, so the start command (the same sequence as always) can follow. */
   forceArm(kind: RunKind = 'brew') { this.runKind = kind; this.run = this.newRun(kind, this.nowT(), { forced: true }); }
   /** Abort an armed/running brew (0x47). Only while a brew of ours is armed or running. */
   async cancelBrew(): Promise<boolean> {
     const r = this.run;
-    if (!r || r.done || ![0x1f, 0x1e, 0x22, 0x10, 0x23, 0x3b, 0x0c, 0x0f].includes(this.lastState ?? -1)) return false;
+    if (!r || r.done || ![0x1f, 0x1e, 0x20, 0x22, 0x10, 0x23, 0x3b, 0x0c, 0x0f].includes(this.lastState ?? -1)) return false;
     await this.t.write(buildCancel()); return true;
   }
 
