@@ -1730,4 +1730,5 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .sd-c::before { content: ""; position: absolute; left: 50%; top: 40px; width: 128px; height: 84px; margin-left: -64px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,253,248,.9), rgba(255,253,248,.72) 55%, rgba(255,253,248,0)); } .sd.i .sd-c::before { background: radial-gradient(closest-side, rgba(244,249,253,.92), rgba(244,249,253,.72) 55%, rgba(244,249,253,0)); } .sd-c > * { position: relative; }
 .wz-bars-r.wz-nums i.d { color: #36402A; }
 .pc-rows bdi, .pc-rows b { white-space: nowrap; }
-@media (max-width: 345px) { .fm-row { gap: 5px; } .fm-row .chip { padding-inline: 9px; font-size: 13px; gap: 4px; } .pc-rows b { font-size: 14px; } .wy-ch { gap: 3px; } .wy-ch button { font-size: 12px; } }
+.fm-row { flex-wrap: wrap; } @media (max-width: 374px) { .fm-row { gap: 5px; } .fm-row .chip { padding-inline: 9px; font-size: 13px; gap: 4px; } }
+@media (max-width: 345px) { .pc-rows b { font-size: 14px; } .wy-ch { gap: 3px; } .wy-ch button { font-size: 12px; } }
