@@ -40,10 +40,10 @@ export function getSession(): Session {
 }
 const msg = (e: unknown) => {
   const m = String((e as Error)?.message ?? e);
-  if (/cancel|chooser|user/i.test(m)) return 'أُلغي الاختيار';
-  if (/no-silent/.test(m)) return 'تعذّر الاتصال التلقائي';
-  if (/timeout|انتهت/i.test(m)) return 'الجهاز لم يستجب. تأكد أنه مشغّل وقريب، وأن تطبيق xBloom مفصول.';
-  return 'تعذّر الاتصال: ' + m.slice(0, 120);
+  if (/cancel|chooser|user/i.test(m)) return 'ما اخترت جهاز';
+  if (/no-silent/.test(m)) return 'ما قدرنا نتصل لحالنا';
+  if (/timeout|انتهت/i.test(m)) return 'الجهاز ما رد. تأكد إنه شغّال وقريب، وقفّل تطبيق xBloom.';
+  return 'ما قدرنا نتصل بالجهاز. طفّه وشغّله وجرّب مرة ثانية.';
 };
 
 export const machine = {
@@ -53,7 +53,7 @@ export const machine = {
   busy: () => busyBrew,
   /** silent=true: only reuse a device the browser remembers (no picker). A tap is needed otherwise. */
   async connect(silent = false) {
-    if (!snap.supported) { set({ error: 'هذا المتصفح لا يدعم البلوتوث. افتح التطبيق في Bluefy.' }); return false; }
+    if (!snap.supported) { set({ error: 'هذا المتصفح ما يدعم البلوتوث. افتح التطبيق من Portal أو Bluefy.' }); return false; }
     meant = false; const s = getSession(); set({ status: 'connecting', error: null });
     try {
       await transport!.connect({ silent, knownId: snap.remembered?.id });

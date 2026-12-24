@@ -5,14 +5,14 @@ import type { XConnection, XJob, XMapping } from './xbloom';
 import { clearPhotoCache, syncPhotoCache } from './photos';
 import { flush, waiting } from './outbox';
 import { forgetTrail } from './swipeBack';
-import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Lot, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
+import { supabase, type Brew, type Coffee, type Equipment, type Favorite, type Household, type Member, type Profile, type Recipe, type Tasting, type Version } from './supabase';
 
 /** Per person. `doseG`/`brewWaterMl` = my hot defaults; `iced` = my own iced defaults (grams, whole cup hot water + ice, ice share). */
-export interface Prefs { city?: string; doneSound?: boolean; trackStock?: boolean; rinse?: { ml: number; tempC: number; pattern: 'spiral' | 'ring' | 'center' }; doseG: number; brewWaterMl: number; ratio: number; mode: 'hot' | 'iced'; mugMl?: number; useServer?: boolean; goal?: string; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
+export interface Prefs { city?: string; doneSound?: boolean; rinse?: { ml: number; tempC: number; pattern: 'spiral' | 'ring' | 'center' }; doseG: number; brewWaterMl: number; mode: 'hot' | 'iced'; iced?: { doseG: number; cupMl: number; iceShare: number }; learnReset?: Record<string, string>; lastBrew?: Record<string, BrewMemo> }
 /** My last brew of one coffee: the base recipe + my choices (never the result, so tuning is never applied twice). */
 export interface BrewMemo { base: { kind: 'ours'; id: string } | { kind: 'ref' } | { kind: 'pasted'; p: unknown }; mode: 'hot' | 'iced'; doseG: number | null; cupMl: number | null; iceShare: number | null; strength: -1 | 0 | 1; goal: string; resultId: string; at: string; overrides?: unknown; iceFill?: number }
 export const DEFAULT_ICED = { doseG: 18, cupMl: 288, iceShare: 0.4 };
-export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, ratio: 16, mode: 'hot', mugMl: 380, useServer: true, iced: DEFAULT_ICED };
+export const DEFAULT_PREFS: Prefs = { doseG: 18, brewWaterMl: 288, mode: 'hot', iced: DEFAULT_ICED };
 /** My default amount for a mode: grams, and the water (hot) or whole cup (iced). */
 export const prefFor = (p: Prefs, mode: 'hot' | 'iced') => mode === 'iced'
   ? { doseG: p.iced?.doseG ?? DEFAULT_ICED.doseG, cupMl: p.iced?.cupMl ?? DEFAULT_ICED.cupMl, iceShare: p.iced?.iceShare ?? DEFAULT_ICED.iceShare }
@@ -20,15 +20,15 @@ export const prefFor = (p: Prefs, mode: 'hot' | 'iced') => mode === 'iced'
 
 export interface Data {
   household: Household | null; members: Member[]; profiles: Profile[]; equipment: Equipment[];
-  coffees: Coffee[]; lots: Lot[]; recipes: Recipe[]; versions: Version[]; favorites: Favorite[]; brews: Brew[]; tastings: Tasting[];
+  coffees: Coffee[]; recipes: Recipe[]; versions: Version[]; favorites: Favorite[]; brews: Brew[]; tastings: Tasting[];
   xbloomConnections: XConnection[]; xbloomMappings: XMapping[]; xbloomJobs: XJob[];
 }
-const EMPTY: Data = { household: null, members: [], profiles: [], equipment: [], coffees: [], lots: [], recipes: [], versions: [], favorites: [], brews: [], tastings: [], xbloomConnections: [], xbloomMappings: [], xbloomJobs: [] };
+const EMPTY: Data = { household: null, members: [], profiles: [], equipment: [], coffees: [], recipes: [], versions: [], favorites: [], brews: [], tastings: [], xbloomConnections: [], xbloomMappings: [], xbloomJobs: [] };
 
 type TableKey = Exclude<keyof Data, 'household'>;
 const TABLES: Record<TableKey, { table: string; order?: string; limit?: number }> = {
   members: { table: 'household_members' }, profiles: { table: 'profiles' }, equipment: { table: 'equipment_profiles' },
-  coffees: { table: 'coffees', order: 'created_at' }, lots: { table: 'coffee_lots', order: 'created_at' },
+  coffees: { table: 'coffees', order: 'created_at' },
   recipes: { table: 'recipes', order: 'updated_at' }, versions: { table: 'recipe_versions', order: 'created_at' },
   favorites: { table: 'favorites' }, brews: { table: 'brew_sessions', order: 'created_at', limit: 300 },
   tastings: { table: 'tastings', order: 'created_at', limit: 600 },
@@ -36,7 +36,7 @@ const TABLES: Record<TableKey, { table: string; order?: string; limit?: number }
   xbloomJobs: { table: 'sync_jobs', order: 'updated_at', limit: 200 },
 };
 const REALTIME: Record<string, TableKey> = {
-  coffees: 'coffees', coffee_lots: 'lots', recipes: 'recipes', recipe_versions: 'versions', brew_sessions: 'brews',
+  coffees: 'coffees', recipes: 'recipes', recipe_versions: 'versions', brew_sessions: 'brews',
   tastings: 'tastings', favorites: 'favorites', household_members: 'members',
   xbloom_connections: 'xbloomConnections', external_recipe_mappings: 'xbloomMappings', sync_jobs: 'xbloomJobs',
 };
@@ -144,7 +144,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const c = localStorage.getItem(cacheKey(uid));
       if (c) { setData({ ...EMPTY, ...JSON.parse(c) }); setFromCache(true); }
-      const p = localStorage.getItem(prefsKey(uid)); if (p) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(p) });
+      const p = localStorage.getItem(prefsKey(uid)); if (p) { setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(p) }); setPrefsLoaded(true); }
     } catch { /* ignore */ }
     reload();
   }, [uid, reload]);

@@ -109,9 +109,9 @@ export function icedWarnings(p: RecipeParams): string[] {
   if (p.mode !== 'iced') return [];
   const out: string[] = [];
   const br = p.doseG > 0 ? p.brewWaterMl / p.doseG : 0;
-  if (br < 7) out.push(`الماء الحار قليل على الاستخلاص (1:${r1(br)} فقط) — قلّل الثلج أو زد الكوب.`);
-  if (p.pours.length > 1 && p.pours[0].volumeMl > p.brewWaterMl * 0.45) out.push(`ترطيب البن (\u200E${p.pours[0].volumeMl} ml) ياخذ ${Math.round(p.pours[0].volumeMl / p.brewWaterMl * 100)}٪ من الماء الحار، وتبقى للصبات \u200E${p.brewWaterMl - p.pours[0].volumeMl} ml فقط.`);
-  if (p.pours.some(x => x.volumeMl < SAFE.minPourMl)) out.push('بعض الصبات صارت أقل من \u200E10 ml — قلّل الثلج.');
+  if (br < 7) out.push(`الماء الحار قليل على البن. قلّل الثلج أو كبّر الكوب.`);
+  if (p.pours.length > 1 && p.pours[0].volumeMl > p.brewWaterMl * 0.45) out.push(`ترطيب البن (\u200E${p.pours[0].volumeMl} ml) ياخذ ${Math.round(p.pours[0].volumeMl / p.brewWaterMl * 100)}٪ من الماء الحار، فيبقى للصبات \u200E${p.brewWaterMl - p.pours[0].volumeMl} ml فقط.`);
+  if (p.pours.some(x => x.volumeMl < SAFE.minPourMl)) out.push('بعض الصبات صارت أقل من \u200E10 ml. قلّل الثلج.');
   return out;
 }
 
@@ -137,10 +137,10 @@ export const isDerived = (a: RecipeParams, orig: RecipeParams) => a !== orig;
 /** Short brewing steps for the card (what to put where, before pressing start). */
 export function steps(p: RecipeParams): string[] {
   const out: string[] = [];
-  if (p.mode === 'iced' && p.iceG > 0) out.push(`ضع \u200E${p.iceG} g ثلج في السيرفر قبل التشغيل`);
+  if (p.mode === 'iced' && p.iceG > 0) out.push(`حط \u200E${p.iceG} g ثلج في الكوب قبل ما تبدأ`);
   out.push(`\u200E${p.doseG} g بن على طحنة ${p.grindSize}`);
   out.push(`الجهاز يصب \u200E${p.brewWaterMl} ml ماء حار على ${p.pours.length} ${p.pours.length === 1 ? 'صبة' : 'صبات'}${p.pours.length > 1 ? ` (ترطيب البن \u200E${p.pours[0].volumeMl} ml ضمنها)` : ''}`);
   if (p.postBrewWaterMl > 0) out.push(`بعد التحضير أضف \u200E${p.postBrewWaterMl} ml ماء`);
-  if (p.mode === 'iced') out.push('حرّك السيرفر حتى يذوب الثلج تقريبًا، وقدّمها على ثلج جديد');
+  if (p.mode === 'iced') out.push('حرّك الكوب لين يذوب أغلب الثلج، وصبّها على ثلج جديد');
   return out;
 }

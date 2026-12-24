@@ -211,7 +211,7 @@ export function missingLabel(path: string): string {
 
 export interface TemplateCoffee {
   name: string; roaster?: string | null; country?: string | null; region?: string | null; variety?: string | null;
-  process?: string | null; roast_level?: string | null; altitude?: string | null; flavor_notes?: string[]; roastAgeDays?: number | null;
+  process?: string | null; roast_level?: string | null; altitude?: string | null; flavor_notes?: string[];
 }
 /** Prompt the user copies to ChatGPT/Claude so the answer pastes back cleanly. Includes coffee + personal defaults. */
 function refLines(r: { label: string; params: RecipeParams }): string {
@@ -238,7 +238,6 @@ export function requestTemplate(ctx?: TemplateCtx): string {
     c.roast_level && `درجة التحميص: ${c.roast_level}`,
     c.altitude && `الارتفاع: ${c.altitude}`,
     c.flavor_notes?.length && `الإيحاءات: ${c.flavor_notes.join('، ')}`,
-    c.roastAgeDays != null && `عمر التحميص: ${c.roastAgeDays} يوم`,
   ].filter(Boolean).join('\n') + '\n' : '';
   const iced = ctx?.mode === 'iced';
   const fixedSplit = iced && ctx?.iceShare != null && ctx?.brewWaterMl != null && ctx?.iceG != null;

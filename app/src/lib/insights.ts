@@ -1,6 +1,6 @@
 // Code-only recommendations (no AI): suggested coffee, last success, ratings per person.
-import type { Data, Prefs } from './store';
-import type { Brew, Coffee, Lot, Recipe, Tasting } from './supabase';
+import type { Data } from './store';
+import type { Brew, Coffee, Recipe, Tasting } from './supabase';
 import { LIKED, starsOf } from '../domain/taste';
 
 
@@ -10,19 +10,6 @@ export const rootId = (r: Pick<Recipe, 'id' | 'tags'>) => r.tags?.find(t => t.st
 
 export const daysSince = (iso: string | null | undefined) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
 
-export function activeLot(d: Pick<Data, 'lots'>, coffeeId: string): Lot | undefined {
-  return d.lots
-    .filter(l => l.coffee_id === coffeeId && !l.archived_at)
-    .sort((a, b) => (b.roast_date ?? b.created_at).localeCompare(a.roast_date ?? a.created_at))[0];
-}
-
-export function lotLabel(l: Lot | undefined): string {
-  if (!l) return 'لا توجد عبوة';
-  const age = daysSince(l.roast_date);
-  const parts = [l.remaining_g == null ? 'الكمية غير معروفة' : `\u200E${fmtG(l.remaining_g)} g متبقية`];
-  if (age != null) parts.push(age === 0 ? 'محمّص اليوم' : `محمّص قبل ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
-  return parts.join(' · ');
-}
 export const fmtG = (n: number | null | undefined) => n == null ? '—' : (Math.round(Number(n) * 10) / 10).toString();
 
 export function brewsForRecipe(d: Pick<Data, 'brews'> & Partial<Pick<Data, 'recipes'>>, recipeId: string): Brew[] {
@@ -73,27 +60,18 @@ export function approved(d: Data, uid: string, coffeeId: string, mode: 'hot' | '
 /** Counts app launches (per device): the home suggestion rotates among the good candidates each time the app is opened. */
 export const launchRot: number = (() => { try { const n = (Number(localStorage.getItem('xbl-launch')) || 0) + 1; localStorage.setItem('xbl-launch', String(n)); return n; } catch { return 0; } })();
 
-export function suggestCoffee(d: Data, uid: string, prefs: Prefs, rot = 0): { coffee: Coffee; reason: string } | null {
-  const track = false;   // stock tracking is retired: every coffee is a candidate, bags and quantities play no part
+export function suggestCoffee(d: Data, uid: string, rot = 0): { coffee: Coffee; reason: string } | null {
   const scored = d.coffees.filter(c => !c.archived_at).map(c => {
-    const lot = track ? activeLot(d, c.id) : undefined;
-    if (track && !lot) return null;
-    if (lot && lot.remaining_g != null && lot.remaining_g < (prefs.mode === "iced" ? prefs.iced?.doseG ?? prefs.doseG : prefs.doseG)) return null;
     const recipeIds = new Set(d.recipes.filter(r => r.coffee_id === c.id).map(r => r.id));
     const brewIds = new Set(d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').map(b => b.id));
     const mine = d.tastings.filter(t => t.user_id === uid && brewIds.has(t.brew_session_id));
     const avg = mine.length ? mine.reduce((s, t) => s + starsOf(t), 0) / mine.length : null;
-    const age = lot ? daysSince(lot.roast_date) : null;
-    const fresh = age == null ? 0 : age < 5 ? -1 : age <= 35 ? 1 : age <= 60 ? 0 : -1;
     const lastBrew = d.brews.filter(b => recipeIds.has(b.recipe_id) && b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const restDays = daysSince(lastBrew?.created_at) ?? 99;
-    const score = (avg ?? 3) * 1.2 + fresh + Math.min(restDays, 3) * 0.3;
+    const score = (avg ?? 3) * 1.2 + Math.min(restDays, 3) * 0.3;
     const reasons: string[] = [];
     if (avg != null && avg >= LIKED) reasons.push('أعجبتك في تجاربك السابقة');
     else if (avg == null) reasons.push('ما جرّبته بعد');
-    if (age != null && age >= 5 && age <= 35) reasons.push(`عمر التحميص ${age} ${age >= 3 && age <= 10 ? 'أيام' : 'يوم'}`);
-    if (age != null && age < 5) reasons.push('التحميص جديد جدًا');
-    if (lot && lot.remaining_g != null && lot.remaining_g < 60) reasons.push('الكمية قاربت تنتهي');
     return { coffee: c, reason: reasons.join(' · ') || '', score };
   }).filter(Boolean) as { coffee: Coffee; reason: string; score: number }[];
   scored.sort((a, b) => b.score - a.score);

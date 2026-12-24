@@ -14,7 +14,7 @@ import type { RecipeParams } from './recipe';
 interface Src { by: string; kind: RefKind; via?: string }
 export const SHELF_SOURCES: Record<string, Src> = {
   '12c': { by: 'Twelve Cups', kind: 'roaster' },                                      // links on the roaster's own product pages
-  w: { by: 'محمصة دبليو', kind: 'indirect', via: 'عبر موقع كاف (caf-xbloom.com) — مصدر غير مباشر، لم يُتحقق من اعتماد المحمصة لها' },   // lower weight until verified
+  w: { by: 'محمصة دبليو', kind: 'indirect', via: 'عن طريق موقع كاف، وما تأكدنا إنها من المحمصة نفسها' },   // lower weight until verified
   rashf: { by: 'رشف', kind: 'community' },                                            // published; not necessarily approved by the roaster
 };
 

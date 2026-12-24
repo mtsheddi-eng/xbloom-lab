@@ -24,6 +24,6 @@ describe('اختيار المختبر للثلج', () => {
   });
   it('alternatives always carry ≥2 concrete differences', () => {
     for (const n of ['Chelchele', 'Lonya', 'Mogiana']) for (const m of ['hot', 'iced'] as const)
-      for (const c of mk(n, m, 18, 288).slice(1)) { expect(c.contrast!.points.length).toBeGreaterThanOrEqual(2); expect(c.contrast!.hypothesis).toContain('فرضية'); }
+      for (const c of mk(n, m, 18, 288).slice(1)) { expect(c.contrast!.points.length).toBeGreaterThanOrEqual(2); expect(c.contrast!.hypothesis).not.toBe(''); }
   });
 });

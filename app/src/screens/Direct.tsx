@@ -79,7 +79,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
     void (async () => {
       if (!logged.current) { logged.current = true; await log(); }   // the first pour was missed (link dropped): the brew still really happened
       const c = await confirm();
-      setExtra(c === 'saved' ? null : c === 'queued' ? 'ما فيه إنترنت. الكوب محفوظ في جوالك، وينضاف لتجاربنا أول ما يرجع.' : 'ما قدرنا نثبّت الكوب الحين. تلقاه في الرئيسية تحت «حضّرت؟».');
+      setExtra(c === 'saved' ? null : c === 'queued' ? 'ما فيه إنترنت. الكوب محفوظ في جوالك، وينضاف لتجاربنا أول ما يرجع.' : 'ما انحفظت التجربة للحين. بتلقاها في الرئيسية وتأكدها.');
     })();
   };
   /** the cup is over and does not count */
@@ -192,7 +192,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   const [dockOn, setDockOn] = useState(wantDock);
   useEffect(() => { if (wantDock) { setDockOn(true); return; } const id = window.setTimeout(() => setDockOn(false), 240); return () => window.clearTimeout(id); }, [wantDock]);
 
-  if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>الاتصال المباشر بالجهاز يعمل داخل متصفح يدعم البلوتوث فقط. الخيار الآخر أدناه يعمل دائمًا.</span></div></div>;
+  if (!m.supported) return <div className="dx"><div className="dx-row small muted"><I.Machine size={16} /><span>هذا المتصفح ما يدعم البلوتوث.</span></div></div>;
 
   const connected = m.status === 'connected';
   const busy = phase !== 'idle';
@@ -204,7 +204,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   const actions = connected && check.ok && dockOn ? (
     <div className={`dx-actions${dock ? ' wz' : ' pin'}`}>
       {covered && (phase === 'armed' || phase === 'live') && <button className="btn primary big block" onClick={() => setShow(true)}>افتح شاشة التحضير</button>}
-      {covered && phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>عرض ملخص التحضير</button>}
+      {covered && phase === 'done' && <button className="btn primary big block" onClick={() => setShow(true)}>ملخص التحضير</button>}
       {alt}
     </div>) : null;
 
@@ -248,7 +248,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
                   <div className="dk-list">{order.map(k => { const sk = k === 'rinse' ? rinseSkip : wt[k] === 'skip'; const val = k === 'rinse' ? null : wt[k];
                     return <div key={k}>
                       <span className={sk ? 'sk' : ''}><i aria-hidden>{sk ? <I.Minus size={13} /> : <I.Check size={13} />}</i>{SHORT[k]}</span>
-                      <span><em>{sk ? (k === 'rinse' ? 'تخطّيته' : 'لم يُوزن') : typeof val === 'number' ? <bdi dir="ltr">{val.toFixed(1)} g</bdi> : 'تم'}</em>
+                      <span><em>{sk ? (k === 'rinse' ? 'تخطّيته' : 'ما انوزن') : typeof val === 'number' ? <bdi dir="ltr">{val.toFixed(1)} g</bdi> : 'تم'}</em>
                         <button type="button" className="dk-re" disabled={busy} onClick={() => redo(k)}>إعادة</button></span>
                     </div>; })}</div>
                 </div>
@@ -260,7 +260,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
           </>}
           {actions && (dock ? createPortal(<div className={`wz-dock${wantDock ? '' : ' leave'}`} aria-hidden={!wantDock}>{actions}</div>, document.body) : actions)}
         </>
-        : <div className="issue warning"><I.Info size={18} /><span>لا يمكن الإرسال المباشر لهذه الوصفة: {check.blockers.join('؛ ')}. استخدم تطبيق xBloom.</span></div>)}
+        : <div className="issue warning"><I.Info size={18} /><span>هالوصفة ما ينفع نرسلها للجهاز: {check.blockers.join('، ')}. حضّرها من تطبيق xBloom.</span></div>)}
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>

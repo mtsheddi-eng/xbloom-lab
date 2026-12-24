@@ -24,38 +24,38 @@ export function OnboardScreen() {
     const { error } = await supabase.rpc('accept_invite', { p_token: tok, p_display_name: name.trim() || null });
     if (error) throw error;
     clearInvite(); await reload();
-  }, 'انضممت للمنزل');
+  }, 'انضميت للمنزل');
   const create = () => run(async () => {
     const { error } = await supabase.rpc('create_household', { p_name: house.trim(), p_display_name: name.trim() || null });
     if (error) throw error;
     await reload();
-  }, 'تم إنشاء المنزل');
+  }, 'سوّينا المنزل');
 
   return (
     <div className="app">
-      <div className="topbar"><div className="brand"><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" /><div className="t"><b>أهلًا بك</b><span>xBloom Lab</span></div></div><button className="btn sm ghost" onClick={signOut}>خروج</button></div>
+      <div className="topbar"><div className="brand"><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" /><div className="t"><b>هلا والله</b><span>xBloom Lab</span></div></div><button className="btn sm ghost" onClick={signOut}>خروج</button></div>
       <p className="muted">مسجل باسم <span className="ltr">{session?.user.email}</span></p>
       <div className="card stack">
-        <Field label="اسمك كما يظهر للطرف الآخر"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
+        <Field label="اسمك"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></Field>
       </div>
       {invite ? (
         <div className="card stack">
           <h3>دعوة للانضمام</h3>
-          <p className="muted">ستظهر لك كل المحاصيل والوصفات المشتركة فور الانضمام.</p>
+          <p className="muted">أول ما تنضم، تشوف محاصيلكم ووصفاتكم.</p>
           <button className="btn primary block big" disabled={busy || !name.trim()} onClick={() => join(invite)}>انضم للمنزل</button>
           <button className="btn ghost block" onClick={() => { clearInvite(); location.reload(); }}>تجاهل الدعوة</button>
         </div>
       ) : (<>
         <div className="card stack">
-          <h3>أنشئ منزلًا جديدًا</h3>
+          <h3>سوّ منزل جديد</h3>
           <Field label="اسم المنزل"><input value={house} maxLength={60} onChange={e => setHouse(e.target.value)} /></Field>
-          <button className="btn primary block" disabled={busy || !house.trim() || !name.trim()} onClick={create}>إنشاء المنزل</button>
-          <p className="muted small">بعدها ترسل رابط دعوة للطرف الآخر من الإعدادات.</p>
+          <button className="btn primary block" disabled={busy || !house.trim() || !name.trim()} onClick={create}>سوّ المنزل</button>
+          <p className="muted small">بعدها ترسل رابط دعوة لشريكك من الإعدادات.</p>
         </div>
         <div className="card stack">
           <h3>أو انضم برابط دعوة</h3>
           <Field label="الصق رابط الدعوة"><input dir="ltr" value={pasted} onChange={e => setPasted(e.target.value)} /></Field>
-          <button className="btn block" disabled={busy || !tokenFromInput(pasted) || !name.trim()} onClick={() => join(tokenFromInput(pasted)!)}>انضمام</button>
+          <button className="btn block" disabled={busy || !tokenFromInput(pasted) || !name.trim()} onClick={() => join(tokenFromInput(pasted)!)}>انضم</button>
         </div>
       </>)}
     </div>

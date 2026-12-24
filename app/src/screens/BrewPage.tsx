@@ -77,7 +77,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   if (start0.current === undefined) start0.current = recipeId || rebrewId ? startOf(d, recipeId, rebrewId, next) : null;
   const S = start0.current;
 
-  const [coffee, setCoffee] = useState<string>(() => coffeeId ?? S?.coffee ?? (saveOnly ? '' : d.uid ? suggestCoffee(d, d.uid, d.prefs, launchRot)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? '');
+  const [coffee, setCoffee] = useState<string>(() => coffeeId ?? S?.coffee ?? (saveOnly ? '' : d.uid ? suggestCoffee(d, d.uid, launchRot)?.coffee.id : undefined) ?? d.coffees.find(c => !c.archived_at)?.id ?? '');
   const coffeeTouched = useRef(false);
   const stripRef = useRef<HTMLDivElement>(null);
   // what the user chose on this visit wins over memory (e.g. «بارد» stays when switching coffee)
@@ -92,7 +92,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const [doseUser, setDoseUser] = useState<number | null>(initialDose && Number.isFinite(initialDose) ? initialDose : null);
   const [cupUser, setCupUser] = useState<number | null>(null);        // whole cup typed by the user: grams stay, the ratio changes
   const [iceShareUser, setIceShareUser] = useState<number | null>(null);
-  const [iceLab, setIceLab] = useState(false);   // «اختيار المختبر» picked on an imported iced recipe (its own split is then replaced by the lab's)
+  const [iceLab, setIceLab] = useState(false);   // «اختيار المعمل» picked on an imported iced recipe (its own split is then replaced by the lab's)
   const [strength, setStrength] = useState<-1 | 0 | 1>(() => (initialStrength === 1 || initialStrength === -1 ? initialStrength : 0));
   const [goal, setGoal] = useState<Goal>(() => (GOALS as readonly string[]).includes(initialGoal ?? '') ? initialGoal as Goal : 'متوازنة');
   const [forceRef, setForceRef] = useState(initialMode === 'ref' || initialMode === 'manual');
@@ -125,7 +125,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const push = (x: Step) => { leaving(); dir.current = 'f'; setStack(a => [...a, x]); window.scrollTo(0, 0); };
   const pop = () => { steppedBack(); dir.current = 'b'; setStack(a => a.length > 1 ? a.slice(0, -1) : a); window.scrollTo(0, 0); };
   const openPre = (v: { id: string; params: RecipeParams }) => { if (performance.now() - born.current > 600) leaving(); dir.current = 'f'; setSheet(v); window.scrollTo(0, 0); };
-  const closePre = () => { steppedBack(); dir.current = 'b'; setSheet(null); setPrepBusy(false); };
+  // «معمل الابتكار» and changed recipes are written when their prep page opens (the cup needs something to belong to); left without brewing, they go again
+  const trial = useRef<string | null>(null);
+  const dropTrial = () => { const id = trial.current; trial.current = null; if (id) void supabase.rpc('delete_recipe', { p_recipe_id: id }).then(({ error }) => { if (!error) void d.reload(['recipes', 'versions']); }); };
+  const dropRef = useRef(dropTrial); dropRef.current = dropTrial;
+  useEffect(() => () => dropRef.current(), []);
+  const closePre = () => { dropTrial(); steppedBack(); dir.current = 'b'; setSheet(null); setPrepBusy(false); };
   const [prepBusy, setPrepBusy] = useState(false);
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
@@ -345,7 +350,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const u = extractUrl(trimmed);
     const rest = u ? trimmed.replace(u, '').trim() : '';
     if (u && (rest.length < 3 || (isXbloomShare(u) && rest.length < 140 && !/[{}]/.test(rest)))) {
-      if (!isXbloomShare(u)) { setPasteErr('هذا رابط عادي. هنا نقرأ روابط xBloom فقط، والروابط الثانية تحفظها من «وصفاتنا ← + وصفة».'); return; }
+      if (!isXbloomShare(u)) { setPasteErr('نقرأ روابط xBloom بس. غيره، انسخ الوصفة كنص والصقها هنا.'); return; }
       setReading(true);
       try {
         const r = await xb<ImportResult>({ action: 'import', url: u });
@@ -357,9 +362,9 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       finally { setReading(false); }
       return;
     }
-    if (looksLikeCoffee(trimmed)) { setPasteErr('هذي بيانات محصول مو وصفة. أضفها من «المحاصيل».'); return; }
+    if (looksLikeCoffee(trimmed)) { setPasteErr('هذي بيانات محصول مو وصفة. أضفها من «قهوتنا».'); return; }
     const r = parseRecipe(trimmed);
-    if (!r.ok || r.format === 'unknown') { setPasteErr('ما قدرنا نقرأ الوصفة. اضغط «انسخ الطلب» وخذ رد من مساعدك.'); return; }
+    if (!r.ok || r.format === 'unknown') { setPasteErr('ما قدرنا نقرأ الوصفة. الصق رابط xBloom أو رد المساعد كامل.'); return; }
     const base = blankRecipe({ mode: r.params.mode ?? 'hot' });
     const merged = { ...base, ...r.params, grindSize: r.params.grindSize ?? NaN, grindRpm: r.params.grindRpm ?? NaN,
       pours: (r.params.pours ?? []).map(x => ({ ...x, volumeMl: x.volumeMl ?? NaN, temperatureC: x.temperatureC ?? NaN, flowMlS: x.flowMlS ?? NaN, pattern: x.pattern ?? ('' as never), pauseAfterS: x.pauseAfterS ?? NaN })) } as RecipeParams;
@@ -373,7 +378,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   };
   const copyAsk = async () => {
     await copyText(tpl(coffee || undefined, { goal, dose: doseUser ?? refDoseOk, mode: brewMode, strength: cupUser != null ? 0 : strength, note: askNote, ...(brewMode === 'iced' ? { iceShare: iceShareUser ?? mineNow.iceShare } : {}), ...(cupUser != null ? { cupMl: cupUser } : {}) }));
-    toast(`تم نسخ طلب وصفة ${brewMode === 'iced' ? 'باردة' : 'حارة'} — أرسله لمساعدك ثم الصق رده هنا`);
+    toast(`نسخنا الطلب. أرسله لمساعدك والصق رده هنا`);
     setAskOpen(false);
   };
 
@@ -437,9 +442,10 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (error) {
       id = duplicateId(error);
       if (!id) throw error;
-      if (saveOnly) { if (d.recipes.find(r => r.id === id)?.in_library === false) { await supabase.from('recipes').update({ in_library: true, title }).eq('id', id); await d.reload(['recipes']); } toast('عندكم نفس الوصفة، فتحناها'); go(`recipe/${id}`); return; }
+      if (saveOnly) { if (d.recipes.find(r => r.id === id)?.in_library === false) { await supabase.from('recipes').update({ in_library: true, title }).eq('id', id); await d.reload(['recipes']); } toast('عندكم نفس الوصفة، فتحناها'); go(`recipe/${id}`, true); return; }
     } else await d.reload(['recipes', 'versions']);
-    if (saveOnly) { toast(`حفظناها في وصفاتنا باسم «${title}»`); go(`recipe/${id}`); return; }
+    if (saveOnly) { toast(`حفظناها في وصفاتنا باسم «${title}»`); go(`recipe/${id}`, true); return; }
+    if (!error) trial.current = id;
     openPre({ id: id!, params: np });   // saved exactly as shown, so nothing is re-derived
   });
   const onGo = () => {
@@ -497,7 +503,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const cup = P.brewWaterMl + P.iceG; if (cup > 0) setIceShareUser(Math.min(0.9, g / cup));
   };
   const labOn = iceLab || (!origIced && iceShareUser == null && !iceOpen) || (iceOpen && iceLab && iceFill != null);
-  const iceLabel = iceNeeded ? 'الثلج غير منشور في المصدر: اختر «اختيار المختبر» أو حدّده'
+  const iceLabel = iceNeeded ? 'الوصفة ما ذكرت الثلج. حدّده تحت'
     : kind === 'pasted' && !iceLab && iceShareUser == null && pasted?.iceFrom === 'name' ? 'ثلج · من اسم الوصفة'
     : kind === 'pasted' && !iceLab && iceShareUser == null && pasted?.iceFrom === 'description' ? 'ثلج · من وصف الوصفة'
     : 'ثلج';
@@ -529,7 +535,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   /** one tap on a recipe inside «الطريقة» → the prep page */
   const startOurs = (r: Recipe) => { if (busy) return; setGoing(r.id); choose(r); wantGo.current = { kind: 'ours', id: r.id }; setGoTick(t => t + 1); };
   const startCreated = (c: Creation) => { if (busy) return; setGoing(c.key); chooseCreated(c); const id = c.existingRecipeId; wantGo.current = id && d.recipes.some(r => r.id === id && !r.archived_at) ? { kind: 'ours', id } : { kind: 'created' }; setGoTick(t => t + 1); };
-  /** a card opens; «بجهزها بنفسي» starts from the suggested recipe, and keeps what I already set there */
+  /** a card opens; «أجهّزها بنفسي» starts from the suggested recipe, and keeps what I already set there */
   const openWay = (k: WayK | null) => { if (busy) return; wantGo.current = null; setPicking(null); if (k === 'own' && !(forceRef && !pasted && !pickId)) pickBase(() => { setForceRef(true); setPickId(null); }); if (k === 'imp' && !(pasted?.kind === 'link' || pasted?.kind === 'reply')) { setPasteTxt(''); setPasteErr(null); } setWay(k); };
   const goNext = () => {
     if (!picking || !pickKind) return;
@@ -544,12 +550,12 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     if (w.kind === 'ours') {
       if (kind !== 'ours' || oursRec?.id !== w.id || !P) return;
       wantGo.current = null; setPicking(null);
-      if (!canGo) { toast('هذه الوصفة فيها قيم خارج حدود الجهاز. افتح تفاصيلها وعدّلها.', 'err'); return; }
+      if (!canGo) { toast('في الوصفة أرقام ما يقبلها الجهاز. افتحها وعدّلها.', 'err'); return; }
       onGo();
     } else {
       if (kind !== 'pasted' || pasted?.kind !== 'created' || !P) return;
       wantGo.current = null; setPicking(null);
-      if (canGo) onGo(); else if (hasErrors(issues)) toast('هذه الوصفة فيها قيم خارج حدود الجهاز. جرّب وصفة ثانية.', 'err');
+      if (canGo) onGo(); else if (hasErrors(issues)) toast('في الوصفة أرقام ما يقبلها الجهاز. جرّب غيرها.', 'err');
     }
   });
 
@@ -558,7 +564,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const list = ours.filter(x => recFilter === 'all' || x.recipe.mode === (recFilter === 'iced' ? 'iced' : 'hot'));
     if (!list.length) return <div className="wz-empty">{ours.length ? 'ما فيه وصفات بهذا النوع. جرّب «الكل».' : 'ما عندكم وصفات لهذا المحصول بعد. ابتكر وصفة أو استورد وصفة.'}</div>;
     const base = d.versions.find(x => x.id === list[0]?.recipe.current_version_id)?.params;
-    const partner = d.partner?.display_name ?? 'الطرف الآخر';
+    const partner = d.partner?.display_name ?? 'شريكك';
     return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why, stars, pinned }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
       const w = stars ? (why === 'other' ? `${partner} قيّمتها` : pinned ? 'معتمدتك، تقييمك' : 'تقييمك') : pinned ? 'معتمدتك' : 'ما جربتوها بعد';
       return <RCard key={r.id} i={i} name={labelOf(d, r, coffeeObj)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)} stars={stars}
@@ -571,7 +577,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         {askOpen && <div className="bp-ask">
           <input dir="auto" value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={300} placeholder="ملاحظة للمساعد" aria-label="ملاحظة للمساعد" />
           <button type="button" className="bp-mini dark" onClick={() => void copyAsk()}><I.Copy size={16} />انسخ الطلب</button>
-          <small className="muted">انسخ الطلب وأرسله لأي مساعد ذكي، ثم الصق رده في الحقل فوق. الطلب ياخذ معه المحصول والجرامات والماء {brewMode === 'iced' ? 'وتوزيع الثلج ' : ''}والمذاق والقوة، فالملاحظة للشيء الخاص بس.</small>
+          <small className="muted">أرسله لأي مساعد ذكي والصق رده فوق. كل اختياراتك داخله.</small>
         </div>}
       </div>);
 
@@ -591,7 +597,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         <div className="wz-got-h"><span className="ok"><I.Check size={18} strokeWidth={2.6} /></span><span className="grow"><b dir="auto">{pasted.title.trim() || (pasted.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>فهمنا الوصفة · {modeWord(pasted.params.mode)}</small></span></div>
         <div className="pp-sum-s"><div><b className="num">{Number.isFinite(pasted.params.doseG) ? pasted.params.doseG : '—'}</b><small>g بن</small></div><div><b className="num">{Number.isFinite(pasted.params.brewWaterMl) ? pasted.params.brewWaterMl : '—'}</b><small>ml ماء</small></div><div><b className="num">{pasted.params.pours.length}</b><small>صبات</small></div></div>
         {stillMissing.length > 0 && <small className="bp-note">ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. تكمله في الخطوة التالية، ما نخمّن.</small>}
-        {pasted.warnings.map(w => <small key={w} className="bp-note">{WARN_AR(w)}</small>)}
+        {pasted.warnings.filter(w => WARN_AR(w)).map(w => <small key={w} className="bp-note">{WARN_AR(w)}</small>)}
       </div>}
       {askUi}
     </div>);
@@ -612,11 +618,11 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
             {iceNeeded ? <b className="num">— g</b> : <Stepper compact label="الثلج بالجرام" unit="g" value={P.iceG} step={1} lo={0} hi={600} onChange={setIce} />}
             <small>{iceNeeded ? iceLabel : 'ثلج'}</small></div>
         </div>
-        <small className="bp-lbl">التوزيع (ماء حار / ثلج)</small>
-        <div className="bp-chips" role="radiogroup" aria-label="توزيع الماء الحار والثلج">
+        <small className="bp-lbl">كم ثلج؟</small>
+        <div className="bp-chips" role="radiogroup" aria-label="نسبة الثلج">
           {origIced && !iceOpen && <button type="button" role="radio" aria-checked={iceShareUser == null && !iceLab} onClick={() => { touch('share'); setIceLab(false); setIceShareUser(null); }}>الأصل</button>}
-          <button type="button" role="radio" aria-checked={labOn} onClick={pickLab}>اختيار المختبر</button>
-          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={!labOn && (iceOpen ? iceFill != null && Math.abs(share - v) < 0.01 : (iceShareUser != null || !origIced) && Math.abs(share - v) < 0.01)} onClick={() => pickShare(v)}><span className="num">{Math.round((1 - v) * 100)}/{Math.round(v * 100)}</span></button>)}
+          <button type="button" role="radio" aria-checked={labOn} onClick={pickLab}>اختيار المعمل</button>
+          {SHARES.map(v => <button key={v} type="button" role="radio" aria-checked={!labOn && (iceOpen ? iceFill != null && Math.abs(share - v) < 0.01 : (iceShareUser != null || !origIced) && Math.abs(share - v) < 0.01)} onClick={() => pickShare(v)}><span className="num">{Math.round(v * 100)}٪</span></button>)}
         </div>
         {warns.map(w => <small key={w} className="bp-note">{w}</small>)}
       </>}
@@ -635,15 +641,15 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     {P && (kind !== 'ref' || sug) && <div className="bp-card bp-det">
       {saveOnly && origPick && !!coffee ? <div className="nm-o"><RName t={ORIGINAL_NAME} /></div> : saveOnly && <div className="bp-name-in"><input id="bp-name" dir="auto" value={nameEdit} maxLength={120} placeholder="اكتب اسم الوصفة" aria-label="اسم الوصفة" onChange={e => setNameEdit(e.target.value)} /><I.Pencil size={16} /></div>}
       <button type="button" className="bp-facts" onClick={() => setDetailsOpen(true)}><span className="bp-facts-t"><b>الصبات والطحنة</b><small>{facts}</small></span><I.Chevron size={16} /></button>
-      {pasted?.partial && kind === 'pasted' && <small className="bp-note">هذه التجربة قديمة وما سجّلت كل إعداداتها، فأعدناها من الكميات والطحنة المسجّلة. قد تختلف صباتها عن الأصل.</small>}
+      {pasted?.partial && kind === 'pasted' && <small className="bp-note">تجربة قديمة ما سجّلت كل إعداداتها. رجّعناها من الكميات والطحنة، وممكن تختلف صباتها.</small>}
     </div>}
 
     <div className={`bp-reset${modified ? ' on' : ''}`}><button type="button" tabIndex={modified ? 0 : -1} aria-hidden={!modified} onClick={resetAll}><I.Undo size={16} />{!visitEdit && fromMemo ? 'ارجع للمقترحة' : 'ارجع للأصل'}</button></div>
 
     {pasted && pasted.kind !== 'brew' && pasted.kind !== 'created' && <div className="bp-sec"><div className="bp-pasted"><I.Check size={18} /><span className="grow">{pasted.kind === 'link' ? 'وصفة من رابط xBloom' : 'وصفة من مساعدك'}</span>
       <button type="button" className="link-btn" onClick={() => { baseTouched.current = true; setPasted(null); setDoseUser(null); }}>إزالة</button></div></div>}
-    {pasted?.warnings.map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
-    {kind === 'pasted' && stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص في الرد: {stillMissing.map(missingLabel).join('، ')}. أكمله من «الصبات والطحنة» فوق، ما نخمّن.</span></div>}
+    {pasted?.warnings.filter(w => WARN_AR(w)).map(w => <div key={w} className="issue warning"><I.Info size={18} /><span>{WARN_AR(w)}</span></div>)}
+    {kind === 'pasted' && stillMissing.length > 0 && <div className="issue error"><I.Alert size={18} /><span>ناقص: {stillMissing.map(missingLabel).join('، ')}. كمّله من «الصبات والطحنة» فوق.</span></div>}
     {!iced && quality.map(w => <small key={w} className="bp-note">{w}</small>)}
     {P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
     {near && <div className="card stack">
@@ -657,18 +663,18 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   /** the four cards of «الطريقة» and what each holds. The everyday choices are here; «الكل» / «المزيد» opens the way's full page */
   const ways = (): Way[] => {
-    const show = (k: WayK) => warm || way === k, partner = d.partner?.display_name ?? 'الطرف الآخر', top = ours.slice(0, 3), got = pasted && (pasted.kind === 'link' || pasted.kind === 'reply') ? pasted : null;
+    const show = (k: WayK) => warm || way === k, partner = d.partner?.display_name ?? 'شريكك', top = ours.slice(0, 3), got = pasted && (pasted.kind === 'link' || pasted.kind === 'reply') ? pasted : null;
     return [
-      { k: 'ours', title: 'وصفاتنا', sub: 'اختر من وصفاتك الجاهزة', off: !ours.length && !others.length, onOff: () => toast('ما عندكم وصفات بعد', 'info'), more: ours.length > 3 || (ours.length === 3 && others.length > 0) ? { label: 'الكل', onClick: () => push('recipes') } : undefined,
+      { k: 'ours', title: 'وصفاتنا', sub: 'اختر وصفة مجرّبة', off: !ours.length && !others.length, onOff: () => toast('ما عندكم وصفات بعد', 'info'), more: ours.length > 3 || (ours.length === 3 && others.length > 0) ? { label: 'الكل', onClick: () => push('recipes') } : undefined,
         body: show('ours') && <>
           {top.map(({ recipe: r, why, stars, pinned }) => { const v = d.versions.find(x => x.id === r.current_version_id); return v && <WayRow key={r.id} name={labelOf(d, r, coffeeObj)} p={v.params} stars={stars} busy={busy && going === r.id}
             note={pinned ? 'معتمدتك' : stars ? (why === 'other' ? `تقييم ${partner}` : 'تقييمك') : 'ما جربتوها بعد'} onPick={() => startOurs(r)} />; })}
           {!top.length && <p className="wy-p">ما عندكم وصفات لهذا المحصول بعد</p>}
           {top.length < 3 && others.length > 0 && <button type="button" className="wy-rw dash" onClick={() => setChangeOpen(true)}><b>وصفات محاصيل أخرى</b><small className="num">{others.length}</small><I.Chevron size={17} /></button>}
         </> },
-      { k: 'lab', title: 'معمل الابتكار', sub: 'التطبيق يبتكر لك وصفة', off: !coffeeObj, onOff: () => toast('اختر المحصول أولًا', 'info'), more: { label: 'المزيد', onClick: () => push('lab') },
+      { k: 'lab', title: 'معمل الابتكار', sub: 'التطبيق يبتكر لك وصفة', off: !coffeeObj, onOff: () => toast('اختر المحصول أول', 'info'), more: { label: 'المزيد', onClick: () => push('lab') },
         body: coffeeObj && show('lab') && <LabQuick key={coffeeObj.id} init={labDraft.current ?? createInit} onDraft={x => { labDraft.current = x; }} make={o => createFor(d, coffeeObj.id, o)} onPick={startCreated} busy={busy} /> },
-      { k: 'own', title: 'بجهزها بنفسي', sub: 'كل الخيارات على ذوقك', more: { label: 'المزيد', onClick: () => push('own') },
+      { k: 'own', title: 'أجهّزها بنفسي', sub: 'كل الخيارات على ذوقك', more: { label: 'المزيد', onClick: () => push('own') },
         body: show('own') && <>
           <ModeSwitch size="l" value={brewMode === 'iced' ? 'iced' : 'hot'} onChange={m => { touch('mode'); setBrewMode(m); }} />
           <div className="bp-amounts">
@@ -680,17 +686,17 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
           {way === 'own' && P && hasErrors(issues) && <IssueList issues={issues.filter(x => x.severity === 'error')} />}
           <Cta label="التالي" sub={goSummary || undefined} busy={busy} disabled={!canGo} onClick={onGo} />
         </> },
-      { k: 'imp', title: 'وصفة خارجية', sub: 'ألصق رابطها هنا',
+      { k: 'imp', title: 'وصفة خارجية', sub: 'الصق رابطها أو رد المساعد',
         body: show('imp') && <>
           <div className={`wy-ln${pasteTxt.trim() ? ' has' : ''}${pasteErr ? ' err' : ''}`}>
-            <textarea rows={1} value={pasteTxt} dir={/^\s*(https?:|www\.|share)/i.test(pasteTxt) ? 'ltr' : 'rtl'} aria-label="الصق رابط الوصفة" placeholder="الصق الرابط هنا" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => void processPaste(e.target.value)} />
+            <textarea rows={1} value={pasteTxt} dir={/^\s*(https?:|www\.|share)/i.test(pasteTxt) ? 'ltr' : 'rtl'} aria-label="الصق الرابط أو رد المساعد" placeholder="الصق الرابط أو رد المساعد" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => void processPaste(e.target.value)} />
             {pasteTxt.trim() ? <button type="button" aria-label="امسح" onClick={() => void processPaste('')}><I.Close size={18} /></button> : <button type="button" aria-label="لصق من الحافظة" onClick={() => void pasteFromClipboard()}><I.Clipboard size={19} /></button>}
           </div>
           {reading ? <div className="wy-rd" role="status"><span className="spinner" />نقرأ الوصفة…</div> : pasteErr ? <p className="wy-er" role="alert">{pasteErr}</p> : got ? <>
             <div className="wo still wy-in"><span className="wo-1"><b dir="auto">{got.title.trim() || (got.kind === 'link' ? 'وصفة من رابطك' : 'وصفة من مساعدك')}</b><small>{got.kind === 'link' ? 'من الرابط' : 'من مساعدك'}</small></span>
               <span className="wo-2"><em className={got.params.mode === 'iced' ? 'c' : 'h'}>{modeWord(got.params.mode)}</em>{P && <span><bdi dir="ltr">{Number.isFinite(P.doseG) ? P.doseG : '—'} g</bdi> · <bdi dir="ltr">{Number.isFinite(P.brewWaterMl) ? P.brewWaterMl : '—'} ml</bdi>{P.mode === 'iced' && !iceNeeded ? <> · ثلج <bdi dir="ltr">{P.iceG} g</bdi></> : null}</span>}</span></div>
-            {got.warnings.map(w => <p key={w} className="wy-p">{WARN_AR(w)}</p>)}
-            {iceNeeded && <button type="button" className="wy-rw" onClick={pickLab}><b>الثلج ناقص في الوصفة</b><small>كمّله من المختبر</small><I.Snow size={18} /></button>}
+            {got.warnings.filter(w => WARN_AR(w)).map(w => <p key={w} className="wy-p">{WARN_AR(w)}</p>)}
+            {iceNeeded && <button type="button" className="wy-rw" onClick={pickLab}><b>الثلج ناقص في الوصفة</b><small>كمّله من المعمل</small><I.Snow size={18} /></button>}
             {!iceNeeded && stillMissing.length > 0 && <p className="wy-p">ناقص: {stillMissing.map(missingLabel).join('، ')}</p>}
             {canGo ? <Cta label="التالي" busy={busy} onClick={onGo} /> : !iceNeeded ? <Cta label="أكمل الناقص" onClick={() => setDetailsOpen(true)} /> : null}
           </> : null}
@@ -700,21 +706,21 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   };
 
   const sheets = (<>
-    <Sheet open={importOpen} onClose={() => setImportOpen(false)} title="استيراد وصفة">{importUi}</Sheet>
+    <Sheet open={importOpen} onClose={() => setImportOpen(false)} title="وصفة خارجية">{importUi}</Sheet>
 
     <Sheet open={detailsOpen} onClose={() => { setDetailsOpen(false); setDraft(null); }} title="تفاصيل التحضير" footer={<button className="btn primary block" onClick={() => { setDetailsOpen(false); setDraft(null); }}>تم</button>}>
       {P && <div className="stack">
-        <small className="muted">التعديل هنا لهذا التحضير فقط، والوصفة الأصلية ما تتغيّر. ينسجّل في تجاربنا وتقدر تحفظه بعدين.</small>
-        {applied.dropped && <small className="bp-note">توزيع صباتك ما يناسب الكمية الجديدة، فرجعناه للمحسوب وأبقينا باقي تعديلاتك.</small>}
-        {tasteBlocked && <small className="bp-note">{tasteBlocked.all ? `«${tasteWord}» ما أثّر: ${tasteBlocked.what} من تعديلك اليدوي.` : `«${tasteWord}» أثّر جزئيًا: ${tasteBlocked.what} بقيت على تعديلك اليدوي.`}</small>}
+        {!saveOnly && <small className="muted">التعديل لهالكوب بس، والوصفة ما تتغيّر.</small>}
+        {applied.dropped && <small className="bp-note">الصبات ما ناسبت الكمية الجديدة فحسبناها من جديد. باقي تعديلاتك مثل ما هي.</small>}
+        {tasteBlocked && <small className="bp-note">{tasteBlocked.all ? `«${tasteWord}» ما أثّر، لأن ${tasteBlocked.what} على تعديلك.` : `«${tasteWord}» أثّر شوي، لأن ${tasteBlocked.what} على تعديلك.`}</small>}
         {applied.grindHint != null && <small className="bp-note">أبقينا طحنتك {P.grindSize} كما اخترتها. {P.mode === 'iced' ? 'للبارد' : 'للحار'} نقترح عادةً {applied.grindHint}. <button type="button" className="link-btn bp-inline" onClick={() => setOv(o => ({ ...(o ?? {}), grind: { v: applied.grindHint!, mode: P.mode, share: iceShareOf(P) } }))}>تطبيق</button></small>}
         <RecipeEditor value={draft ?? (kind === 'pasted' && !pastedOk ? pasted!.params : P)} onChange={onEdit} />
         {kind === 'ref' && sug && sug.refs.length > 0 && <div className="stack" style={{ gap: 6 }}>
           {sug.refs.map(x => <button key={x.recipe.id} className="pick-row" onClick={() => { if (x.recipe.shelf) { window.open(x.recipe.shelf.link, '_blank', 'noopener,noreferrer'); return; } setDetailsOpen(false); go(`recipe/${x.recipe.id}`); }}>
             <span className="grow" style={{ minWidth: 0 }}><b className="small" dir="auto">{x.recipe.title}</b><span className="small muted">{KIND_AR[x.kind]} · {MATCH_AR[x.level]}</span></span><I.Chevron size={16} /></button>)}
         </div>}
-        {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { [coffee]: new Date().toISOString() } }).then(() => toast('صفّرنا ما تعلّمناه من تقييماتك لهذا المحصول'))}>تصفير التعلّم من تقييماتي لهذا المحصول</button>}
-        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{b && b !== 'خبرة' && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : b === 'تجريبي' ? 'تجريبي' : 'بداية قابلة للضبط'}</span>}</li>; })}</ul>}
+        {kind === 'ref' && sug && coffee && sug.noteBasis?.some(x => x.basis === 'تقييماتك') && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void d.savePrefs({ learnReset: { [coffee]: new Date().toISOString() } }).then(() => toast('نسيناها. نبدأ من جديد معك'))}>انسَ تقييماتي السابقة لهالمحصول</button>}
+        {kind === 'ref' && sug && sug.notes.length > 0 && <ul className="small muted" style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.8 }}>{sug.notes.map(n => { const b = sug.noteBasis?.find(x => x.text === n)?.basis; return <li key={n}>{n}{(b === 'تقييماتك' || b === 'تجريبي') && <span className="bp-basis">{b === 'تقييماتك' ? 'من تقييماتك' : 'تجريبي'}</span>}</li>; })}</ul>}
         <div className="row between bp-sheet-links">
           <button type="button" className="link-btn" onClick={() => { setOv(null); setDraft(null); if (kind === 'pasted') setPasted(p => p ? { ...p, params: p.orig } : p); }}>رجّع الأصل</button>
         </div>
@@ -729,7 +735,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     </Sheet>
 
     <CoffeeForm open={newCoffee !== false} onClose={() => setNewCoffee(false)} initialPaste={newCoffee || undefined}
-      onCreated={id => { coffeeTouched.current = true; setCoffee(id); toast('تمت إضافة المحصول واختياره'); }} />
+      onCreated={id => { chooseCoffee(id); if (!saveOnly && step === 'cof') { if (performance.now() - born.current > 600) push('method'); } }} />
   </>);
 
   // ───── «+ وصفة» (saveOnly): the old single page ─────
@@ -745,7 +751,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </div>
     </div>
     {!coffeeObj && kind === 'ref' && <div className="banner info small bp-sec"><I.Info size={18} /><span>اختر محصولًا ونجهّز لك وصفة مقترحة، أو الصق رابط xBloom أو رد المساعد.</span></div>}
-    <div className="bp-sec bp-two"><button type="button" className="bp-import" onClick={() => setImportOpen(true)}><I.Clipboard size={18} />استيراد وصفة</button></div>
+    <div className="bp-sec bp-two"><button type="button" className="bp-import" onClick={() => setImportOpen(true)}><I.Clipboard size={18} />وصفة خارجية</button></div>
     {ownUi}
     {saveOnly && <div className="bp-card bp-src">
         <small>من وين الوصفة؟</small>
@@ -760,7 +766,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   // ───── the wizard ─────
   const inPre = !!sheet && !!sheetRec && !!sheetVer && !!sheetP;
-  const title = inPre ? 'التجهيز' : step === 'cof' ? 'وش ودك تحضّر؟' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : 'بجهزها بنفسي';
+  const title = inPre ? 'التجهيز' : step === 'cof' ? 'وش ودك تحضّر؟' : step === 'method' ? 'كيف تحضّر؟' : step === 'recipes' ? `وصفات ${nameOf || 'المحصول'}` : step === 'lab' ? 'معمل الابتكار' : 'أجهّزها بنفسي';
   const n = inPre ? 3 : step === 'cof' ? 1 : 2;
   // a shortcut that opened the wizard part-way (a recipe / «حضّرها» from home or a coffee, «ابتكر لي» from home) goes back to where it came from,
   // never through wizard steps the person did not walk through
@@ -782,7 +788,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   return (<>
     <WzHead to={to} title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
     <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-view={pageKey} data-step={inPre ? undefined : step}>
-      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => remember(sheet!.id)} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
+      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصولًا</button></div>
@@ -815,7 +821,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
       </>}
 
       {!inPre && step === 'own' && <>
-        {coffeeObj ? coffeeHead('بجهزها بنفسي') : whoRow}
+        {coffeeObj ? coffeeHead('أجهّزها بنفسي') : whoRow}
         {ownUi}
         <div className="wz-pad" aria-hidden />
       </>}

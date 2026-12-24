@@ -93,7 +93,7 @@ export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Str
     case 'حموضة أقل':
       p = shiftFront(p, lowAcid ? 0.08 : 0.15);
       if (!lowAcid) { if (canHeat) p = temp(p, 1); else grind -= 1; }
-      notes.push({ text: lowAcid ? 'محصولك حموضته قليلة أصلًا: تعديل خفيف في توزيع الصب' : `لحموضة أقل: صبة ثانية أكبر و${canHeat ? 'حرارة +1' : 'طحن أنعم درجة'}`, basis: 'تجريبي' });
+      notes.push({ text: lowAcid ? 'محصولك حموضته قليلة أصلًا: تعديل خفيف في توزيع الصب' : `لحموضة أقل: صبة ثانية أكبر و${canHeat ? 'حرارة أعلى درجة' : 'طحنة أنعم شوي'}`, basis: 'تجريبي' });
       break;
     case 'فاكهية':
       // fruit is not acidity: only a washed coffee's bright fruit gets the front-loaded (brighter) split and heat;
@@ -105,14 +105,14 @@ export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Str
       } else {
         p = shiftFront(p, -0.08);
         if (canHeat) p = temp(p, 1);
-        notes.push({ text: `للفاكهية: ترطيب أكبر${canHeat ? ' وحرارة +1' : ''}`, basis: 'تجريبي' });
+        notes.push({ text: `للفاكهية: ترطيب أكبر${canHeat ? ' وحرارة أعلى درجة' : ''}`, basis: 'تجريبي' });
       }
       break;
     case 'وضوح': {
       p = merge(p);
       p = { ...p, pours: p.pours.map((x, i) => i >= 2 ? { ...x, pattern: 'centered' } : x) };
       if (natural) grind += 1;
-      notes.push({ text: `للوضوح: صبات أقل وتحريك أقل${natural ? '، وطحن أخشن درجة' : ''}`, basis: 'خبرة' });
+      notes.push({ text: `للوضوح: صبات أقل وتحريك أقل${natural ? '، وطحنة أخشن شوي' : ''}`, basis: 'خبرة' });
       break;
     }
     case 'قوام أعلى': {
@@ -120,7 +120,7 @@ export function tune(base: RecipeParams, o: { coffee: TuneCoffee; strength?: Str
       if (!iced || p.brewWaterMl >= 160) p = split(p);
       p = { ...p, pours: p.pours.map((x, i) => i >= 1 ? { ...x, pattern: 'circular', flowMlS: 3.0 } : x) };
       grind -= natural || roast >= 3 ? 1 : 2;
-      notes.push({ text: `للقوام: ${p.pours.length > before ? 'صبة إضافية، ' : ''}صب دائري وطحن أنعم`, basis: 'خبرة' });
+      notes.push({ text: `للقوام: ${p.pours.length > before ? 'صبة إضافية، ' : ''}صب دائري وطحنة أنعم`, basis: 'خبرة' });
       break;
     }
   }
@@ -144,9 +144,9 @@ export function learnFrom(descs: string[][]): Learned | null {
   // the note repeats the word that was really tapped most, not a stand-in for it
   const most = (ks: string[]) => ks.map(k => [k, n([k])] as const).sort((a, b) => b[1] - a[1])[0][0];
   const out: Learned = { grind: 0, cupPct: 0, notes: [] };
-  if (sour >= 2 && sour > bitter) { out.grind = sour >= 3 ? -2 : -1; out.notes.push(`قلت أكثر من مرة إنها ${most(['حامضة بزيادة', 'ناقصة حلاوة'])}: طحن أنعم`); }
-  else if (bitter >= 2 && bitter > sour) { out.grind = bitter >= 3 ? 2 : 1; out.notes.push(`قلت أكثر من مرة إنها ${most(BIT)}: طحن أخشن`); }
-  if (weak >= 2 && weak > heavy) { out.cupPct = -0.03; out.notes.push(`قلت أكثر من مرة إنها ${most(['خفيفة', 'نكهات ضعيفة'])}: ماء أقل قليلًا`); }
-  else if (heavy >= 2 && heavy > weak) { out.cupPct = 0.03; out.notes.push('قلت أكثر من مرة إنها ثقيلة: ماء أكثر قليلًا'); }
+  if (sour >= 2 && sour > bitter) { out.grind = sour >= 3 ? -2 : -1; out.notes.push(`قلت أكثر من مرة إنها ${most(['حامضة بزيادة', 'ناقصة حلاوة'])}: طحنة أنعم`); }
+  else if (bitter >= 2 && bitter > sour) { out.grind = bitter >= 3 ? 2 : 1; out.notes.push(`قلت أكثر من مرة إنها ${most(BIT).replace('مرّة', 'مُرّة')}: طحنة أخشن`); }
+  if (weak >= 2 && weak > heavy) { out.cupPct = -0.03; out.notes.push(`قلت أكثر من مرة إنها ${most(['خفيفة', 'نكهات ضعيفة'])}: ماء أقل شوي`); }
+  else if (heavy >= 2 && heavy > weak) { out.cupPct = 0.03; out.notes.push('قلت أكثر من مرة إنها ثقيلة: ماء أكثر شوي'); }
   return out.notes.length ? out : null;
 }

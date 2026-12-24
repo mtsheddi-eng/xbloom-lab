@@ -68,7 +68,7 @@ export function RCard({ name, p, sel, tag, why, whyKind = 'plain', stars, src, o
 }
 
 const titleIn = (d: ReturnType<typeof useStore>, items: Creation[], c: Creation): string => { const r = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined, n = r && labelOf(d, r, d.coffees.find(x => x.id === r.coffee_id)); if (n && r!.in_library !== false) return n; const w = promiseOf(c); return items.some(x => x !== c && items.indexOf(x) < items.indexOf(c) && promiseOf(x) === w) ? `${w} · ${c.name}` : w; };
-const whyOf = (c: Creation) => { if (c.key === 'lab') return c.basisAr; const h = (c.contrast?.hypothesis ?? '').split('. فرضية')[0].split('، ')[0]; return h.includes(': ') ? h.split(': ').slice(1).join(': ') : h; };
+const whyOf = (c: Creation) => { if (c.key === 'lab') return c.basisAr; const h = (c.contrast?.hypothesis ?? '').split('، ')[0]; return h.includes(': ') ? h.split(': ').slice(1).join(': ') : h; };
 
 /** a recipe in one short card inside «الطريقة»: a tap (or a finger that slid on to it) goes straight to the prep */
 export function WayRow({ name, p, note, tag, why, stars, busy, onPick }: { name: string; p: RecipeParams; note?: string; tag?: string; why?: string; stars?: number; busy?: boolean; onPick: () => void }) {
@@ -138,8 +138,8 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
       </div>}
     </div>
 
-    {!items.length ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول أولًا.</span></div> : <>
-      <small className="rk-sec"><I.Flask size={16} />اقتراح المختبر</small>
+    {!items.length ? <div className="banner info small"><I.Info size={18} /><span>اختر المحصول أول.</span></div> : <>
+      <small className="rk-sec"><I.Flask size={16} />اقتراح المعمل</small>
       <div className="rk-list" role="radiogroup" aria-label="الوصفة" key={`${draft.mode}|${draft.doseG}|${draft.cupMl ?? ''}|${draft.strength}|${draft.goal}`}>
         {items.map((c, ci) => { const p = c.params; const id = `${c.key}`; const lab = c.key === 'lab'; const sel = picked === id;
           const ex = c.existingRecipeId ? d.recipes.find(x => x.id === c.existingRecipeId) : undefined;
@@ -151,10 +151,10 @@ export function CreatePanel({ init, make, onUse, picked, onDraft, autoPick = tru
               {lab && c.reasons.filter(r => r !== c.basisAr && r !== c.aim).length > 0 && <ul className="cr-why">{c.reasons.filter(r => r !== c.basisAr && r !== c.aim).slice(0, 2).map(r => <li key={r}>{r}</li>)}</ul>}
               {!lab && c.contrast?.points.length ? <div>الفرق: {c.contrast.points.slice(0, 3).join('، ')}</div> : null}
               <div><b>الصبات:</b><ol className="cr-pours">{p.pours.map((x, k) => <li key={k}><bdi dir="ltr" className="num">{x.volumeMl} ml · {x.temperatureC}°</bdi> · {PATTERN_AR[x.pattern] ?? x.pattern}{x.pauseAfterS ? <> · انتظار <bdi dir="ltr">{x.pauseAfterS}</bdi>ث</> : ''}{x.vibrateBefore || x.vibrateAfter ? ' · اهتزاز' : ''}</li>)}</ol></div>
-              {c.fromSource.length > 0 && <div><b>كما نُشر:</b><ul className="cr-why">{c.fromSource.map(x => <li key={x}>{x}</li>)}</ul></div>}
-              {c.derived.length > 0 && <div><b>حسبه المحرك:</b><ul className="cr-why">{c.derived.map(x => <li key={x}>{x}</li>)}</ul></div>}
+              {c.fromSource.length > 0 && <div><b>من الوصفة الأصلية:</b><ul className="cr-why">{c.fromSource.map(x => <li key={x}>{x}</li>)}</ul></div>}
+              {c.derived.length > 0 && <div><b>عدّلناه لك:</b><ul className="cr-why">{c.derived.map(x => <li key={x}>{x}</li>)}</ul></div>}
               {c.sources.length > 0 && <div><b>المصادر:</b><ul className="cr-why">{c.sources.map(s => <li key={`${s.by}${s.title}`}>{s.by}{s.via ? ` ${s.via}` : ''}{s.title ? ` — «${s.title}»` : ''}{s.link ? <> · <a href={s.link} target="_blank" rel="noopener noreferrer">الرابط</a></> : null}</li>)}</ul></div>}
-              {!c.existingRecipeId && <small className="muted">اقتراح تجريبي، لم يُجرَّب عندكم بعد.</small>}
+              {!c.existingRecipeId && <small className="muted">ما جرّبتوه بعد.</small>}
             </div>}
           </RCard>; })}
       </div>

@@ -17,17 +17,18 @@ export async function lab<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 const MSG: Record<string, string> = {
-  offline: 'لا يوجد اتصال بالإنترنت.',
-  ai_not_configured: 'المختبر الذكي غير مفعّل بعد.',
-  ai_key_invalid: 'مفتاح Claude غير صحيح أو محذوف. أضف مفتاحًا جديدًا في Supabase.',
-  ai_no_credit: 'رصيد Claude خلص أو وصل حد الصرف الشهري.',
+  offline: 'ما فيه إنترنت.',
+  ai_not_configured: 'القراءة التلقائية مو مفعّلة.',
+  ai_key_invalid: 'القراءة التلقائية واقفة الحين. اكتب البيانات بنفسك أو كلّم أبو تركي.',
+  ai_no_credit: 'القراءة التلقائية واقفة الحين. اكتب البيانات بنفسك.',
   ai_busy: 'الخدمة مشغولة، جرّب بعد شوي.',
-  ai_bad_output: 'ما قدرت أفهم الرد هالمرة. جرّب مرة ثانية.',
-  ai_model_unavailable: 'نموذج Claude غير متاح حاليًا.',
-  no_image: 'أضف صورة الكيس أولًا.',
-  bad_image: 'الصورة غير صالحة.',
+  ai_bad_output: 'ما قدرنا نقرأها هالمرة. جرّب مرة ثانية.',
+  ai_model_unavailable: 'القراءة التلقائية مو متاحة الحين. جرّب بعدين.',
+  ai_daily_limit: 'خلصت قراءات اليوم. جرّب بكرة أو اكتب البيانات بنفسك.',
+  no_image: 'أضف صورة الكيس أول.',
+  bad_image: 'الصورة ما تنفتح. جرّب صورة ثانية.',
 };
-export const labMessage = (e: unknown) => MSG[(e as LabError)?.code] ?? 'تعذر الاتصال بالمختبر الذكي. جرّب بعد شوي.';
+export const labMessage = (e: unknown) => MSG[(e as LabError)?.code] ?? 'ما قدرنا نقرأ الكيس. جرّب بعد شوي.';
 
 let enabled: boolean | null = null;
 let pending: Promise<boolean> | null = null;

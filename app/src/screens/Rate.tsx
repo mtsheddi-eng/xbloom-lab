@@ -1,6 +1,6 @@
 // Rating a cup: five stars, then one question that depends on them. Low: where is the taste (the compass) → what the next cup changes.
 // High: what did you like → the name the recipe earns. Everything after the stars is optional.
-import { useMemo, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { supabase, type Brew } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { arError } from '../lib/errors';
@@ -8,7 +8,7 @@ import { rootId, IN_TAG } from '../lib/insights';
 import { beats, labelOf } from '../lib/loop';
 import { brewFinal } from '../lib/brewFinal';
 import { readNote } from '../domain/noteWords';
-import { canonical, diffSummary, sameParams } from '../domain/recipe';
+import { canonical, diffSummary, sameParams, type RecipeParams } from '../domain/recipe';
 import { isOriginal, ORIGINAL_NAME } from '../domain/source';
 import { baseName, CENTRE, earnedName, HIGH_WORDS, LIKED, LOW_WORDS, nextWords, OCCASIONS, occasionsOf, ownTitle, spotAt, spotOf, starsOf, STAR_WORD, verdictOf, wordsAt, type Spot } from '../domain/taste';
 import { Avatar, Sheet, StarPick, Stars, useToast } from '../ui/kit';
@@ -22,7 +22,7 @@ function Compass({ words, onPick }: { words: string[]; onPick: (w: string[]) => 
   const at = s ? { x: CX + s.x * len * R * .68, y: CY - s.y * len * R * .68 } : null;
   const tap = (e: PointerEvent<SVGSVGElement>) => { const b = e.currentTarget.getBoundingClientRect(), k = 320 / b.width; onPick(wordsAt(spotAt(((e.clientX - b.left) * k - CX) / R, (CY - (e.clientY - b.top) * k) / R))); };
   const side = (x: Spot['x'], y: Spot['y'], cls: string, l: string) => <button type="button" className={`cmp-l ${cls}`} aria-pressed={!!s && (x ? s.x === x : s.y === y)} onClick={() => onPick(wordsAt({ x, y }))}>{l}</button>;
-  return <div className="cmp" role="group" aria-label="وين طعمها؟">
+  return <div className="cmp" role="group" aria-label="وش طعمها؟">
     <svg viewBox="0 0 320 236" onPointerUp={tap} aria-hidden>
       <defs><radialGradient id="cmpg"><stop offset="0" stopColor="#E6ECDF" /><stop offset=".45" stopColor="#F7F2E6" /><stop offset="1" stopColor="#F1E4D2" /></radialGradient></defs>
       <circle cx={CX} cy={CY} r={R} fill="url(#cmpg)" stroke="#E4D8C2" strokeWidth="1.5" />
@@ -30,13 +30,14 @@ function Compass({ words, onPick }: { words: string[]; onPick: (w: string[]) => 
       <circle cx={CX} cy={CY} r="32" className={`cmp-c${s && !s.x && !s.y ? ' on' : ''}`} />
       {at && (s!.x || s!.y) ? <g className="cmp-d" style={{ transform: `translate(${at.x}px, ${at.y}px)` }}><circle r="21" opacity=".16" /><circle r="12" stroke="#fff" strokeWidth="3" /></g> : null}
     </svg>
-    {side(0, 1, 't', 'ثقيلة')}{side(0, -1, 'b', 'خفيفة')}{side(1, 0, 'r', 'مرّة')}{side(-1, 0, 'l', 'حامضة')}
+    {side(0, 1, 't', 'ثقيلة')}{side(0, -1, 'b', 'خفيفة')}{side(1, 0, 'r', 'مُرّة')}{side(-1, 0, 'l', 'حامضة')}
     <button type="button" className="cmp-l c" aria-pressed={!!s && !s.x && !s.y} onClick={() => onPick([CENTRE])}>مضبوطة</button>
   </div>;
 }
 
 /** Personal tasting for a brew. One per person per brew; editing changes only my own. */
-export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onClose: () => void; initialStars?: number }) {
+export function TastingSheet({ brew, onClose, initialStars, first, params }: { brew: Brew; onClose: () => void; initialStars?: number;
+  first?: () => Promise<void>; params?: RecipeParams }) {   // first: a cup that is only recorded once it is rated (tried before the app), with the settings it was made with
   const d = useStore();
   const toast = useToast();
   const mine = d.tastings.find(t => t.brew_session_id === brew.id && t.user_id === d.uid);
@@ -44,11 +45,11 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
   const [n, setN] = useState(initialStars ?? (mine ? starsOf(mine) : 0));
   const [desc, setDesc] = useState<string[]>(() => { const w = mine?.descriptors ?? [], keep = (initialStars ?? (mine ? starsOf(mine) : 0)) >= LIKED ? HIGH_WORDS : [...LOW_WORDS, 'جفاف']; return w.filter(x => keep.includes(x)); });
   const [note, setNote] = useState(mine?.note ?? '');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), made = useRef(false);
   const [typed, setTyped] = useState<string | null>(null);   // «غيّر الاسم»: what was typed instead of the earned name
   const [apart, setApart] = useState(false);                  // «خلّها وصفة ثانية»
   const r = d.recipes.find(x => x.id === brew.recipe_id), c = r ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
-  const P = useMemo(() => brewFinal(d, brew.id)?.params, [d.recipes, d.versions, d.brews, brew.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const P = useMemo(() => brewFinal(d, brew.id)?.params ?? params, [d.recipes, d.versions, d.brews, brew.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [occ, setOcc] = useState<string[]>(() => occasionsOf(r?.tags ?? []));
   const high = n >= LIKED;
   const beat = r && d.uid && n ? beats(d, d.uid, r, n) : null, better = beat && !apart ? beat : null;
@@ -71,6 +72,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
     if (!n) return;
     setBusy(true);
     try {
+      if (first && !made.current) { await first(); made.current = true; }
       const row = { verdict: verdictOf(n), stars: n, descriptors: desc, note: note.trim() || null };
       const { error } = mine
         ? await supabase.from('tastings').update(row).eq('id', mine.id)
@@ -92,7 +94,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
         const { error: e } = await supabase.from('recipes').update({ in_library: true, title: name.slice(0, 120), tags }).eq('id', r.id); if (e) throw e;
         await d.reload(['recipes']);
         toast(`حفظناها في وصفاتنا باسم «${name}»`, 'ok', { label: 'شوفها', to: `recipe/${r.id}` });
-      } else toast('تم حفظ تقييمك');
+      } else toast('انحفظ تقييمك');
       onClose();
     } catch (e) { toast(/conflict/.test((e as Error).message ?? '') ? 'تقييمك انحفظ، بس الوصفة تعدّلت من جهاز ثاني. اضغط «تمام» مرة ثانية.' : arError(e), 'err'); await d.reload(['recipes']).catch(() => undefined); }
     finally { setBusy(false); }
@@ -105,7 +107,7 @@ export function TastingSheet({ brew, onClose, initialStars }: { brew: Brew; onCl
       <StarPick n={n} size={44} className="rt-stars" onPick={pick} />
       <div className="rt-word" aria-live="polite">{n ? STAR_WORD[n] : 'اضغط على نجمة'}</div>
       {n > 0 && !high && <div>
-        <div className="rt-q">وين طعمها؟ <small>ضغطة وحدة</small></div>
+        <div className="rt-q">وش طعمها؟ <small>ضغطة وحدة</small></div>
         <Compass words={desc} onPick={setDesc} />
         {next && <div className="rt-next" aria-live="polite"><b>المرة الجاية:</b> {next}</div>}
       </div>}

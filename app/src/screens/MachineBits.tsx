@@ -31,12 +31,12 @@ export function ConnRow({ busy }: { busy: boolean }) {
   useTick(1000, m.status === 'connected');
   const connected = m.status === 'connected';
   const dot = connected ? 'on' : m.status === 'connecting' || m.status === 'lost' ? 'wait' : '';
-  const label = connected ? `متصل: ${m.name || 'XBLOOM'}` : m.status === 'connecting' ? 'جارٍ الاتصال…' : m.status === 'lost' ? 'انقطع الاتصال، نعيد المحاولة…' : m.remembered ? `غير متصل (${m.remembered.name})` : 'غير متصل بالجهاز';
+  const label = connected ? `متصل: ${m.name || 'XBLOOM'}` : m.status === 'connecting' ? 'نتصل…' : m.status === 'lost' ? 'انقطع الاتصال، ونرجع نتصل…' : m.remembered ? `غير متصل (${m.remembered.name})` : 'غير متصل بالجهاز';
   return (<>
     <div className="dx-row"><span className={`dx-dot ${dot}`} /><span className="grow small">{label}{connected && <> · <b>{plainStatus(getSession().lastState)}</b></>}</span>
       {!connected && m.remembered && m.status === 'off' && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => machine.forget()}>انسَ الجهاز</button>}
-      {!connected && <button className="btn sm" disabled={m.status === 'connecting'} onClick={() => void machine.connect(false)}>{m.remembered ? 'أعد الاتصال' : 'اتصل'}</button>}
-      {connected && !busy && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => void machine.disconnect()}>قطع</button>}
+      {!connected && <button className="btn sm" disabled={m.status === 'connecting'} onClick={() => void machine.connect(false)}>اتصل</button>}
+      {connected && !busy && <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => void machine.disconnect()}>افصل</button>}
     </div>
     {m.error && <div className="small" style={{ color: 'var(--danger)' }}>{m.error}</div>}
   </>);
@@ -52,11 +52,9 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
     <details className="fold dx-details">
       <summary><span>تفاصيل الجهاز</span><span className="grow" /><I.Chevron size={16} /></summary>
       <div className="small muted stack" style={{ gap: 4, paddingBottom: 6 }}>
-        <span>الحالة: {st.ar}{st.hint ? ` — ${st.hint}` : ''}</span>
+        <span>الحالة: {st.ar}{st.hint ? `. ${st.hint}` : ''}</span>
         {age != null && <span>آخر قراءة وزن قبل {age} ث.</span>}
         {notes.map(n => <span key={n}>{n}</span>)}
-        <span className="num" dir="ltr" style={{ textAlign: 'start' }}>آخر الحالات: {s.states.slice(-8).map(x => `0x${x.state.toString(16)} ${x.name}`).join(' → ') || '—'}</span>
-        <span>«صفر الميزان» يطرح الوزن الحالي داخل التطبيق فقط، ولا يرسل أمرًا للجهاز.</span>
       </div>
     </details>
   );
@@ -94,7 +92,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     if (Date.now() - stable.current.t >= autoMs) { fired.current = true; onConfirm(v.net); }
   });
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · يُعتمد تلقائيًا' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
+  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · نعتمده لحاله' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
   // the beans / the ice in the dial
   const cv = useRef<HTMLCanvasElement>(null), pile = useRef<Pile | null>(null), kind = tone === 'ice' ? 'ice' as const : 'beans' as const;
   useEffect(() => { if (!cv.current) return; const p = new Pile(cv.current, kind); pile.current = p; return () => { p.stop(); pile.current = null; }; }, [kind]);
@@ -105,8 +103,8 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     // the prep page's dial: a ring that fills clockwise from the top up to the target, the number in the middle, one hint under it
     const st = v.net != null && hasT && v.net > target! * 1.5 ? 'over' : v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
     const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-    const hint = v.state === 'none' ? <>ضع الكوب على المنصة</> : !hasT ? null
-      : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · يعتمد تلقائيًا' : ''}</>
+    const hint = v.state === 'none' ? <>حط الكوب على المنصة</> : !hasT ? null
+      : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · نعتمده لحاله' : ''}</>
       : v.net != null && v.net > target! * 1.5 ? <>وزن الكوب؟ اضغط صفّر</>
       : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
       : v.diff != null ? <>باقي <bdi dir="ltr">{Math.abs(v.diff).toFixed(1)} g</bdi></> : null;
@@ -138,13 +136,13 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     <div className={`scale pro${tone === 'ice' ? ' ice' : ''}`}>
       <div className="scale-top"><b key={label} className="scale-ttl">{label}</b>{hasT && <span className="muted small">الهدف <bdi dir="ltr"><b className="num">{target}</b> g</bdi></span>}</div>
       {v.state === 'none'
-        ? <div className="lcd none"><span>ضع الكوب أو الوعاء على منصة الجهاز وانتظر لحظات.</span></div>
+        ? <div className="lcd none"><span>حط الكوب على منصة الجهاز وانتظر شوي.</span></div>
         : <div className={`lcd ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
           <div className="lcd-num num">{v.net?.toFixed(1)}<em>g</em></div>
           {line && <div className="lcd-line">{v.status === 'ok' && <I.Check size={16} />}{line}</div>}
           {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
-      {v.state !== 'none' && <button className="tare" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><b>0</b><em>صفر الميزان</em></button>}
+      {v.state !== 'none' && <button className="tare" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><b>0</b><em>صفّر</em></button>}
       {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} g</button>}
       {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
     </div>
@@ -160,7 +158,7 @@ export function ConnChip() {
 
 
 const PATTERN_AR = { spiral: 'حلزوني', ring: 'دائري', center: 'مركزي' } as const;
-export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بلا طحن`;
+export const rinseLine = (c: RinseCfg) => `\u200E${c.ml} ml · ${c.tempC}° · ${PATTERN_AR[c.pattern]} · بدون طحن`;
 
 /**
  * «ترطيب الفلتر» as the person sees it. The rinse itself is machine/rinseJob.ts: it starts from the tap, this panel only shows it.

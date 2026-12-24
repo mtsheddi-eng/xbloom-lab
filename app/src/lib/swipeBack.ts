@@ -35,6 +35,8 @@ export function leaving() {
 /** the wizard went back to its step before */
 export const steppedBack = () => { if (trail[trail.length - 1]?.hash === hashNow()) trail.pop(); };
 
+/** the wizard starts again from its first step */
+export const forgetSteps = () => { while (trail.length && trail[trail.length - 1]!.hash === hashNow()) trail.pop(); };
 /** signing out: no picture of someone's pages stays behind */
 export const forgetTrail = () => { trail.length = 0; home = null; };
 

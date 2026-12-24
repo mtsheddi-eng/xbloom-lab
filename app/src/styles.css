@@ -2654,3 +2654,11 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 /* messages sit above everything, the live cup included */
 .toast { z-index: 400; } body:has(.lb) .toast { bottom: calc(env(safe-area-inset-bottom) + 92px); }
 .small.bad, .bad[role="alert"] { color: var(--danger); }
+
+/* «تطلع بدون حفظ؟» takes the place of the sheet's buttons */
+.sheet-ask { display: grid; gap: 12px; } .sheet-ask b { font-size: 16px; text-align: center; } .sheet-ask .row { gap: 10px; }
+/* a page whose thing is gone */
+.gone { padding-top: 12vh; }
+.sp-slow { font-size: 15px; color: var(--text-2); animation-delay: 0s !important; }
+/* «قهوة اليوم»: a long recipe name stays on its one line, the card's lines never grow */
+.sb-say { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tc-why b { display: inline-block; max-width: calc(100% - 3.6em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } .tc-why br + b { display: inline; white-space: normal; }

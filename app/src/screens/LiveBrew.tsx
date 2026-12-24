@@ -117,7 +117,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
   // the rest counts from when the water really stopped (not from the plan's clock: a slower pour would end the count too early)
   const inS = waiting ? Math.max(0, Math.round(gapS - sinceRise)) : 0;
   const head = !brewing ? (grinding ? 'القهوة تطحن الحين' : starting ? 'نبدأ التحضير' : 'بانتظار الجهاز')
-    : drawdown ? 'الماء ينزل الحين' : waiting ? `استراحة بعد الصبة ${ORD[pourIdx - 1] ?? pourIdx}` : prog ? `الصبة ${pourIdx + 1} من ${prog.pourCount}` : 'جاري التحضير';
+    : drawdown ? 'الماء ينزل الحين' : waiting ? `استراحة بعد الصبة ${ORD[pourIdx - 1] ?? pourIdx}` : prog ? `الصبة ${pourIdx + 1} من ${prog.pourCount}` : 'نحضّر قهوتك';
   const now = useRef<CupNow>(null as never);
   now.current = { level: finished ? 1 : brewing && target > 0 ? sw / target : 0, pouring: rising && !waiting && !drawdown && !finished, done: finished, iced,
     big: brewing ? String(Math.round(sw)) : grinding ? 'يطحن' : 'لحظة', small: brewing ? `من \u2066${target} ml\u2069` : grinding ? 'الصب يبدأ بعد شوي' : starting ? 'نرسل الوصفة للجهاز' : 'ننتظر الجهاز' };
@@ -135,7 +135,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
       <div className="lv-ps" aria-hidden>{pl.segs.map((sg, k) => <i key={k} style={{ flexGrow: sg.ml, ['--p' as string]: finished ? 1 : Math.max(0, Math.min(1, ((brewing ? sw : 0) - (sg.cumMl - sg.ml)) / Math.max(1, sg.ml))) }} />)}</div>
       {finished
         ? <>
-          <div className="lv-say"><h2>بالعافية عليك</h2><p>{before ? <>التعديل: {before.words}</> : 'ذقها على راحتك، ونذكّرك تقيّمها بعد 18 دقيقة'}</p></div>
+          <div className="lv-say"><h2>بالعافية عليك</h2><p>{before ? <>التعديل: {before.words}</> : 'ذقها على راحتك، ونذكّرك تقيّمها بعد شوي'}</p></div>
           <div className="lv-stats three">
             <div><small>الماء</small><b dir="ltr">{Math.round(run?.maxWater || sw)}<em>ml</em></b></div>
             <div><small>الوقت</small><b dir="ltr">{dur != null ? mmss(dur) : '—'}</b></div>
@@ -149,7 +149,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
           {note && <div className="issue warning"><I.Alert size={18} /><span>{note}</span>{!starting && !brewing && onRetry && <button className="btn sm" onClick={onRetry}>جرّب مرة ثانية</button>}</div>}
           {lost && <div className="issue warning"><I.Alert size={18} /><span className="grow">انقطع الاتصال بالجهاز</span><button type="button" className="btn sm" onClick={onLink}>اتصل</button></div>}
           {brewing && <div className="lv-cw"><span>وزن الكوب</span><b dir="ltr">{coffee != null ? sc.toFixed(1) : '0.0'} g</b></div>}
-          {!canStayAwake() && <small className="lv-note">إذا بغت الشاشة تطفي، المسها.</small>}
+          {!canStayAwake() && <small className="lv-note">المس الشاشة كل شوي عشان ما تطفي.</small>}
           <div className="lv-foot">{lost ? <button type="button" className="lv-stop" onClick={onEnd}>إنهاء</button> : (brewing || run?.startSent) && onStop
             ? <button type="button" className="lv-stop" onClick={() => setAskStop(true)}>إيقاف التحضير</button>
             : <button type="button" className="lv-stop quiet" onClick={onClose}>إغلاق</button>}</div>

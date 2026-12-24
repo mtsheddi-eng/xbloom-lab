@@ -12,7 +12,7 @@ export const findPhotos = async (url: string): Promise<{ images: string[]; page:
 export const getPhoto = async (url: string): Promise<Blob> => { const d = await call({ action: 'get', url }); return d instanceof Blob ? d : new Blob([d as ArrayBuffer]); };
 
 const MSG: Record<string, string> = {
-  offline: 'ما فيه اتصال بالإنترنت.', bad_url: 'الرابط غير صحيح. انسخ رابط صفحة المحصول كامل.', not_found: 'الصفحة غير موجودة. تأكد من الرابط.',
-  no_photo: 'ما لقيت صورة للمحصول في هذي الصفحة.', too_big: 'الصورة أكبر من المسموح.', site_refused: 'الموقع رفض الطلب. احفظ الصورة من المتصفح وأضفها من جوالك.', site_unreachable: 'الموقع ما رد. جرّب بعد شوي.',
+  offline: 'ما فيه إنترنت.', bad_url: 'الرابط غير صحيح. انسخ رابط صفحة المحصول كامل.', not_found: 'الصفحة غير موجودة. تأكد من الرابط.',
+  no_photo: 'ما لقينا صورة للمحصول في هذي الصفحة.', too_big: 'الصورة أكبر من المسموح.', site_refused: 'الموقع رفض الطلب. احفظ الصورة من المتصفح وأضفها من جوالك.', site_unreachable: 'الموقع ما رد. جرّب بعد شوي.',
 };
-export const linkMessage = (e: unknown) => MSG[(e as Error)?.message] ?? 'ما قدرت أجيب الصورة. جرّب بعد شوي.';
+export const linkMessage = (e: unknown) => MSG[(e as Error)?.message] ?? 'ما قدرنا نجيب الصورة. جرّب بعد شوي.';

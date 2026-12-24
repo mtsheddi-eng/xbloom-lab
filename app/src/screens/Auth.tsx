@@ -20,7 +20,7 @@ export function AuthScreen() {
   const sendCode = () => wrap(async () => {
     const { error } = await supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true, emailRedirectTo: location.origin + import.meta.env.BASE_URL } });
     if (error) throw error;
-    setStage('code'); toast('أرسلنا رمزًا إلى بريدك.');
+    setStage('code'); toast('أرسلنا رمز لبريدك.');
   });
   const verify = () => wrap(async () => {
     const { error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' });
@@ -43,8 +43,8 @@ export function AuthScreen() {
     <div className="app"><div className="login">
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
       <h1 className="center" style={{ margin: '0 0 4px' }}>xBloom Lab</h1>
-      <p className="center muted" style={{ marginTop: 0 }}>مختبر الإكسبلوم — قهوتنا في البيت</p>
-      {invite && <div className="banner info">عندك دعوة للانضمام لمنزل. سجّل دخولك أولًا.</div>}
+      <p className="center muted" style={{ marginTop: 0 }}>قهوتنا في البيت</p>
+      {invite && <div className="banner info">عندك دعوة للانضمام لمنزل. سجّل دخولك أول.</div>}
 
       {stage === 'confirm' ? (
         <div className="card center"><p>أرسلنا رابط تأكيد إلى <b className="ltr">{cleanEmail}</b>.</p><p className="muted">افتح الرابط ثم ارجع هنا وسجّل الدخول بكلمة المرور.</p>
@@ -52,7 +52,7 @@ export function AuthScreen() {
       ) : (
         <div className="card stack">
           {CODE_ENABLED && <Seg value={method} onChange={v => { setMethod(v); setStage('email'); }} options={[['code', 'رمز بالبريد'], ['password', 'كلمة مرور']]} label="طريقة الدخول" />}
-          {!CODE_ENABLED && <p className="muted small" style={{ margin: 0 }}>أول مرة؟ اكتب بريدك واختر كلمة مرور بنفسك (8 أحرف أو أكثر) ثم اضغط «حساب جديد». ما يوصلك أي إيميل.</p>}
+          {!CODE_ENABLED && invite && <p className="muted small" style={{ margin: 0 }}>أول مرة؟ اكتب بريدك واختر كلمة مرور (8 أحرف أو أكثر) واضغط «حساب جديد».</p>}
           <Field label="البريد الإلكتروني">
             <input type="email" inputMode="email" autoComplete="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} disabled={stage === 'code'} />
           </Field>
@@ -66,10 +66,10 @@ export function AuthScreen() {
           </>}
           {method === 'password' && <>
             <Field label="كلمة المرور">
-              <input type="password" autoComplete="new-password" dir="ltr" value={password} onChange={e => setPassword(e.target.value)} />
+              <input type="password" autoComplete={invite ? 'new-password' : 'current-password'} dir="ltr" value={password} onChange={e => setPassword(e.target.value)} />
             </Field>
-            <button className="btn primary block" disabled={!validEmail || password.length < 8 || busy} onClick={signUpPw}>{busy ? '…' : 'حساب جديد'}</button>
-            <button className="btn ghost block" disabled={!validEmail || !password || busy} onClick={signInPw}>عندي حساب — دخول</button>
+            <button className="btn primary block" disabled={!validEmail || !password || busy} onClick={signInPw}>{busy ? '…' : 'دخول'}</button>
+            {invite && <button className="btn block" disabled={!validEmail || password.length < 8 || busy} onClick={signUpPw}>حساب جديد</button>}
           </>}
         </div>
       )}

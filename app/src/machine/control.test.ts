@@ -79,8 +79,8 @@ describe('device states', () => {
     for (const n of [0x01, 0x1f, 0x24, 0x41]) expect(classifyState(n).canLoad).toBe(true);   // «finished»: a load is attempted; it counts only if the machine answers armed
     for (const n of [0x1d, 0x1e, 0x22, 0x10, 0x23, 0x3b, 0x43, 0x25, 0x0c, 0x0f, 0x7a, null]) expect(classifyState(n as number | null).canLoad).toBe(false);
     expect(classifyState(0x41).hint).not.toContain('افصل');
-    expect(classifyState(0x7a).ar).toContain('0x7a'); expect(classifyState(0x7a).group).toBe('unknown');
-    expect(sendBlock(0x01)).toBeNull(); expect(sendBlock(0x41)).toBeNull(); expect(sendBlock(null)).toContain('لا نعرف'); expect(sendBlock(0x3b)).toContain('يحضّر'); expect(sendBlock(0x7a)).toContain('غير معروفة');
+    expect(classifyState(0x7a).ar).toBe('مشغول'); expect(classifyState(0x7a).group).toBe('unknown');
+    expect(sendBlock(0x01)).toBeNull(); expect(sendBlock(0x41)).toBeNull(); expect(sendBlock(null)).toContain('الجهاز ما رد'); expect(sendBlock(0x3b)).toContain('شغّال'); expect(sendBlock(0x7a)).toContain('مشغول بشي ثاني');
   });
   it('a filter rinse / self-check is never logged as a brew: a run exists only after OUR load armed the machine', () => {
     const tr = rig(); const s = new Session(tr as unknown as Transport); const done: unknown[] = [];

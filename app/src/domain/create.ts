@@ -9,6 +9,7 @@
 //  - Alternatives are other ways of BUILDING the recipe (styles.ts), shown only when they really differ and the coffee
 //    does not argue against them. Fewer is fine; none is fine.
 import { cupMl, iceShareOf, rewater, withIceShare } from './brew';
+import { arCount, POURS, RECIPES } from '../lib/ar';
 import { STYLES, difference, type StyleId } from './styles';
 import { baseFor, fit, toMode, type BaseInput, type Goal, type RankedRef } from './refEngine';
 import { hasErrors, sameParams, validate, type RecipeParams } from './recipe';
@@ -25,7 +26,7 @@ export const BASIS_AR: Record<BasisKey, string> = {
   from_roaster: 'مبنية على وصفة المحمصة',
   same_coffee: 'مبنية على وصفة منشورة لنفس المحصول',
   similar: 'مبنية على محاصيل مشابهة',
-  trial: 'اقتراح تجريبي',
+  trial: 'اقتراح جديد',
 };
 
 export interface CreateInput extends BaseInput {
@@ -66,26 +67,26 @@ export function contrast(c: RecipeParams, ref: RecipeParams): Contrast {
   const dV = vibes(c) - vibes(ref);
   const centered = (p: RecipeParams) => p.pours.filter(x => x.pattern === 'centered').length / p.pours.length;
   if (dN !== 0) {
-    pts.push(`${N(c.pours.length)} صبات بدل ${N(ref.pours.length)}`);
-    if (dN < 0) { hyp.push('تحريك أقل: نتوقع كوبًا أنظف وأخف قوامًا'); lean -= 1; }
-    else { hyp.push('نبضات أكثر وتحريك أكثر: نتوقع استخلاصًا أكثر انتظامًا قد يبرز الحلاوة، مع احتمال مرارة أعلى'); lean += dN >= 2 ? 2 : 1; }
+    pts.push(`${arCount(c.pours.length, POURS)} بدل ${N(ref.pours.length)}`);
+    if (dN < 0) { hyp.push('تحريك أقل: كوب أنظف وقوامه أخف'); lean -= 1; }
+    else { hyp.push('نبضات أكثر وتحريك أكثر: ممكن تبان الحلاوة أكثر، وممكن تصير أمرّ'); lean += dN >= 2 ? 2 : 1; }
   }
   if (Math.abs(dB) >= 8) {
     pts.push(`ترطيب \u200E${c.pours[0].volumeMl} ml (${N(Math.round(share(c) * 100))}٪ من الماء) بدل \u200E${ref.pours[0].volumeMl} ml`);
-    if (dB > 0) { hyp.push('ترطيب أوفى قبل الصب الرئيسي: قد يخفف الحموضة الحادة'); lean += 1; } else { hyp.push('ترطيب أقصر: قد تبقى الحموضة أوضح'); lean -= 1; }
+    if (dB > 0) { hyp.push('ترطيب أوفى قبل الصب الرئيسي: ممكن يخفف الحموضة'); lean += 1; } else { hyp.push('ترطيب أقصر: ممكن تبقى الحموضة أوضح'); lean -= 1; }
   }
   if (Math.abs(dC) >= 25) {
-    pts.push(`زمن ملامسة الماء ≈ ${N(cs)} ث بدل ${N(rs)} ث`);
-    if (dC > 0) { hyp.push('ملامسة أطول: نتوقع استخلاصًا أعلى (حلاوة وجسم أكثر، ومرارة أعلى إن زاد)'); lean += dC >= 60 ? 2 : 1; } else { hyp.push('ملامسة أقصر: أخف وأوضح'); lean -= dC <= -60 ? 2 : 1; }
+    pts.push(`الماء يلامس البن ${N(cs)} ثانية بدل ${N(rs)}`);
+    if (dC > 0) { hyp.push('ملامسة أطول: حلاوة وقوام أكثر، وممكن تصير أمرّ'); lean += dC >= 60 ? 2 : 1; } else { hyp.push('ملامسة أقصر: أخف وأوضح'); lean -= dC <= -60 ? 2 : 1; }
   }
-  if (Math.abs(dG) >= 2) { pts.push(`طحن ${dG > 0 ? 'أخشن' : 'أنعم'} ${N(Math.abs(dG))} درجات`); lean += dG > 0 ? -1 : 1; hyp.push(dG > 0 ? 'طحن أخشن: أخف وأوضح وأقل مرارة' : 'طحن أنعم: استخلاص أعلى'); }
+  if (Math.abs(dG) >= 2) { pts.push(`طحنة ${dG > 0 ? 'أخشن' : 'أنعم'} بـ${N(Math.abs(dG))}`); lean += dG > 0 ? -1 : 1; hyp.push(dG > 0 ? 'طحن أخشن: أخف وأوضح وأقل مرارة' : 'طحن أنعم: طعم أقوى'); }
   if (Math.abs(dT) >= 1.5) { pts.push(`حرارة ${dT > 0 ? 'أعلى' : 'أقل'} ${N(Math.abs(Math.round(dT)))}°`); lean += dT > 0 ? 1 : -1; }
-  if (dV !== 0 && dN === 0) { pts.push(dV > 0 ? 'اهتزاز إضافي مكان التحريك اليدوي' : 'بلا اهتزاز'); lean += dV > 0 ? 1 : -1; }
+  if (dV !== 0 && dN === 0) { pts.push(dV > 0 ? 'اهتزاز زيادة بدل التحريك باليد' : 'بدون اهتزاز'); lean += dV > 0 ? 1 : -1; }
   const dCent = Math.round((centered(c) - centered(ref)) * 100);
   if (Math.abs(dCent) >= 30) { pts.push(dCent > 0 ? 'صب مركزي أكثر (تحريك أقل للطبقة)' : 'صب دائري أكثر (تحريك أكثر)'); }
   if (c.mode === 'iced' && c.brewWaterMl / c.doseG < 8 && dN < 0) pts.push(`ماء حار قليل (\u200E${N(c.brewWaterMl)} ml لـ\u200E${N(c.doseG)} g): صبات أقل تحفظ حرارة الطبقة`);
   const l = lean >= 1 ? 1 : lean <= -1 ? -1 : 0;
-  return { points: pts, hypothesis: hyp.slice(0, 2).join('، ') + (hyp.length ? '. فرضية نختبرها بالتجربة.' : ''), lean: (Math.abs(lean) >= 3 ? (lean > 0 ? 1 : -1) : l) as -1 | 0 | 1, ...(Math.abs(lean) >= 3 ? { risk: true } : {}) };
+  return { points: pts, hypothesis: hyp.slice(0, 2).join('، '), lean: (Math.abs(lean) >= 3 ? (lean > 0 ? 1 : -1) : l) as -1 | 0 | 1, ...(Math.abs(lean) >= 3 ? { risk: true } : {}) };
 }
 /** several changes pushing the extraction the same way (net ≥ 3 steps) is a risk, not a different idea */
 const stacked = (c: Contrast) => c.risk === true;
@@ -129,18 +130,18 @@ export function createRecipes(input: CreateInput): Creation[] {
   else basis = 'similar';
 
   const reasons: string[] = [];
-  if (loved) reasons.push(`من تجربتك «${loved.recipe.title}» التي قيّمتها ممتازة`);
+  if (loved) reasons.push(`من تجربتك «${loved.recipe.title}» اللي عجبتك`);
   else if (basis === 'similar') reasons.push(`${b.label}: ${titles(b.used)}`);
   else reasons.push(b.label);
   reasons.push(...b.notes.slice(0, 2));
   const derived = [...b.notes, ...(lab.modeNote ? [lab.modeNote] : []), ...lab.notes.map(n => n.text)];
   const fromSource = basis === 'trial' ? [] : basis === 'similar'
     ? [`توزيع الصبات وأنماطها من «${(b.used.find(u => !u.recipe.shelf || u.recipe.shelf.iceKnown || u.recipe.params?.mode === 'hot') ?? b.used[0]).recipe.title}»`]
-    : unchanged ? ['كل الإعدادات كما نُشرت'] : ['الصبات وتوزيعها', 'الحرارة', ...(top?.recipe.shelf?.dripper === 'other' ? [] : ['الطحن وسرعة المطحنة']), 'التدفق والاهتزاز'];
-  if (basis === 'similar') derived.unshift(`النسبة والطحن والحرارة: الوسيط المرجّح لـ${b.used.length} ${b.used.length > 2 ? 'وصفات' : 'وصفة'}`);
+    : unchanged ? ['كل الإعدادات مثل ما انكتبت'] : ['الصبات وتوزيعها', 'الحرارة', ...(top?.recipe.shelf?.dripper === 'other' ? [] : ['الطحنة وسرعة المطحنة']), 'التدفق والاهتزاز'];
+  if (basis === 'similar') derived.unshift(`النسبة والطحنة والحرارة: وسط بين ${arCount(b.used.length, RECIPES)}`);
 
   const out: Creation[] = [{
-    key: 'lab', name: 'اختيار المختبر', basis, basisAr: BASIS_AR[basis],
+    key: 'lab', name: 'اختيار المعمل', basis, basisAr: BASIS_AR[basis],
     existingRecipeId: unchanged && top && !top.recipe.shelf ? top.recipe.id : null,
     params: lab.params, reasons, fromSource, derived, sources: top ? uniq(basis === 'similar' ? b.used.map(srcOf) : [srcOf(top)]) : [], tuneNotes: lab.notes,
   }];
@@ -154,11 +155,11 @@ export function createRecipes(input: CreateInput): Creation[] {
       const ct = contrast(done.params, lab.params);
       if (!hasErrors(validate(done.params)) && out.every(o => difference(o.params, done.params) >= 2) && ct.points.length >= 2 && !stacked(ct) && Math.abs(done.params.grindSize - lab.params.grindSize) <= 4) out.push({   // a grind far from the pick is sources disagreeing, not a method
         contrast: ct,
-        key: 'similar', name: 'من محاصيل قريبة', aim: 'ما نشرته محامص لمحاصيل قريبة من محصولك، بدل وصفة محصولك نفسها',
+        key: 'similar', name: 'من محاصيل قريبة', aim: 'وصفات محامص لمحاصيل قريبة من محصولك',
         basis: 'similar', basisAr: BASIS_AR.similar, existingRecipeId: null, params: done.params,
         reasons: [`${sim.label}: ${titles(sim.used)}`, ...sim.notes.slice(0, 1)],
         fromSource: [`توزيع الصبات من «${sim.used[0].recipe.title}»`],
-        derived: [`النسبة والطحن والحرارة: الوسيط المرجّح لـ${sim.used.length} ${sim.used.length > 2 ? 'وصفات' : 'وصفة'}`, ...sim.notes, ...(done.modeNote ? [done.modeNote] : []), ...done.notes.map(n => n.text)],
+        derived: [`النسبة والطحنة والحرارة: وسط بين ${arCount(sim.used.length, RECIPES)}`, ...sim.notes, ...(done.modeNote ? [done.modeNote] : []), ...done.notes.map(n => n.text)],
         sources: uniq(sim.used.map(srcOf)), tuneNotes: done.notes,
       });
     }
@@ -167,7 +168,7 @@ export function createRecipes(input: CreateInput): Creation[] {
   // 3) other ways of building it, for the final cup (same dose, same hot water and ice as the pick)
   // styles are built at the FINAL cup (the chosen amounts), so their pour durations and waits are the real ones
   const anchor = (() => { let q = toMode(b.params, input.mode, b.iceShare ?? input.iceShare).params; if (same.cupMl != null) q = withCup(q, same.cupMl); if (q.mode === 'iced' && same.iceShare != null) q = withIceShare(q, same.iceShare, true); return q; })();
-  const anchorFrom = basis === 'trial' ? 'القاعدة العامة' : top ? `«${top.recipe.title}»` : 'المرجع';
+  const anchorFrom = basis === 'trial' ? 'البداية العامة' : top ? `«${top.recipe.title}»` : 'المرجع';
   const ranked = STYLES.map(s => { const f = s.fit(b.tp, { mode: input.mode, brewWaterMl: anchor.brewWaterMl, doseG: anchor.doseG }); return { s, f, score: f.score + (input.styleVotes?.[s.id] ?? 0) }; })
     .filter(x => x.score >= 1)   // a style the coffee does not clearly suit is not offered
     .sort((x, y) => y.score - x.score);
@@ -177,7 +178,7 @@ export function createRecipes(input: CreateInput): Creation[] {
     const dG = built.grindSize - anchor.grindSize;
     const mT = (p: RecipeParams) => Math.round(p.pours.reduce((a, x) => a + x.temperatureC * x.volumeMl, 0) / Math.max(1, p.pours.reduce((a, x) => a + x.volumeMl, 0)));
     const dT = mT(built) - mT(anchor);
-    const calib = `مقارنة بمرجع جهازنا: الطحن ${dG ? `${dG > 0 ? 'أخشن' : 'أنعم'} ${Math.abs(dG)}` : 'كما هو'}، الحرارة ${dT ? `${dT > 0 ? '+' : '−'}${Math.abs(dT)}` : 'كما هي'}`;
+    const calib = `مقارنة بوصفة جهازنا: الطحنة ${dG ? `${dG > 0 ? 'أخشن' : 'أنعم'} ${Math.abs(dG)}` : 'كما هو'}، الحرارة ${dT ? `${dT > 0 ? '+' : '−'}${Math.abs(dT)}` : 'كما هي'}`;
     const done = finish(built, same, b.tp, true);
     if (hasErrors(validate(done.params))) continue;
     if (out.some(o => difference(o.params, done.params) < 2)) continue;   // not really a different approach

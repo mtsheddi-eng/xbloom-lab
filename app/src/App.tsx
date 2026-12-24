@@ -11,7 +11,7 @@ import { ExperimentDetail, RecipeDetail, RecipesScreen } from './screens/Recipes
 import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
-import { arrivesStill, installSwipeBack } from './lib/swipeBack';
+import { arrivesStill, forgetSteps, installSwipeBack } from './lib/swipeBack';
 import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
@@ -67,7 +67,7 @@ function Shell() {
   useEffect(installSwipeBack, []);
   const d = useStore();
   const [route] = useRoute();
-  const [update, setUpdate] = useState(false);
+  const [update, setUpdate] = useState(false), [run, setRun] = useState(0);   // run: «حضّر» pressed inside «حضّر» starts again from the shelf
   useEffect(() => { const on = () => setUpdate(true); window.addEventListener('xbl-update', on); return () => window.removeEventListener('xbl-update', on); }, []);
 
   const navRef = useRef<HTMLDivElement>(null);
@@ -105,9 +105,9 @@ function Shell() {
   if (!d.household) {
     if (!d.loaded) return <Splash />;
     if (d.loadFailed) return <div className="app center stack" style={{ paddingTop: '28vh', gap: 12, textAlign: 'center' }}>
-      <b style={{ fontSize: 20 }}>ما قدرنا نوصل للخادم</b>
-      <span className="muted">الواجهة تفتح بدون إنترنت، لكن وصفاتكم ومحاصيلكم وتسجيل التجارب تحتاج اتصالًا. الاتصال بجهاز xBloom عبر البلوتوث لا يحتاج إنترنت، لكن الوصفات نفسها تُحمَّل من الخادم.</span>
-      <button className="btn primary" onClick={() => void d.reload()}>أعد المحاولة</button>
+      <b style={{ fontSize: 20 }}>ما قدرنا نفتح بياناتكم</b>
+      <span className="muted">شيّك على الإنترنت وجرّب مرة ثانية. وصفاتكم محفوظة.</span>
+      <button className="btn primary" onClick={() => void d.reload()}>جرّب مرة ثانية</button>
     </div>;
     return <OnboardScreen />;
   }
@@ -130,7 +130,7 @@ function Shell() {
     case 'recipe': if (params.get('brew') === '1') { screen = <BrewScreen key={query + (rest[0] ?? '')} recipeId={sub} />; tab = 'brew'; break; }
       screen = <RecipeDetail key={query + (rest[0] ?? '')} id={sub!} improve={params.get('improve') === '1'} />; tab = 'coffees'; break;
     case 'exp': screen = <ExperimentDetail key={rest[0] ?? ''} id={sub!} />; tab = 'coffees'; break;
-    case 'lab': case 'brew': screen = <BrewScreen key={query + (rest[0] ?? '')} {...brewProps} />; tab = 'brew'; break;
+    case 'lab': case 'brew': screen = <BrewScreen key={`${query}${rest[0] ?? ''}|${run}`} {...brewProps} />; tab = 'brew'; break;
     case 'settings': screen = SettingsNow ? <SettingsNow key={sub ?? ''} section={sub} /> : <Suspense fallback={<div className="center muted" style={{ padding: 40 }}><span className="spinner" /></div>}><SettingsScreen key={sub ?? ''} section={sub} /></Suspense>; tab = 'settings'; break;
     default: screen = <HomeScreen />; tab = 'home';
   }
@@ -139,7 +139,7 @@ function Shell() {
     <SplashOut />
     <main className="app">
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
-      {!d.online && <div className="banner offline"><I.Alert size={18} /><span>غير متصل — تعرض آخر بيانات محفوظة. أي تعديل لن يُحفظ حتى يعود الاتصال.</span></div>}
+      {!d.online && <div className="banner offline"><I.Alert size={18} /><span>ما فيه إنترنت. تشوف آخر نسخة محفوظة، والتعديل ما ينحفظ الحين.</span></div>}
       <RatePrompt deepId={params.get('rate')} />
       <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
@@ -148,8 +148,8 @@ function Shell() {
       {/* «حضّر» in the middle (most used); recipes and coffees live together in «قهوتنا»; settings open from the avatar on the home screen */}
       {([['home', THouse, 'الرئيسية'], ['brew', TCup, 'حضّر'], ['coffees', TSack, 'قهوتنا']] as const).map(([k, Ic, l]) =>
         k === 'brew'
-          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => requestAnimationFrame(() => requestAnimationFrame(() => go(k)))}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
-          : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
+          ? <button key={k} className="snap" aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (location.hash === '#/brew') { forgetSteps(); setRun(x => x + 1); window.scrollTo(0, 0); } else go(k); }}><span className="fab"><Ic size={28} strokeWidth={2} /></span><em>{l}</em></button>
+          : <button key={k} aria-label={l} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (location.hash === `#/${k}`) window.scrollTo({ top: 0, behavior: 'smooth' }); else go(k); }}><span className="pill"><Ic size={22} strokeWidth={tab === k ? 2.1 : 1.75} /></span><em>{l}</em></button>)}
     </div></nav>
   </>);
 }
@@ -158,7 +158,10 @@ function Shell() {
 function Splash() {
   // the logo only appears if the opening takes longer than ~0.6 s (a quick opening shows no logo at all, just the cream colour, then the page); the delay is counted from the real start of the page so the logo never restarts
   const st = { animationDelay: `${(0.6 - performance.now() / 1000).toFixed(3)}s` };
-  return <div id="splash"><img style={st} src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b style={st}>xBloom Lab</b></div>;
+  // still waiting after ~4 s: say so, instead of a logo that looks stuck
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), Math.max(400, 4000 - performance.now())); return () => clearTimeout(t); }, []);
+  return <div id="splash"><img style={st} src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="92" height="92" /><b style={st}>xBloom Lab</b>{slow && <small className="sp-slow" role="status">{navigator.onLine ? 'الإنترنت بطيء، لحظات…' : 'ما فيه إنترنت'}</small>}</div>;
 }
 
 /** The opening screen does not vanish: once, at launch, it dissolves over the first page while that page rises underneath (no cream gap between the two). */

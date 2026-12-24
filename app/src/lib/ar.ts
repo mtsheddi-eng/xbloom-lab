@@ -7,8 +7,11 @@ export function arCount(n: number, f: ArForms): string {
   const m = n % 100;
   return `${n} ${m >= 3 && m <= 10 ? f.few : f.many}`;
 }
-export const RECIPES: ArForms = { one: 'وصفة واحدة', two: 'وصفتان', few: 'وصفات', many: 'وصفة', zero: 'لا وصفات' };
-export const POURS: ArForms = { one: 'صبة وحدة', two: 'صبتان', few: 'صبات', many: 'صبة' };
+export const RECIPES: ArForms = { one: 'وصفة وحدة', two: 'وصفتين', few: 'وصفات', many: 'وصفة', zero: 'لا وصفات' };
+export const TRIALS: ArForms = { one: 'تجربة وحدة', two: 'تجربتين', few: 'تجارب', many: 'تجربة', zero: 'ولا تجربة' };
+export const RATINGS: ArForms = { one: 'تقييم واحد', two: 'تقييمين', few: 'تقييمات', many: 'تقييم' };
+export const FACTS: ArForms = { one: 'معلومة وحدة', two: 'معلومتين', few: 'معلومات', many: 'معلومة' };
+export const POURS: ArForms = { one: 'صبة وحدة', two: 'صبتين', few: 'صبات', many: 'صبة' };
 
 /** «حار»/«بارد» with one kashida (tatweel) so the words look long and balanced wherever they are shown */
 export const HOT_W = 'حـار';

@@ -223,7 +223,7 @@ function wMedian(pairs: [number, number][]): number {
 }
 const meanTemp = (p: RecipeParams) => p.pours.reduce((s, x) => s + x.temperatureC * x.volumeMl, 0) / Math.max(1, p.pours.reduce((s, x) => s + x.volumeMl, 0));
 const PROCESS_AR: Record<Process, string> = { washed: 'مغسولة', natural: 'مجففة', honey: 'عسلية', anaerobic: 'لاهوائية' };
-const ROAST_AR = ['فاتحة', 'فاتحة لمتوسطة', 'متوسطة', 'متوسطة لغامقة', 'غامقة'];
+const ROAST_M = ['فاتح', 'فاتح لمتوسط', 'متوسط', 'متوسط لغامق', 'غامق'];
 
 /** General starting point when no reference matches (common pour-over practice, not attributed to anyone). */
 export function generalBaseline(tp: Profile, doseG: number): { params: RecipeParams; notes: string[] } {
@@ -231,10 +231,10 @@ export function generalBaseline(tp: Profile, doseG: number): { params: RecipePar
   const ratio = [16.5, 16, 16, 15.5, 15][roast];
   let temp = [94, 93, 92, 90, 88][roast];
   let grind = 58 + roast * 2;
-  const notes = [`نقطة بداية عامة لتحميص ${tp.roast == null ? 'غير محدد (افترضنا متوسط)' : ROAST_AR[roast]}`];
-  if (tp.process === 'natural' || tp.process === 'anaerobic') { temp -= tp.process === 'anaerobic' ? 2 : 1; grind += 1; notes.push(`المعالجة ${PROCESS_AR[tp.process]}: حرارة أقل قليلًا`); }
-  if (tp.altitude != null && tp.altitude >= 1800) { temp += 1; grind -= 1; notes.push('ارتفاع عالٍ: حبة أكثف، حرارة أعلى وطحن أنعم قليلًا'); }
-  else if (tp.altitude != null && tp.altitude < 1200) { temp -= 1; grind += 1; notes.push('ارتفاع منخفض: حرارة أقل وطحن أخشن قليلًا'); }
+  const notes = [tp.roast == null ? 'التحميص غير معروف، اعتبرناه متوسط' : `بداية عامة لتحميص ${ROAST_M[roast]}`];
+  if (tp.process === 'natural' || tp.process === 'anaerobic') { temp -= tp.process === 'anaerobic' ? 2 : 1; grind += 1; notes.push(`المعالجة ${PROCESS_AR[tp.process]}: حرارة أقل شوي`); }
+  if (tp.altitude != null && tp.altitude >= 1800) { temp += 1; grind -= 1; notes.push('ارتفاع عالي: حرارة أعلى وطحنة أنعم شوي'); }
+  else if (tp.altitude != null && tp.altitude < 1200) { temp -= 1; grind += 1; notes.push('ارتفاع منخفض: حرارة أقل وطحنة أخشن شوي'); }
   const water = Math.round(doseG * ratio);
   const bloom = Math.round(doseG * 2.5);
   const rest = water - bloom; const a = Math.round(rest * 0.4), b = Math.round(rest * 0.3);
@@ -252,13 +252,13 @@ interface Tweak { temp: number; grind: number; ratio: number; bloomPause: number
 function ratingTweak(desc: string[]): Tweak & { notes: string[] } {
   const t = { temp: 0, grind: 0, ratio: 0, bloomPause: 0, notes: [] as string[] };
   const has = (s: string) => desc.includes(s);
-  if (has('حامضة بزيادة')) { t.grind -= 2; t.temp += 1; t.notes.push('قلت إنها حامضة بزيادة: طحن أنعم وحرارة +1'); }
+  if (has('حامضة بزيادة')) { t.grind -= 2; t.temp += 1; t.notes.push('قلت إنها حامضة بزيادة: طحنة أنعم وحرارة أعلى درجة'); }
   const bitter = has('مرّة') || has('جفاف') || has('تجفّف الفم');
-  if (bitter) { t.grind += 2; t.temp -= 1; t.notes.push(`قلت إنها ${has('مرّة') ? 'مرّة' : 'تجفّف الفم'}: طحن أخشن وحرارة −1`); }
+  if (bitter) { t.grind += 2; t.temp -= 1; t.notes.push(`قلت إنها ${has('مرّة') ? 'مرّة' : 'تجفّف الفم'}: طحنة أخشن وحرارة أقل درجة`); }
   // no sweetness alone reads as under-extracted; next to bitter / drying it is over-extracted, which the line above already corrects
-  if (has('ناقصة حلاوة') && !bitter && !has('حامضة بزيادة')) { t.grind -= 1; t.temp += 1; t.notes.push('قلت إنها ناقصة حلاوة: طحن أنعم وحرارة +1'); }
-  if (has('خفيفة') || has('نكهات ضعيفة')) { t.ratio -= 0.5; t.grind -= 1; t.notes.push('قلت إنها خفيفة: نسبة أقل وطحن أنعم قليلًا'); }
-  if (has('ثقيلة')) { t.ratio += 0.5; t.notes.push('قلت إنها ثقيلة: نسبة أعلى قليلًا'); }
+  if (has('ناقصة حلاوة') && !bitter && !has('حامضة بزيادة')) { t.grind -= 1; t.temp += 1; t.notes.push('قلت إنها ناقصة حلاوة: طحنة أنعم وحرارة أعلى درجة'); }
+  if (has('خفيفة') || has('نكهات ضعيفة')) { t.ratio -= 0.5; t.grind -= 1; t.notes.push('قلت إنها خفيفة: ماء أقل وطحنة أنعم شوي'); }
+  if (has('ثقيلة')) { t.ratio += 0.5; t.notes.push('قلت إنها ثقيلة: ماء أكثر شوي'); }
   return t;
 }
 
@@ -322,7 +322,7 @@ export function labIceShare(ranked: RankedRef[]): { share: number; why: string; 
   const half = pts.reduce((a, x) => a + x.w, 0) / 2; let acc = 0, m = pts[0];
   for (const x of pts) { acc += x.w; m = x; if (acc >= half) break; }
   const share = clamp(Math.round(m.share * 20) / 20, ICE.min, ICE.max);
-  return { share, why: `من ${pts.length > 1 ? `${arCount(pts.length, { ...RECIPES, many: "وصفة" })} باردة منشورة` : `«${m.t}»`}`, from: 'refs' };
+  return { share, why: `من ${pts.length > 1 ? `وصفات باردة منشورة (${pts.length})` : `«${m.t}»`}`, from: 'refs' };
 }
 
 /** Step 1 of every suggestion: the starting recipe at this dose, before hot/iced, strength and taste. */
@@ -346,10 +346,10 @@ export function baseFor(input: BaseInput): Base {
     const p = top.recipe.params!;
     params = scale(p, doseG);
     label = `مبنية على ${KIND_AR[top.kind]} لنفس المحصول`;
-    if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من ${p.doseG} إلى ${doseG} غ بنفس النسبة`);
+    if (Math.abs(p.doseG - doseG) >= 0.5) notes.push(`عدّلنا الكمية من \u200E${p.doseG} g إلى \u200E${doseG} g بنفس النسبة`);
     if (iceUnknown(top.recipe)) {
       params = completeIce(params, iceShare);
-      notes.push(`الثلج غير منشور في المصدر: ${params.iceG} غ من توزيع ${Math.round((1 - shareOr(iceShare)) * 100)}/${Math.round(shareOr(iceShare) * 100)} (${input.iceShare != null ? 'اخترته' : `اختيار المختبر ${labShare?.why}`})، والماء الحار كما نُشر`);
+      notes.push(`الوصفة ما ذكرت الثلج، فحطينا \u200E${params.iceG} g (${input.iceShare != null ? 'اختيارك' : `اختيار المعمل ${labShare?.why}`})، والماء الحار مثل ما هو`);
     }
   } else if (top) {
     basis = ranked.length > 1 ? 'blend' : 'reference';
@@ -369,7 +369,7 @@ export function baseFor(input: BaseInput): Base {
     const forGrind = used.filter(x => !iceUnknown(x.recipe) && x.recipe.shelf?.dripper !== 'other');   // grind numbers only from our machine + dripper
     const ratio = forRatio.length ? Math.round(wMedian(forRatio.map(x => [ratioOf(x.recipe.params!), w(x)])) * 2) / 2 : ratioOf(toHot(base));
     const grind = forGrind.length ? wMedian(forGrind.map(x => [toHot(x.recipe.params!).grindSize, w(x)])) : generalBaseline(tp, doseG).params.grindSize; // iced refs compared at their hot-equivalent grind
-    if (!forGrind.length) notes.push('الطحن من القاعدة العامة: المراجع المشابهة لجهاز أو قمع مختلف');
+    if (!forGrind.length) notes.push('الطحنة تقديرية، لأن الوصفات المشابهة لجهاز ثاني');
     const rpm = wMedian((forGrind.length ? forGrind : used).map(x => [x.recipe.params!.grindRpm, w(x)]));
     let tMean = wMedian(used.map(x => [meanTemp(x.recipe.params!), w(x)]));
     // roast difference between this coffee and the references: lighter → a little hotter
@@ -389,7 +389,7 @@ export function baseFor(input: BaseInput): Base {
     basis = 'general';
     const g = generalBaseline(tp, doseG);
     params = g.params; notes.push(...g.notes);
-    label = 'قاعدة عامة — ما عندكم وصفة محفوظة لمحصول مشابه بعد';
+    label = 'بداية عامة، لأن ما عندكم وصفة لمحصول مشابه';
   }
   return { params, basis, used, ranked, label, notes, tp, doseG, ...(iceShare != null ? { iceShare } : {}), ...(labShare ? { iceWhy: labShare.why } : {}) };
 }
@@ -419,15 +419,15 @@ export function reshape(src: RecipeParams, conv: RecipeParams): { params: Recipe
   const pours = [bloom, ...main].slice(0, SAFE.maxPours);
   const sum = pours.reduce((a, x) => a + x.volumeMl, 0);
   if (sum !== conv.brewWaterMl) pours[pours.length - 1] = { ...pours[pours.length - 1], volumeMl: pours[pours.length - 1].volumeMl + conv.brewWaterMl - sum };
-  return { params: { ...conv, pours }, changed: [`عدد الصبات الرئيسية من ${mainSrc.length} إلى ${m} (حجم الصبة الرئيسية قريب من الأصل: ${Math.round(avg)} مل)`, 'الانتظار بعد كل صبة يحفظ إيقاع الأصل مع مدة الصب الجديدة'] };
+  return { params: { ...conv, pours }, changed: [`صارت الصبات ${m + 1} بدل ${sp.length} عشان تناسب الماء`] };
 }
 
 export function toMode(params: RecipeParams, want: 'hot' | 'iced', iceShare?: number): { params: RecipeParams; note?: string } {
   if (want === 'iced' && params.mode === 'hot') {
     const r = reshape(params, toIced(params, iceShare)), p = r.params;
-    return { params: p, note: `بارد: ${p.brewWaterMl} مل ماء حار فوق ${p.iceG} غ ثلج (نفس قوة الكوب)، ترطيب البن كما هو، وطحن أنعم${r.changed.length ? '؛ ' + r.changed.join('؛ ') : ''}` };
+    return { params: p, note: `بارد: \u200E${p.brewWaterMl} ml ماء حار على \u200E${p.iceG} g ثلج، بنفس القوة وطحنة أنعم${r.changed.length ? '. ' + r.changed.join('. ') : ''}` };
   }
-  if (want === 'hot' && params.mode === 'iced') { const r = reshape(params, toHot(params)); return { params: r.params, note: `حار: الثلج صار ماء تحضير بنفس قوة الكوب، ترطيب البن كما هو، وطحن أخشن${r.changed.length ? '؛ ' + r.changed.join('؛ ') : ''}` }; }
+  if (want === 'hot' && params.mode === 'iced') { const r = reshape(params, toHot(params)); return { params: r.params, note: `حار: الثلج صار ماء بنفس القوة، وطحنة أخشن${r.changed.length ? '. ' + r.changed.join('. ') : ''}` }; }
   return { params };
 }
 
@@ -450,7 +450,7 @@ function describeShared(r: RankedRef, tp: Profile): string {
   const out: string[] = [];
   if (r.shared.includes('origin') && r.coffee) { const o = originOf(r.coffee); if (o) out.push(o.ar); }
   if (r.shared.includes('process') && tp.process) out.push(PROCESS_AR[tp.process]);
-  if (r.shared.includes('roast') && tp.roast != null) out.push(`تحميص ${ROAST_AR[tp.roast]}`);
+  if (r.shared.includes('roast') && tp.roast != null) out.push(`تحميص ${ROAST_M[tp.roast]}`);
   return out.slice(0, 3).join(' · ');
 }
 

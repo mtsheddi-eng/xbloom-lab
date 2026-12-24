@@ -45,10 +45,10 @@ function PushPrompt() {
   if ('bluetooth' in navigator) return null;   // Bluetooth browsers have no push: the in-app reminder below does the job
   if (!st || snoozed || st === 'on' || st === 'unsupported' || st === 'denied') return null;
   const snooze = () => { try { localStorage.setItem(PUSH_SNOOZE, String(Date.now())); } catch { /* */ } setSnoozed(true); };
-  if (st === 'needs-install') return <div className="banner info" style={{ alignItems: 'center' }}><I.Info size={18} /><span className="grow">لتصلك تنبيهات التقييم: افتح التطبيق من أيقونته على الشاشة الرئيسية.</span><button className="row-x" aria-label="إخفاء" onClick={snooze}><I.Close size={16} /></button></div>;
+  if (st === 'needs-install') return <div className="banner info" style={{ alignItems: 'center' }}><I.Info size={18} /><span className="grow">عشان يجيك تنبيه التقييم، افتح التطبيق من أيقونته في شاشة الجوال.</span><button className="row-x" aria-label="إخفاء" onClick={snooze}><I.Close size={16} /></button></div>;
   const turnOn = async () => {
     setBusy(true);
-    try { const r = await enablePush(); setSt(r); if (r === 'on') toast('تم تفعيل التنبيهات'); else if (r === 'denied') toast('الإشعارات محظورة. فعّلها من إعدادات الجوال.', 'err'); }
+    try { const r = await enablePush(); setSt(r); if (r === 'on') toast('اشتغلت التنبيهات'); else if (r === 'denied') toast('التنبيهات مقفلة. شغّلها من إعدادات الجوال.', 'err'); }
     catch { toast('ما قدرنا نفعّل التنبيهات. جرّب مرة ثانية.', 'err'); } finally { setBusy(false); }
   };
   return <div className="banner info" style={{ alignItems: 'center' }}><I.Bell size={18} /><span className="grow">فعّل التنبيهات ونذكّرك تقيّم قهوتك بعد التحضير.</span>
@@ -99,12 +99,12 @@ function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
   const d = useStore();
   const items = useMemo<Cup[]>(() => d.brews.filter(b => b.status === 'brewed').sort((a, b) => b.created_at.localeCompare(a.created_at)).flatMap(b => {
     const r = d.recipes.find(x => x.id === b.recipe_id); if (!r) return [];
-    const cid = r.coffee_id ?? d.lots.find(l => l.id === b.lot_id)?.coffee_id;
+    const cid = r.coffee_id;
     const c = cid ? d.coffees.find(x => x.id === cid) : undefined;
     const v = d.versions.find(x => x.id === b.recipe_version_id);
     const ts = d.tastings.filter(x => x.brew_session_id === b.id);
     return [{ b, r, c, mode: (v?.params.mode ?? r.mode ?? 'hot') as string, ts, t: ts.find(x => x.user_id === d.uid) ?? ts[0] }];   // either of us may rate any cup: my opinion first, else the other's
-  }).slice(0, 2), [d.brews, d.recipes, d.coffees, d.lots, d.versions, d.tastings, d.uid]);
+  }).slice(0, 2), [d.brews, d.recipes, d.coffees, d.versions, d.tastings, d.uid]);
   const [open, setOpen] = useState<string | null>(null), kept = useRef<Cup>();
   const cup = items.find(x => x.b.id === open); if (cup) kept.current = cup;
   if (!items.length) return null;
@@ -115,7 +115,7 @@ function Journal({ onRate }: { onRate: (b: Brew, n: number) => void }) {
       <span className="dy-t"><b dir="auto">{c ? baseName(c.name) : r.title}</b><small>{c && <><bdi><RName t={labelOf(d, r, c)} /></bdi><i>·</i></>}<span>{cupTime(b.created_at)}</span></small></span>
       <span className="dy-e">{t ? <><Stars n={starsOf(t)} size={14} />{t.descriptors[0] && <small>{t.descriptors[0]}</small>}</> : <em>قيّمها</em>}</span>
       <span className="dy-w" role="img" aria-label={`حضّرها ${d.profileOf(b.created_by)?.display_name ?? ''}`}><Avatar p={d.profileOf(b.created_by)} /></span></button>)}</div>
-    <Sheet open={!!cup} onClose={() => setOpen(null)} title="الكوب" footer={kept.current && <button className="btn primary big block" onClick={() => { const id = kept.current!.b.id; setOpen(null); go(`brew?rebrew=${id}&go=1`); }}>عِدها</button>}>
+    <Sheet open={!!cup} onClose={() => setOpen(null)} title="الكوب" footer={kept.current && <button className="btn primary big block" onClick={() => { const id = kept.current!.b.id; setOpen(null); go(`brew?rebrew=${id}&go=1`); }}>عيدها</button>}>
       {kept.current && <CupBody x={kept.current} onRate={n => { setOpen(null); onRate(kept.current!.b, n); }} onMore={() => { setOpen(null); go(`exp/${kept.current!.b.id}`); }} />}</Sheet>
   </>;
 }
@@ -145,7 +145,7 @@ export function HomeScreen() {
   const rateList = toRate(d, uid).slice(0, 1);
   const pending = pendingMine(d, uid);
   // the same liked coffee every day until I ask for something else
-  const usual = useMemo(() => steadyCoffee(d, uid, id => !!(nextCup(d, uid, id, 'hot') || nextCup(d, uid, id, 'iced'))) ?? suggestCoffee(d, uid, d.prefs, launchRot)?.coffee ?? null, [d, uid]);
+  const usual = useMemo(() => steadyCoffee(d, uid, id => !!(nextCup(d, uid, id, 'hot') || nextCup(d, uid, id, 'iced'))) ?? suggestCoffee(d, uid, launchRot)?.coffee ?? null, [d, uid]);
   const [tryId, setTry] = useState(trying);
   const tryCup = tryId && tryId !== usual?.id ? d.coffees.find(c => c.id === tryId && !c.archived_at) : undefined, shown = tryCup ?? usual;
   const others = useMemo(() => usual ? otherCoffees(d, uid, usual.id) : [], [d, uid, usual]);

@@ -98,17 +98,17 @@ export function validate(p: LooseParams): Issue[] {
   const err = (field: string, message: string, suggestion?: string) => issues.push({ field, severity: 'error', message, suggestion });
   const warn = (field: string, message: string, suggestion?: string) => issues.push({ field, severity: 'warning', message, suggestion });
 
-  if (p.schemaVersion !== 1) err('schemaVersion', 'إصدار الصيغة غير معروف (المتوقع 1).');
-  if (p.mode !== 'hot' && p.mode !== 'iced') err('mode', 'نوع التحضير يجب أن يكون حار أو بارد.');
-  if (p.device && p.device !== 'xbloom_studio') err('device', 'الجهاز المدعوم حاليًا xBloom Studio فقط.');
-  if (p.dripper && p.dripper !== 'omni_dripper_2') err('dripper', 'القمع المدعوم حاليًا Omni Dripper 2 فقط.');
+  if (p.schemaVersion !== 1) err('schemaVersion', 'صيغة الوصفة ما نعرفها.');
+  if (p.mode !== 'hot' && p.mode !== 'iced') err('mode', 'اختر حار أو بارد.');
+  if (p.device && p.device !== 'xbloom_studio') err('device', 'ندعم جهاز xBloom Studio بس.');
+  if (p.dripper && p.dripper !== 'omni_dripper_2') err('dripper', 'ندعم قمع Omni Dripper 2 بس.');
 
   // dose
   if (!isNum(p.doseG)) err('doseG', 'كمية البن ناقصة.');
   else if (p.doseG < SAFE.doseG.min || p.doseG > SAFE.doseG.max)
-    err('doseG', `كمية البن \u200E${p.doseG} g خارج ما يقبله الجهاز (${SAFE.doseG.min}–\u200E${SAFE.doseG.max} g).`);
+    err('doseG', `كمية البن \u200E${p.doseG} g ما يقبلها الجهاز (من ${SAFE.doseG.min} إلى ${SAFE.doseG.max} g).`);
   else if (p.doseG > SAFE.dripperDoseG)
-    warn('doseG', `\u200E${p.doseG} g أكثر من توصية xBloom للقمع (\u200E${SAFE.dripperDoseG} g) — انتبه لامتلاء القمع.`);
+    warn('doseG', `\u200E${p.doseG} g كثيرة على القمع، وممكن يطفح (المعتاد لين \u200E${SAFE.dripperDoseG} g).`);
 
   // water
   if (!isNum(p.brewWaterMl) || p.brewWaterMl <= 0) err('brewWaterMl', 'كمية ماء التحضير ناقصة.');
@@ -120,13 +120,13 @@ export function validate(p: LooseParams): Issue[] {
   // iced separation
   if (isNum(p.iceG) && p.iceG < 0) err('iceG', 'وزن الثلج لا يكون سالبًا.');
   if (isNum(p.postBrewWaterMl) && p.postBrewWaterMl < 0) err('postBrewWaterMl', 'الماء المضاف لا يكون سالبًا.');
-  if (p.mode === 'hot' && ((p.iceG ?? 0) > 0)) err('iceG', 'وصفة حارة فيها ثلج — غيّر النوع إلى بارد أو احذف الثلج.');
+  if (p.mode === 'hot' && ((p.iceG ?? 0) > 0)) err('iceG', 'وصفة حارة فيها ثلج. خلّها باردة أو احذف الثلج.');
   if (p.mode === 'iced' && !((p.iceG ?? 0) > 0) && !((p.postBrewWaterMl ?? 0) > 0))
     warn('iceG', 'وصفة باردة بدون ثلج أو ماء مضاف؛ تأكد من الكميات.');
 
   // pours
   const pours = Array.isArray(p.pours) ? p.pours : [];
-  if (pours.length === 0) err('pours', 'لا توجد صبات.');
+  if (pours.length === 0) err('pours', 'ما فيه صبات.');
   if (pours.length > SAFE.maxPours) err('pours', `عدد الصبات ${pours.length} أكثر من الحد (${SAFE.maxPours}).`);
   pours.forEach((x, i) => {
     const f = (k: string) => `pours.${i}.${k}`;
@@ -135,14 +135,14 @@ export function validate(p: LooseParams): Issue[] {
     else {
       if (x.volumeMl < SAFE.minPourMl) warn(f('volumeMl'), `الصبة ${n}: \u200E${x.volumeMl} ml صغيرة جدًا.`);
       if (isNum(p.doseG) && x.volumeMl > p.doseG * SAFE.pourWarnPerGram)
-        warn(f('volumeMl'), `الصبة ${n}: \u200E${x.volumeMl} ml كبيرة لجرعة \u200E${p.doseG} g وقد ترفع الماء في القمع. زمن التصريف يعتمد على البن والفلتر ولا يمكن ضمانه.`,
-          `قسّمها إلى صبتين.`);
+        warn(f('volumeMl'), `الصبة ${n}: \u200E${x.volumeMl} ml كثيرة وممكن يطفح القمع.`,
+          `قسّمها صبتين.`);
     }
     if (!isNum(x?.temperatureC)) err(f('temperatureC'), `الصبة ${n}: الحرارة ناقصة.`);
     else rangeCheck(x.temperatureC, f('temperatureC'), `الصبة ${n}: الحرارة`, API_RANGES.temperatureC, err);
     if (!isNum(x?.flowMlS)) err(f('flowMlS'), `الصبة ${n}: سرعة التدفق ناقصة.`);
     else rangeCheck(x.flowMlS, f('flowMlS'), `الصبة ${n}: التدفق`, API_RANGES.flowMlS, err);
-    if (!x?.pattern || !API_RANGES.patterns.includes(x.pattern)) err(f('pattern'), `الصبة ${n}: نمط الصب غير مدعوم (${String(x?.pattern ?? 'ناقص')}).`, 'spiral / circular / centered');
+    if (!x?.pattern || !API_RANGES.patterns.includes(x.pattern)) err(f('pattern'), `الصبة ${n}: اختر نمط الصب.`);
     if (!isNum(x?.pauseAfterS)) err(f('pauseAfterS'), `الصبة ${n}: الانتظار ناقص.`);
     else rangeCheck(x.pauseAfterS, f('pauseAfterS'), `الصبة ${n}: الانتظار`, API_RANGES.pauseAfterS, err);
   });
@@ -151,7 +151,7 @@ export function validate(p: LooseParams): Issue[] {
   if (isNum(p.brewWaterMl) && pours.length && pours.every(x => isNum(x?.volumeMl))) {
     const { pourTotalMl } = compute(p as unknown as RecipeParams);
     if (Math.abs(pourTotalMl - p.brewWaterMl) > 0.5)
-      err('pours', `مجموع الصبات \u200E${pourTotalMl} ml لا يساوي ماء التحضير \u200E${p.brewWaterMl} ml.`,
+      err('pours', `مجموع الصبات \u200E${pourTotalMl} ml، والماء \u200E${p.brewWaterMl} ml. لازم يتساوون.`,
         `عدّل الصبة الأخيرة بـ \u200E${round1(p.brewWaterMl - pourTotalMl)} ml أو غيّر ماء التحضير إلى ${pourTotalMl}.`);
   }
   if (isNum(p.doseG) && isNum(p.brewWaterMl) && p.doseG > 0) {
@@ -167,7 +167,7 @@ function rangeCheck(v: unknown, field: string, label: string, r: { min: number; 
   err: (f: string, m: string, s?: string) => void) {
   if (!isNum(v)) { err(field, `${label} ناقصة.`); return; }
   if (v < r.min || v > r.max) err(field, `${label} ${v} خارج المدى (${r.min}–${r.max}).`);
-  else if (r.step && !onStep(v, r.step)) err(field, `${label} ${v} لا تطابق خطوة الجهاز (${r.step}).`,
+  else if (r.step && !onStep(v, r.step)) err(field, `${label} ${v} ما يقبله الجهاز. أقرب قيمة.`,
     `${round1(Math.round(v / r.step) * r.step)}`);
 }
 
@@ -202,17 +202,18 @@ export function solveQuantity(input: { doseG?: number; brewWaterMl?: number; rat
 export function diffSummary(a: RecipeParams, b: RecipeParams): string {
   const out: string[] = [];
   const cmp = (label: string, x: unknown, y: unknown) => { if (JSON.stringify(x) !== JSON.stringify(y)) out.push(`${label} ${fmt(x)} ← ${fmt(y)}`); };
-  cmp('النوع', a.mode, b.mode); cmp('البن', a.doseG, b.doseG); cmp('الماء', a.brewWaterMl, b.brewWaterMl);
+  cmp('النوع', MODE_W[a.mode], MODE_W[b.mode]); cmp('البن', a.doseG, b.doseG); cmp('الماء', a.brewWaterMl, b.brewWaterMl);
   cmp('الثلج', a.iceG, b.iceG); cmp('الطحنة', a.grindSize, b.grindSize); cmp('سرعة المطحنة', a.grindRpm, b.grindRpm);
   if (a.pours.length !== b.pours.length) out.push(`عدد الصبات ${a.pours.length} ← ${b.pours.length}`);
   else a.pours.forEach((x, i) => {
     const y = b.pours[i];
     (['volumeMl', 'temperatureC', 'flowMlS', 'pattern', 'pauseAfterS'] as const).forEach(k => {
-      if (x[k] !== y[k]) out.push(`الصبة ${i + 1} ${POUR_LABEL[k]} ${fmt(x[k])} ← ${fmt(y[k])}`);
+      if (x[k] !== y[k]) out.push(`الصبة ${i + 1} ${POUR_LABEL[k]} ${k === 'pattern' ? PATTERN_AR[x.pattern] : fmt(x[k])} ← ${k === 'pattern' ? PATTERN_AR[y.pattern] : fmt(y[k])}`);
     });
   });
   return out.join('، ') || 'بدون تغيير';
 }
+const MODE_W: Record<string, string> = { hot: 'حار', iced: 'بارد' };
 const fmt = (v: unknown) => (v === undefined || v === null ? '—' : String(v));
 export const POUR_LABEL = { volumeMl: 'الكمية', temperatureC: 'الحرارة', flowMlS: 'التدفق', pattern: 'النمط', pauseAfterS: 'الانتظار' } as const;
 export const PATTERN_AR: Record<PourPattern, string> = { spiral: 'حلزوني', circular: 'دائري', centered: 'مركزي' };

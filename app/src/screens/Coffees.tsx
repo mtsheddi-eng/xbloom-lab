@@ -1,5 +1,4 @@
-import { HOT_W, ICED_W } from '../lib/ar';
-import { processAr } from '../lib/ar';
+import { arCount, FACTS, HOT_W, ICED_W, processAr } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
@@ -11,7 +10,7 @@ import { deleteBagPhoto, uploadBagPhoto, useSignedUrl, isToday, mainPhoto } from
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
-import { Empty, Field, RName, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk } from '../ui/kit';
+import { Empty, Field, RName, Sheet, Stars, Who, back, copyText, go, useAction, useToast, ItemBar, MenuSheet, useAsk, usePageState, Gone } from '../ui/kit';
 import * as I from '../ui/icons';
 import { Flag } from '../ui/Origin';
 import { originOf } from '../domain/origin';
@@ -43,9 +42,10 @@ function OriginWords({ c, size = 20, short }: { c: Coffee; size?: number; short?
 /** «قهوتنا»: every coffee on the shelf; its recipes are one tap inside it. The whole recipe book and every cup brewed are the two rows under it */
 export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
   const d = useStore();
-  const [q, setQ] = useState('');
-  const [showArchived, setShowArchived] = useState(false);
+  const [q, setQ] = usePageState('q', '');
+  const [showArchived, setShowArchived] = usePageState('arch', false);
   const [adding, setAdding] = useState(!!autoAdd);
+  useEffect(() => { if (autoAdd) history.replaceState(history.state, '', '#/coffees'); }, [autoAdd]);   // the add sheet opens once: «رجوع» never brings it back
   const archivedCount = d.coffees.filter(c => c.archived_at).length, live = d.coffees.length - archivedCount;
   const list = useMemo(() => (showArchived ? d.coffees.filter(c => c.archived_at) : coffeesByRecentUse(d))
     .filter(c => !q.trim() || matches(q, coffeeHaystack(c))), [d, q, showArchived]);
@@ -57,7 +57,7 @@ export function CoffeesScreen({ autoAdd }: { autoAdd?: boolean }) {
     </div>
     {live > 8 && <div className="search" style={{ marginTop: 14 }}><I.Search size={18} /><input className="input" type="search" placeholder="ابحث بالاسم أو المحمصة أو البلد" value={q} onChange={e => setQ(e.target.value)} /></div>}
     {list.length === 0
-      ? (q ? <Empty icon={<I.Search size={28} />} title="لا توجد نتائج" text="جرّب كلمة ثانية." />
+      ? (q ? <Empty icon={<I.Search size={28} />} title="ما لقينا شي" text="جرّب كلمة ثانية." />
         : showArchived ? <Empty icon={<I.Archive size={28} />} title="ما فيه محاصيل مؤرشفة" />
         : <Empty icon={<I.BagArt size={40} />} title="ما فيه محاصيل بعد" text="صوّر الكيس أو الصق بياناته أو اكتبها بنفسك."><button className="btn primary" onClick={() => setAdding(true)}><I.Plus size={18} />أضف أول محصول</button></Empty>)
       : <Shelf coffees={list} onAdd={q.trim() || showArchived ? undefined : () => setAdding(true)} onPick={c => go(`coffee/${c.id}`)} />}
@@ -175,7 +175,7 @@ function LinkPhoto({ saved, replaces, take, onFound }: { saved: string; replaces
 }
 
 const ordinary = (c?: Coffee) => c?.photo_paths.filter(p => !isToday(p)) ?? [];
-export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, initialPhotos, saveLabel }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string; initialPhotos?: File[]; saveLabel?: string }) {
+export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string }) {
   const [dupOf, setDupOf] = useState<Coffee | null>(null);
   const [dupOk, setDupOk] = useState(false);
   const d = useStore();
@@ -184,7 +184,6 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
   const init = (c = coffee) => ({
     name: c?.name ?? '', notes: c?.flavor_notes.join('، ') ?? '', source_url: c?.source_url ?? '',
     ...Object.fromEntries(ALL.map(([k]) => [k, (c?.[k] as string) ?? ''])),
-    roast_date: '', bag_weight_g: '',
   } as Record<string, string>);
   const [f, setF] = useState(init);
   const [srcs, setSrcs] = useState<Record<string, string>>({});
@@ -203,7 +202,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPhotos?.length ? 'photo' : initialPaste ? 'paste' : null); setPhotos((initialPhotos ?? []).slice(0, 2).map(file => ({ file, url: URL.createObjectURL(file) }))); setKept(ordinary(coffee)); setKeptToday(coffee?.photo_paths.find(isToday)); setNewToday(null); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
+    if (open) { setOpened(coffee); setF(init()); setSrcs({}); setReadInfo(null); setReadFor(''); setDupOf(null); setDupOk(false); setConflict(null); setMethod(coffee ? 'manual' : initialPaste ? 'paste' : null); setPhotos([]); setKept(ordinary(coffee)); setKeptToday(coffee?.photo_paths.find(isToday)); setNewToday(null); setPaste(''); setPasteInfo(null); if (initialPaste) setTimeout(() => applyPaste(initialPaste), 0); }
   }
   useEffect(() => () => photos.forEach(p => URL.revokeObjectURL(p.url)), [photos]);
   useEffect(() => () => { if (newToday) URL.revokeObjectURL(newToday.url); }, [newToday]);
@@ -223,7 +222,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       ...Object.assign({}, ...ALL.map(([k]) => pick(k as string, fields[k as keyof CoffeeFields]))),
       ...pick('name', fields.name),
       ...(fields.flavor_notes && keep('notes') ? { notes: fields.flavor_notes.join('، ') } : {}),
-      ...pick('source_url', fields.source_url), ...pick('roast_date', fields.roast_date), ...pick('bag_weight_g', fields.bag_weight_g),
+      ...pick('source_url', fields.source_url),
     }));
     setSrcs(s => ({ ...s, ...Object.fromEntries(found.filter(k => keep(k === 'flavor_notes' ? 'notes' : k)).map(k => [k === 'flavor_notes' ? 'notes' : k, src])) }));
   };
@@ -242,13 +241,13 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         const r = await lab<{ fields: CoffeeFields }>({ action: 'read_bag', images });
         const found = Object.keys(r.fields);
         fillFields(r.fields, found, 'bag', true);
-        setReadInfo({ msg: found.length ? `قرأت ${found.length} معلومة من الكيس. راجعها قبل الحفظ.` : 'ما لقيت بيانات واضحة في الصورة. اكتبها تحت.' });
+        setReadInfo({ msg: found.length ? `قرينا ${arCount(found.length, FACTS)} من الكيس. راجعها قبل الحفظ.` : 'ما لقينا بيانات واضحة في الصورة. اكتبها تحت.' });
       } catch (e) { setReadInfo({ msg: labMessage(e), err: true }); }
   }
   const applyPaste = (text: string) => {
     setPaste(text);
     const r = parseCoffee(text);
-    if (!r.ok) { setPasteInfo(text.trim() ? 'ما قدرت أقرأ البيانات. تأكد إنك نسخت رد المساعد كامل.' : null); return; }
+    if (!r.ok) { setPasteInfo(text.trim() ? 'ما قدرنا نقرأ البيانات. تأكد إنك نسخت رد المساعد كامل.' : null); return; }
     const fields = r.fields as CoffeeFields;
     setF(s => ({
       ...s,
@@ -256,11 +255,9 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       ...(fields.name ? { name: fields.name } : {}),
       ...(fields.flavor_notes ? { notes: fields.flavor_notes.join('، ') } : {}),
       ...(fields.source_url ? { source_url: fields.source_url } : {}),
-      ...(fields.roast_date ? { roast_date: fields.roast_date } : {}),
-      ...(fields.bag_weight_g ? { bag_weight_g: String(fields.bag_weight_g) } : {}),
     }));
     setSrcs(s => ({ ...s, ...Object.fromEntries(r.found.map(k => [k, 'assistant'])) }));
-    setPasteInfo(`قرأت ${r.found.length} معلومة. راجعها تحت قبل الحفظ.`);
+    setPasteInfo(`قرينا ${arCount(r.found.length, FACTS)}. راجعها تحت قبل الحفظ.`);
   };
 
   const payload = (base?: Coffee) => {
@@ -278,13 +275,6 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
     return row;
   };
 
-  const addAsBag = () => run(async () => {
-    if (!dupOf) return false;
-    const { error } = await supabase.rpc('add_lot', { p_coffee_id: dupOf.id, p_roast_date: f.roast_date || null, p_bag_weight_g: f.bag_weight_g ? Number(f.bag_weight_g) : 250, p_remaining_g: null });
-    if (error) throw error;
-    await d.reload(['lots']); const id = dupOf.id; setDupOf(null); onClose();
-    if (onCreated) onCreated(id); else go(`coffee/${id}`);
-  }, 'أضفنا عبوة جديدة للمحصول الموجود');
   const save = (force?: Coffee, sure = dupOk) => run(async () => {
     if (!d.household) return false;
     if (!coffee && !sure) { // the same coffee under another name/spelling? ask once before adding it again
@@ -301,11 +291,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
     if (!coffee) {
       const { data, error } = await supabase.from('coffees').insert({ household_id: d.household.id, ...payload(), ...link, photo_paths: [...paths, ...today] }).select('id').single();
       if (error) throw error;
-      if (f.roast_date || f.bag_weight_g) {
-        const { error: e2 } = await supabase.rpc('add_lot', { p_coffee_id: data.id, p_roast_date: f.roast_date || null, p_bag_weight_g: f.bag_weight_g ? Number(f.bag_weight_g) : null, p_remaining_g: null });
-        if (e2) throw e2;
-      }
-      await d.reload(['coffees', 'lots']);
+      await d.reload(['coffees']);
       onClose();
       if (onCreated) onCreated(data.id); else go(`coffee/${data.id}`);
     } else {
@@ -321,9 +307,9 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
       for (const x of removed) await deleteBagPhoto(x).catch(() => {});
       setConflict(null); setOpened(undefined); await d.reload(['coffees']); onClose();
     }
-  }, coffee ? 'تم الحفظ' : 'تمت إضافة المحصول');
+  }, coffee ? 'انحفظ' : 'أضفنا المحصول');
 
-  const showForm = !!coffee || method === 'manual' || method === 'photo' || (method === 'paste' && !!pasteInfo && !/ما قدرت/.test(pasteInfo));
+  const showForm = !!coffee || method === 'manual' || method === 'photo' || (method === 'paste' && !!pasteInfo && !/ما قدرنا/.test(pasteInfo));
   const srcOf = (k: string) => srcs[k] ? SRC_AR[srcs[k]] : coffee?.field_sources?.[k] ? SRC_AR[coffee.field_sources[k]] : undefined;
   const fieldEl = (k: string, label: string, props: Record<string, unknown> = {}) => (
     <Field key={k} label={label} src={srcOf(k)}>
@@ -331,23 +317,24 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
         : <input value={f[k]} onChange={e => set(k, e.target.value)} {...props} />}
     </Field>);
 
+  const start = init(), dirty = open && !busy && (Object.keys(start).some(k => (f[k] ?? '').trim() !== (start[k] ?? '').trim()) || photos.length > 0 || !!newToday || (!!coffee && (kept.length !== ordinary(coffee).length || keptToday !== coffee.photo_paths.find(isToday))));
   return (
-    <Sheet open={open} onClose={onClose} title={coffee ? 'تعديل المحصول' : 'محصول جديد'}
-      footer={(showForm || coffee) ? <button className="btn primary block big" disabled={busy || !f.name.trim()} onClick={() => save()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />{saveLabel ?? 'حفظ المحصول'}</>}</button> : undefined}>
+    <Sheet open={open} dirty={dirty} onClose={onClose} title={coffee ? 'تعديل المحصول' : 'محصول جديد'}
+      footer={(showForm || coffee) ? <button className="btn primary block big" disabled={busy || !f.name.trim()} onClick={() => save()}>{busy ? <span className="spinner" /> : <><I.Check size={20} />حفظ المحصول</>}</button> : undefined}>
       <div className="stack">
         {dupOf && <div className="banner info" style={{ display: 'block' }}>
-          <b>عندكم هذا المحصول غالبًا: «{dupOf.name}»{dupOf.roaster ? ` — ${dupOf.roaster}` : ''}</b>
-          <div className="small" style={{ marginTop: 4 }}>إذا هو نفسه، أضف الكيس كعبوة جديدة له بدل محصول مكرر.</div>
+          <b>عندكم «{dupOf.name}»{dupOf.roaster ? ` من ${dupOf.roaster}` : ''}</b>
+          <div className="small" style={{ marginTop: 4 }}>هو نفسه؟</div>
           <div className="grid2" style={{ marginTop: 10 }}>
-            <button className="btn sm primary" disabled={busy} onClick={addAsBag}>أضفه كعبوة جديدة</button>
+            <button className="btn sm primary" disabled={busy} onClick={() => { const id = dupOf.id; setDupOf(null); onClose(); if (onCreated) onCreated(id); else go(`coffee/${id}`); }}>إيه، افتحه</button>
             <button className="btn sm" disabled={busy} onClick={() => { setDupOk(true); setDupOf(null); save(undefined, true); }}>لا، محصول مختلف</button>
           </div>
         </div>}
         {conflict && <div className="banner err" style={{ display: 'block' }}>
-          <b>تم تعديل هذه البيانات من الطرف الآخر</b>
-          <div className="small">آخر تعديل {relTime(conflict.updated_at)}. راجع ثم اختر:</div>
+          <b>{d.profileOf(conflict.updated_by)?.display_name ?? 'شريكك'} عدّل هالمحصول قبلك</b>
+          <div className="small">آخر تعديل {relTime(conflict.updated_at)}. راجع واختر:</div>
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn sm" onClick={() => { setF(init(conflict)); setSrcs({}); d.reload(['coffees']); setOpened(conflict); setConflict(null); toast('تم تحميل نسخة الطرف الآخر'); }}>اعرض نسخته</button>
+            <button className="btn sm" onClick={() => { setF(init(conflict)); setSrcs({}); d.reload(['coffees']); setOpened(conflict); setConflict(null); toast('فتحنا النسخة الجديدة'); }}>اعرض نسخته</button>
             <button className="btn sm primary" onClick={() => save(conflict)}>احفظ تعديلي فوقها</button>
           </div>
         </div>}
@@ -375,31 +362,28 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste, ini
           : <label className="drop"><I.Camera size={28} />صوّر الكيس أو اختر صورة<small>صورة أو صورتين (الأمام والخلف)</small>
             <input type="file" accept="image/*" multiple onChange={e => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}
           <LinkPhoto key={`${coffee?.id ?? 'new'}${open}`} saved={f.source_url} replaces={photos.length + kept.length > 0} take={takeLink} onFound={coffee ? undefined : file => { if (labOn && method === 'photo' && !photos.length) void readBag([file]); }} />
-          {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'أقرأ الكيس…' : readInfo.msg}</span></div>}
+          {method === 'photo' && labOn && readInfo && <div className={`issue ${readInfo.err ? 'warning' : 'okay'}`}>{readInfo.busy ? <span className="spinner" /> : readInfo.err ? <I.Alert size={18} /> : <I.Sparkle size={18} />}<span>{readInfo.busy ? 'نقرأ الكيس…' : readInfo.msg}</span></div>}
           {method === 'photo' && labOn && !photos.length && <div className="banner info small"><I.Sparkle size={18} /><span>صوّر الكيس ونعبّي البيانات تلقائيًا.</span></div>}
-          {method === 'photo' && !labOn && <div className="banner info small"><I.Info size={18} /><span>القراءة التلقائية للكيس تأتي مع المختبر الذكي. الحين: اكتب الاسم تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}
+          {method === 'photo' && !labOn && <div className="banner info small"><I.Info size={18} /><span>اكتب البيانات تحت، أو <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => setMethod('paste')}>خلّ مساعدك يقرأ الصورة</button> والصق رده.</span></div>}
         </div>}
 
         {method === 'paste' && !coffee && <div className="stack">
           <div className="card flat steps" style={{ marginBottom: 0 }}>
             <div className="step"><div className="grow"><b>انسخ طلب القراءة</b><div className="small muted">أرسله لـ ChatGPT أو Claude مع صورة الكيس أو رابط المحمصة.</div>
-              <button className="btn sm" style={{ marginTop: 8 }} onClick={async () => { await copyText(coffeeTemplate()); toast('تم نسخ الطلب'); }}><I.Copy size={16} />نسخ الطلب</button></div></div>
-            <div className="step"><div className="grow"><b>الصق الرد هنا</b><div className="small muted">نملأ الحقول تلقائيًا، وما لم يُذكر يبقى فارغًا.</div></div></div>
+              <button className="btn sm" style={{ marginTop: 8 }} onClick={async () => { await copyText(coffeeTemplate()); toast('نسخنا الطلب'); }}><I.Copy size={16} />نسخ الطلب</button></div></div>
+            <div className="step"><div className="grow"><b>الصق الرد هنا</b><div className="small muted">نعبّي البيانات لك، واللي ما انذكر يبقى فاضي.</div></div></div>
           </div>
           <div className="row">
             <button className="btn sm" onClick={async () => { try { applyPaste(await navigator.clipboard.readText()); } catch { toast('اسمح بالوصول للحافظة أو الصق يدويًا.', 'err'); } }}><I.Clipboard size={16} />لصق من الحافظة</button>
           </div>
           <Field label="رد المساعد"><textarea dir="auto" value={paste} onChange={e => applyPaste(e.target.value)} placeholder="المحصول: …&#10;المحمصة: …" style={{ minHeight: 110 }} /></Field>
-          {pasteInfo && <div className={`issue ${/ما قدرت/.test(pasteInfo) ? 'warning' : 'okay'}`}>{/ما قدرت/.test(pasteInfo) ? <I.Alert size={18} /> : <I.Check size={18} />}<span>{pasteInfo}</span></div>}
+          {pasteInfo && <div className={`issue ${/ما قدرنا/.test(pasteInfo) ? 'warning' : 'okay'}`}>{/ما قدرنا/.test(pasteInfo) ? <I.Alert size={18} /> : <I.Check size={18} />}<span>{pasteInfo}</span></div>}
         </div>}
 
         {showForm && <div className="stack">
           {fieldEl('name', 'اسم المحصول *', { maxLength: 120, autoFocus: method === 'manual' && !coffee })}
           <div className="grid2">{BASIC.slice(0, 2).map(([k, l]) => fieldEl(k, l))}</div>
-          <ChipPick label="المعالجة" src={srcOf('process')} value={f.process} options={PROCESS} onChange={v => set('process', v)} placeholder="مثل: هني أسود، تخمير طويل…" />
-          {!coffee && <div className="grid2">
-            <Field label="تاريخ التحميص" src={srcs.roast_date ? SRC_AR[srcs.roast_date] : undefined}><input type="date" value={f.roast_date} onChange={e => set('roast_date', e.target.value)} /></Field>
-          </div>}
+          <ChipPick label="المعالجة" src={srcOf('process')} value={f.process} options={PROCESS} onChange={v => set('process', v)} placeholder="مثل: بلاك هني، تخمير طويل…" />
           <details className="more" open={extraFilled}>
             <summary><I.Chevron size={18} />تفاصيل إضافية</summary>
             <div className="stack" style={{ marginTop: 6 }}>
@@ -422,7 +406,7 @@ export function CoffeeDetail({ id }: { id: string }) {
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState(false), [ask, askSheet] = useAsk();
   const { run } = useAction();
-  if (!c) return <Empty icon={<I.Search size={28} />} title="المحصول غير موجود"><button className="btn" onClick={() => go('coffees')}>رجوع</button></Empty>;
+  if (!c) return <Gone title="ما لقينا المحصول" to="coffees" />;
   const ranked = d.uid ? rankRecipesForCoffee(d, d.uid, c.id, d.prefs.mode) : [];
   const mode = d.prefs.lastBrew?.[c.id]?.mode ?? d.prefs.mode;
   // mine for this coffee: the way I last had it, else the other way
@@ -435,7 +419,7 @@ export function CoffeeDetail({ id }: { id: string }) {
     <ItemBar onBack={() => back('coffees')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
     {/* the bag stands on the same sand as «قهوة اليوم», in the same place, so the coffee looks the same wherever it is met */}
     <div className="tc sb ch">
-      <div className="sb-tx"><b dir="auto">{baseName(c.name)}</b><OriginWords c={c} size={22} short />{c.roaster?.trim() ? <small className="ch-r" dir="auto">{c.roaster.trim()}</small> : !c.country && <small className="ch-r">بيانات ناقصة · أكملها متى عرفت</small>}</div>
+      <div className="sb-tx"><b dir="auto">{baseName(c.name)}</b><OriginWords c={c} size={22} short />{c.roaster?.trim() ? <small className="ch-r" dir="auto">{c.roaster.trim()}</small> : !c.country && <small className="ch-r">بياناته ناقصة · كمّلها متى ما عرفت</small>}</div>
       <div className="ch-b"><Bag c={c} w={132} h={158} /></div>
     </div>
 

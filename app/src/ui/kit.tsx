@@ -24,6 +24,17 @@ export const go = (p: string, instead = false) => {
 };
 /** how many of our own pages are behind this one (kept with the page, so a refresh does not lose it): «رجوع» never walks out of the app */
 const deep = () => Number((history.state as { n?: number } | null)?.n ?? 0);
+/** a page's own choices (tab, search, filter) stay with that visit: «رجوع» finds them as they were, a fresh visit starts clean */
+export function usePageState<T>(key: string, init: T): [T, (v: T | ((p: T) => T)) => void] {
+  const [v, setV] = useState<T>(() => (history.state as { s?: Record<string, T> } | null)?.s?.[key] ?? init);
+  const now = useRef(v), timer = useRef<ReturnType<typeof setTimeout>>();
+  const set = useCallback((x: T | ((p: T) => T)) => {
+    const n = now.current = typeof x === 'function' ? (x as (p: T) => T)(now.current) : x; setV(n);
+    const keep = () => { try { const h = (history.state ?? {}) as { s?: object }; history.replaceState({ ...h, s: { ...h.s, [key]: n } }, ''); } catch { /* the browser limits how often: the next change keeps it */ } };
+    clearTimeout(timer.current); if (typeof n === 'string') { const at = location.hash; timer.current = setTimeout(() => { if (location.hash === at) keep(); }, 200); } else keep();   // typing is kept once it pauses
+  }, [key]);
+  return [v, set];
+}
 export const back = (fallback: string) => { if (deep() > 0) history.back(); else go(fallback, true); };
 
 // ───────── toast ─────────
@@ -39,7 +50,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 // ───────── building blocks ─────────
 /** Bottom sheet: slides up, slides down on close, and can be dragged down from its header. */
-export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
+export function Sheet({ open, onClose: close, title, children, footer, dirty }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode; dirty?: boolean }) {   // dirty: something was typed and not saved, so closing asks first
+  const [leave, setLeave] = useState(false);
+  const onClose = useCallback(() => { if (dirty) setLeave(true); else close(); }, [dirty, close]);
+  useEffect(() => { if (!open || !dirty) setLeave(false); }, [open, dirty]);
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -67,7 +81,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   const up = () => {
     const d = drag.current, el = sheetRef.current; drag.current = null; if (!d || !el) return;
     const fast = d.dy / Math.max(1, Date.now() - d.t0) > 0.6;
-    if (d.dy > 110 || (fast && d.dy > 30)) { el.style.setProperty('--dy', `${d.dy}px`); el.style.transform = ''; onClose(); }
+    if (d.dy > 110 || (fast && d.dy > 30)) { if (dirty) { el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; } else el.style.setProperty('--dy', `${d.dy}px`), el.style.transform = ''; onClose(); }
     else { el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; }
   };
   return (
@@ -78,7 +92,8 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
           <div className="row between"><h2 className="ellipsis">{title}</h2><button className="icon-btn" aria-label="إغلاق" onClick={onClose}><I.Close /></button></div>
         </div>
         <div className="sheet-body">{children}</div>
-        {footer && <div className="sheet-foot">{footer}</div>}
+        {leave ? <div className="sheet-foot sheet-ask" role="alertdialog" aria-label="تطلع بدون حفظ؟"><b>تطلع بدون حفظ؟</b><div className="row"><button type="button" className="btn grow" onClick={() => setLeave(false)}>كمّل التعديل</button><button type="button" className="btn danger grow" onClick={() => { setLeave(false); close(); }}>اطلع</button></div></div>
+          : footer && <div className="sheet-foot">{footer}</div>}
       </div>
     </div>
   );
@@ -132,8 +147,14 @@ export function Empty({ icon, title, text, children }: { icon: ReactNode; title:
   return <div className="empty"><div className="art">{icon}</div><b>{title}</b>{text && <p>{text}</p>}{children}</div>;
 }
 
+/** a page whose thing is gone (deleted, or an old link) */
+export function Gone({ title, to }: { title: string; to: string }) {
+  return <><div className="topbar"><button className="icon-btn" aria-label="رجوع" onClick={() => back(to)}><I.Back /></button></div>
+    <div className="gone"><Empty icon={<I.Search size={28} />} title={title} text={`يمكن ${title.includes('المحصول') ? 'انحذف' : 'انحذفت'}، أو الرابط قديم.`}><button className="btn" onClick={() => go(to, true)}>رجوع للقائمة</button></Empty></div></>;
+}
+
 export function Busy({ on, children }: { on: boolean; children: ReactNode }) {
-  return <>{on ? <span className="spinner" aria-label="جارٍ التنفيذ" /> : children}</>;
+  return <>{on ? <span className="spinner" aria-label="لحظة" /> : children}</>;
 }
 
 /** Run an async action with busy state + error toast. */
@@ -141,7 +162,7 @@ export function useAction() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const run = useCallback(async <T,>(fn: () => Promise<T>, okMsg?: string, errMap?: (e: unknown) => string): Promise<T | undefined> => {
-    if (!navigator.onLine) { toast('لا يوجد اتصال. لم يتم الحفظ.', 'err'); return undefined; }
+    if (!navigator.onLine) { toast('ما فيه إنترنت، وما انحفظ.', 'err'); return undefined; }
     setBusy(true);
     try { const r = await fn(); if (okMsg && r !== false) toast(okMsg); return r; } // fn returns false = nothing was done (no success toast)
     catch (e) { toast((errMap ?? arError)(e), 'err'); return undefined; }

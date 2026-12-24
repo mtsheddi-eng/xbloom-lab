@@ -41,7 +41,7 @@ describe('knowledge shelf', () => {
   });
   it('a grind from another dripper is never voted', () => {
     const b = baseFor({ target: { id: 'x', name: 'Hambella test', country: 'إثيوبيا', process: 'مجففة' }, coffees, recipes: S.recipes.filter(r => r.shelf!.dripper === 'other'), tastings: [], uid: 'abu', doseG: 18, mode: 'iced' });
-    expect(b.notes.join(' ')).toMatch(/الطحن من القاعدة العامة/);
+    expect(b.notes.join(' ')).toMatch(/الطحنة تقديرية/);
   });
   it('the same recipe saved twice counts once', () => {
     const dup = { ...house[0], id: 'h-lon-2' };
@@ -61,7 +61,7 @@ describe('createRecipes', () => {
   it.each(cases)('%s: 1–3 valid recipes, same amounts, really different', (_n, c, mode, o) => {
     const out = run(c, mode, o);
     expect(out.length).toBeGreaterThanOrEqual(1); expect(out.length).toBeLessThanOrEqual(3);
-    expect(out[0].name).toBe('اختيار المختبر');
+    expect(out[0].name).toBe('اختيار المعمل');
     const p0 = out[0].params;
     for (const x of out) {
       expect(hasErrors(validate(x.params))).toBe(false);

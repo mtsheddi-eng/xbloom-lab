@@ -133,7 +133,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   const footer = bleMode || waitDevice ? undefined
     : connected && shown?.status === 'synced_verified' && shown.share_url && !invalid
     ? <a className="btn primary big block" href={shown.share_url} target="_blank" rel="noopener noreferrer" onClick={() => { if (!busy) void start(true); }}><I.Machine size={20} />افتح في xBloom وابدأ</a>
-    : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أعد الإرسال</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
+    : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أرسلها ثانية</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className="stack pp">
         {<PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
@@ -154,21 +154,21 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
             <span><small>الصبات</small><b className="num">{P.pours.length}</b></span>
           </div>
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
-          <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('تم نسخ الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
+          <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('نسخنا الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نثبّت الكوب وتقيّمه', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نحفظ التجربة وتقيّمها', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
-          <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهت جلسة xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
+          <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهى دخول xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
         </> : <div className="xb-state">
-          {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة قيم خارج حدود الجهاز. عدّلها أولًا.</span></div>}
+          {invalid && <div className="issue error"><I.Alert size={18} /><span>في الوصفة أرقام ما يقبلها الجهاز. عدّلها أول.</span></div>}
           {!invalid && (syncBusy || (!have && !syncErr)) && <div className="issue okay"><span className="spinner" /><span>نجهّز الوصفة في xBloom ونتحقق منها…</span></div>}
-          {syncErr && <><div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div><button className="btn block" onClick={send}>حاول مرة ثانية</button></>}
+          {syncErr && <><div className="issue error"><I.Alert size={18} /><span>{syncErr}</span></div><button className="btn block" onClick={send}>جرّب مرة ثانية</button></>}
           {shown?.status === 'unknown' && <div className="issue warning"><I.Alert size={18} /><span>انقطع الاتصال أثناء الإرسال. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق الآن</button></span></div>}
           {shown?.status === 'sending' && <div className="issue warning"><I.Clock size={18} /><span>فيه إرسال شغال الحين. <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={send}>تحقق</button></span></div>}
           {shown?.status === 'synced_verified' && <div className="issue okay"><I.Check size={18} /><span>{shown.original ? 'الرابط الأصلي مطابق' : 'مطابقة في xBloom'}: <bdi dir="ltr"><span className="num">{P.doseG}</span> g</bdi> · <bdi dir="ltr"><span className="num">{P.brewWaterMl}</span> ml</bdi> · طحن <span className="num">{P.grindSize}</span>{P.mode === 'iced' && <> · ثلج <bdi dir="ltr"><span className="num">{P.iceG}</span> g</bdi> بالكوب</>}</span></div>}
-          {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>{mismatch ? 'الوصفة في xBloom تختلف عن المعروضة هنا، فأوقفنا التحضير. أعد الإرسال:' : 'تعذّر التحقق من الوصفة في xBloom، فما نقدر نقول إنها مطابقة. راجعها في التطبيق قبل التشغيل.'}</span></div>
+          {shown?.status === 'synced_unverified' && <><div className="issue warning"><I.Info size={18} /><span>{mismatch ? 'الوصفة في xBloom تختلف عن المعروضة هنا، فوقّفنا. أرسلها مرة ثانية:' : 'ما قدرنا نتأكد إن الوصفة وصلت صح. راجعها في تطبيق xBloom قبل ما تبدأ.'}</span></div>
             {mismatch && shown.diffs && <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{shown.diffs.filter(x => x.field !== 'readback').map(x => <li key={x.field}>{fieldAr(x.field)}: أرسلنا <span className="num">{String(x.sent)}</span>، المحفوظ <span className="num">{String(x.stored ?? '—')}</span></li>)}</ul>}
-            <button className="btn block" onClick={send}>أعد الإرسال والتحقق</button></>}
+            <button className="btn block" onClick={send}>أرسلها مرة ثانية</button></>}
         </div>}
         {!connected && recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
       </div>
@@ -189,7 +189,7 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
     try {
       const sent = await endBrew(d.uid!, brew.id, 'confirm');
       if (sent === 'queued') { toast('ما فيه إنترنت. نثبّته أول ما يرجع.', 'info'); return; }
-      await d.reload(['brews']); toast('ثبّتناه في تجاربنا');
+      await d.reload(['brews']); toast('سجّلناها في تجاربنا');
       onConfirmed(brew); // parent owns the tasting sheet: this card unmounts once the brew is no longer pending
     } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); }
   };
@@ -203,8 +203,8 @@ export function PendingBrewCard({ brew, onConfirmed }: { brew: Brew; onConfirmed
   return <div className="ht">
     <span className="ht-ic" style={{ background: '#F1ECE3', color: '#8C6A2A' }}><I.Clock size={22} /></span>
     <div className="grow" style={{ minWidth: 0 }}><b>حضّرت؟</b>
-      <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi> · يتثبّت بعد {left} د</small></div>
-    <button className="ht-btn" disabled={busy} onClick={cancel}>إلغاء</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>تم</button>
+      <small className="ht-s ellipsis" dir="auto">{(() => { const c = r && d.coffees.find(x => x.id === r.coffee_id); return c ? baseName(c.name) : r?.title ?? 'وصفة'; })()} · <bdi dir="ltr">{brew.dose_g} g</bdi> · ينحسب لحاله بعد {left} د</small></div>
+    <button className="ht-btn" disabled={busy} onClick={cancel}>لا</button><button className="ht-btn ok" disabled={busy} onClick={() => confirmBrew()}>إيه</button>
   </div>;
 }
 

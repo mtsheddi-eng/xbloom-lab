@@ -49,32 +49,32 @@ export async function xb<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 const MSG: Record<string, string> = {
-  offline: 'لا يوجد اتصال بالإنترنت.',
-  not_authenticated: 'انتهت جلستك في التطبيق. سجّل الدخول مرة ثانية.',
-  no_household: 'انضم لمنزل أولًا.',
+  offline: 'ما فيه إنترنت.',
+  not_authenticated: 'انتهى دخولك. سجّل دخولك مرة ثانية.',
+  no_household: 'انضم لمنزل أول.',
   not_allowed: 'ربط حساب المنزل لمنشئ المنزل. تقدر تربط حسابك الخاص.',
   bad_credentials_input: 'اكتب بريد وكلمة مرور xBloom بشكل صحيح.',
   xbloom_login_failed: 'xBloom رفض الدخول. تأكد من البريد وكلمة المرور (نفس اللي في تطبيق xBloom).',
-  xbloom_verify_failed: 'دخلنا لكن ما قدرنا نقرأ وصفاتك. حاول مرة ثانية.',
-  xbloom_unreachable: 'خوادم xBloom ما ردّت الآن. ما تم أي إرسال — حاول بعد قليل.',
-  network_failed: 'انقطع الاتصال من جوالك قبل ما يوصل الطلب للخادم. ما تم أي إرسال. جرّب الواي فاي أو أعد المحاولة.',
-  service_unavailable: 'خدمة التطبيق ما ردّت الآن. ما تم أي إرسال — حاول بعد قليل.',
-  server_error: 'صار خطأ في الخادم — حاول مرة ثانية.',
-  xbloom_session_expired: 'انتهت جلسة xBloom. أعد ربط الحساب من الإعدادات.',
-  xbloom_rejected: 'xBloom رفض الوصفة. ما تم إنشاؤها.',
-  xbloom_list_failed: 'تعذر قراءة وصفاتك من xBloom.',
+  xbloom_verify_failed: 'دخلنا لكن ما قدرنا نقرأ وصفاتك. جرّب مرة ثانية.',
+  xbloom_unreachable: 'xBloom ما رد، وما انرسل شي. جرّب بعد شوي.',
+  network_failed: 'انقطع الإنترنت قبل ما نرسل. جرّب مرة ثانية.',
+  service_unavailable: 'ما ضبطت، وما انرسل شي. جرّب بعد شوي.',
+  server_error: 'ما ضبطت. جرّب مرة ثانية.',
+  xbloom_session_expired: 'انتهى دخول xBloom. اربط الحساب من الإعدادات.',
+  xbloom_rejected: 'xBloom رفض الوصفة، وما انرسلت.',
+  xbloom_list_failed: 'ما قدرنا نقرأ وصفاتك من xBloom.',
   not_connected: 'حساب xBloom غير مربوط.',
-  not_found: 'الوصفة غير موجودة.',
+  not_found: 'ما لقينا الوصفة، يمكن انحذفت.',
   not_xbloom_link: 'هذا مو رابط وصفة من xBloom.',
-  xbloom_recipe_not_found: 'ما لقينا الوصفة في xBloom — يمكن الرابط قديم أو انحذفت.',
+  xbloom_recipe_not_found: 'ما لقينا الوصفة في xBloom، يمكن الرابط قديم أو انحذفت.',
   nothing_to_delete: 'ما فيه وصفة اختبار نحذفها.',
-  server_not_configured: 'الخادم غير مهيأ. راجع الإعدادات.',
+  server_not_configured: 'الربط مع xBloom واقف الحين. كلّم أبو تركي.',
   not_a_scale: 'الكمية المعدّلة ما تطابق الوصفة. ارجع للأصل وجرّب مرة ثانية.',
 };
 export const xbMessage = (e: unknown) => {
   const code = e instanceof XbError ? e.code : (e as Error)?.message ?? '';
-  if (code.startsWith('invalid_recipe')) return 'في الوصفة قيم خارج حدود الجهاز. عدّلها قبل الإرسال.';
-  return MSG[code] ?? 'تعذر تنفيذ العملية.';
+  if (code.startsWith('invalid_recipe')) return 'في الوصفة أرقام ما يقبلها الجهاز. عدّلها أول.';
+  return MSG[code] ?? 'ما ضبطت. جرّب مرة ثانية.';
 };
 
 export const FIELD_AR: Record<string, string> = {
@@ -82,21 +82,21 @@ export const FIELD_AR: Record<string, string> = {
 };
 export const fieldAr = (f: string) => {
   const m = f.match(/^pours\.(\d+)\.(\w+)$/);
-  if (m) return `الصبة ${m[1]}: ${({ volumeMl: 'الكمية', temperatureC: 'الحرارة', flowMlS: 'التدفق', pattern: 'النمط', pauseAfterS: 'الانتظار', vibrate: 'الرج' } as Record<string, string>)[m[2]] ?? m[2]}`;
+  if (m) return `الصبة ${m[1]}: ${({ volumeMl: 'الكمية', temperatureC: 'الحرارة', flowMlS: 'التدفق', pattern: 'النمط', pauseAfterS: 'الانتظار', vibrate: 'الاهتزاز' } as Record<string, string>)[m[2]] ?? m[2]}`;
   return FIELD_AR[f] ?? f;
 };
 export const WARN_AR = (w: string) => {
-  if (w === 'vibration_not_supported') return 'الوصفة الأصلية فيها اهتزاز قبل/بعد الصبة — ما نحفظه حاليًا.';
+  if (w === 'vibration_not_supported') return 'الوصفة الأصلية فيها اهتزاز ما حفظناه.';
   if (w === 'iced_detected:name') return 'وصفة باردة (من اسمها في xBloom).';
   if (w === 'iced_detected:ratio') return 'وصفة باردة على الأغلب: ماؤها الحار قليل على كمية البن.';
   if (w.startsWith('ice_suggested:')) return '';   // never used: the ice comes from the source, or you choose it
   if (w === 'ice_from:name') return 'كمية الثلج من اسم الوصفة.';
   if (w === 'ice_from:description') return 'كمية الثلج من وصف الوصفة.';
-  if (w === 'ice_unknown') return 'الوصفة ما تذكر كمية الثلج — حددها تحت.';
-  if (w.startsWith('missing:')) return 'بعض القيم ما وصلت من xBloom — أكملها تحت قبل الحفظ.';
-  if (w.startsWith('bypass:')) return `الوصفة الأصلية تضيف ماء جانبي (${w.slice(7)}) — أضفه بنفسك بعد التحضير.`;
-  if (w.startsWith('ratio_vs_pours:')) { const [, a, b] = w.split(':'); return `النسبة في xBloom تعطي \u200E${a} ml لكن مجموع الصبات \u200E${b} ml — اعتمدنا مجموع الصبات.`; }
-  if (w.startsWith('cup_type:')) return 'الوصفة لنوع قمع مختلف عن Omni Dripper — راجعها قبل الاستخدام.';
+  if (w === 'ice_unknown') return 'الوصفة ما ذكرت كمية الثلج. حددها تحت.';
+  if (w.startsWith('missing:')) return 'بعض القيم ما وصلت من xBloom. كمّلها تحت قبل الحفظ.';
+  if (w.startsWith('bypass:')) return `الوصفة تضيف ماء بعد التحضير: \u200E${w.slice(7)}. أضفه بنفسك.`;
+  if (w.startsWith('ratio_vs_pours:')) return `كمية الماء في الرابط ما تطابق صباته، فاعتمدنا الصبات (\u200E${w.split(':')[2]} ml).`;
+  if (w.startsWith('cup_type:')) return 'الوصفة لقمع ثاني غير Omni Dripper. راجعها قبل ما تحضّرها.';
   return w;
 };
 

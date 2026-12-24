@@ -43,9 +43,9 @@ const dark = (tp: Profile) => tp.roast != null && tp.roast >= 3;
 
 export const STYLES: Style[] = [
   {
-    id: 'pulse46', name: 'نبضات ٤:٦', aim: 'أول ٤٠٪ من الماء في صبتين تضبطان الحلاوة والحموضة، والباقي نبضات متساوية، بطحن أخشن',
-    source: { by: 'تيتسو كاسويا — بطل العالم للتحضير اليدوي ٢٠١٦', url: 'https://honestcoffeeguide.com/brew-recipes/tetsu-kasuya-4-6-method/' },
-    adapted: 'الصبات والنسب من الطريقة؛ صبة كل ٤٥ ثانية من بداية السابقة (الانتظار = ٤٥ − مدة الصب الفعلية)؛ والطحن يتبع مقدار تغيّر زمن ملامسة الماء للبن مقارنة بمرجعنا، لا إزاحة ثابتة',
+    id: 'pulse46', name: 'نبضات 4:6', aim: 'أول 40٪ من الماء في صبتين تضبطان الحلاوة والحموضة، والباقي نبضات متساوية، بطحن أخشن',
+    source: { by: 'تيتسو كاسويا — بطل العالم للتحضير اليدوي 2016', url: 'https://honestcoffeeguide.com/brew-recipes/tetsu-kasuya-4-6-method/' },
+    adapted: 'صبة كل 45 ثانية، والطحنة معدّلة لجهازك.',
     build(a) {
       const W = a.brewWaterMl, T = tOf(a, 0);
       const first = Math.round(W * 0.4);
@@ -67,7 +67,7 @@ export const STYLES: Style[] = [
   {
     id: 'bloomDrive', name: 'ترطيب قوي وصبتان', aim: 'ترطيب بضعف وزن البن مع اهتزاز، ثم صبتان طويلتان: استخلاص أعلى ووضوح مع قوام',
     source: { by: 'جيمس هوفمان — The Ultimate V60 Technique', url: 'https://www.hario-usa.com/blogs/recipes-and-more-from-friends/james-hoffmann-uitimate-v60-technique' },
-    adapted: 'الترطيب ضعف وزن البن ينتهي عند ٤٥ ثانية (الانتظار يُحسب بعد مدة الصب)، واهتزاز الآلة مكان التدوير اليدوي، والحرارة أعلى قليلًا للفاتح المغسول فقط (أقل في البارد)، والطحن يتبع زمن الملامسة',
+    adapted: 'ترطيب بضعف وزن البن، والجهاز يهز بدل التدوير باليد.',
     build(a, tp) {
       const W = a.brewWaterMl, D = a.doseG;
       // more heat only for a light washed coffee, and in iced only while the hot part is below 93 (it is the only water that extracts)
@@ -90,7 +90,7 @@ export const STYLES: Style[] = [
       if (tp.process === 'washed') { score += 1; why.push('المغسولة تستفيد من استخلاص أعلى ووضوح'); }
       if (tp.roast != null && tp.roast <= 1) { score += 1; why.push('التحميص الفاتح يتحمل حرارة أعلى وطحنًا أنعم'); }
       if (tp.altitude != null && tp.altitude >= 1800) { score += 1; why.push('حبة مرتفعة كثيفة'); }
-      if (natural(tp)) { score -= 1; against.push('المجففة قد تميل للقبض مع الطحن الأنعم (فرضية تحتاج تجربة)'); }
+      if (natural(tp)) { score -= 1; against.push('المجففة ممكن تجفّف الفم مع الطحنة الأنعم'); }
       if (dark(tp)) { score -= 2; against.push('التحميص الغامق مع استخلاص أعلى قد يزيد المرارة'); }
       return { score, why, against };
     },
@@ -98,7 +98,7 @@ export const STYLES: Style[] = [
   {
     id: 'gentlePulse', name: 'نبضات هادئة', aim: 'ترطيب ثم نبضات صغيرة متساوية في المركز بلا اهتزاز: تحريك أقل لكوب أنظف وأحلى',
     source: { by: 'أدلة قمع Kalita Wave المسطح (Ozone, Prima)', url: 'https://ozonecoffee.co.uk/pages/kalita-wave-brew-guide' },
-    adapted: 'نبضة كل ≈٣٠ ثانية من بداية السابقة، صب مركزي، حرارة أقل قليلًا للمجففة في الحار فقط، والطحن يتبع زمن الملامسة',
+    adapted: 'نبضة كل 30 ثانية تقريبًا في الوسط، والطحنة معدّلة لجهازك.',
     build(a, tp) {
       const W = a.brewWaterMl, D = a.doseG;
       const T = tOf(a, natural(tp) && a.mode === 'hot' ? -1 : 0);   // iced: the hot part is already the only extracting water, not cooled further

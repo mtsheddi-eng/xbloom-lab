@@ -45,4 +45,4 @@ describe('other cities', () => {
 });
 
 import { strengthOf } from './strength';
-it('ratio in words', () => { expect(strengthOf(288 / 18)).toEqual({ word: 'قوة متوازنة', ratio: 16 }); expect(strengthOf(14).word).toBe('قوة عالية'); expect(strengthOf(18).word).toBe('قوة خفيفة'); });
+it('ratio in words', () => { expect(strengthOf(288 / 18)).toEqual({ word: 'قوة متوسطة', ratio: 16 }); expect(strengthOf(14).word).toBe('قوة عالية'); expect(strengthOf(18).word).toBe('قوة خفيفة'); });

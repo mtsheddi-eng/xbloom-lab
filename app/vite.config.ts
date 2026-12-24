@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'xBloom Lab',
         short_name: 'xBloom Lab',
-        description: 'مختبر الإكسبلوم — مكتبة وصفات القهوة المنزلية',
+        description: 'قهوتنا في البيت: وصفات وتحضير على xBloom',
         lang: 'ar', dir: 'rtl',
         start_url: `${BASE}#/home`, scope: BASE, id: BASE, display: 'standalone', orientation: 'portrait',
         background_color: '#F8F5EF', theme_color: '#F8F5EF',

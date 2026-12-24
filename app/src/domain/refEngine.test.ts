@@ -75,7 +75,7 @@ describe('suggest', () => {
   it('nothing saved → general rules, valid for the machine', () => {
     const s = suggest({ target: C.guji, coffees, recipes: [], tastings, uid: 'u1', doseG: 15 });
     expect(s.basis).toBe('general');
-    expect(s.label).toMatch(/قاعدة عامة/);
+    expect(s.label).toMatch(/بداية عامة/);
     expect(hasErrors(validate(s.params))).toBe(false);
     expect(s.params.doseG).toBe(15);
   });
