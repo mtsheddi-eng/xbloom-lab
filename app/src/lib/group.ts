@@ -16,3 +16,6 @@ export function peopleLine(names: string[]): string {
   if (!names.length) return 'أنت لحالك';
   return names.length < 3 ? ['أنت', ...names].join(' و') : `أنت و${names[0]} و${names.length - 1} غيركم`;
 }
+
+/** the app's address as anyone can open it (invitations, e-mail links). Portal runs the installed app on an address of its own (ourbrowser-app://…) that works on this phone only */
+export const appUrl = (origin = location.origin) => /^https?:/.test(origin) ? `${origin}${import.meta.env.BASE_URL}` : 'https://mtsheddi-eng.github.io/xbloom-lab/';

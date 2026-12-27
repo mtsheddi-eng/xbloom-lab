@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('./supabase', () => ({ supabase: {} }));
-import { peopleLine, pickGroup } from './group';
+import { appUrl, peopleLine, pickGroup } from './group';
 import { readyFor, type ReadyCoffee } from './ready';
 
 describe('groups', () => {
@@ -15,4 +15,7 @@ describe('groups', () => {
     expect(readyFor('قوج', '', list)?.id).toBe('1'); expect(readyFor('guj', '', list)?.id).toBe('1'); expect(readyFor('قو', '', list)).toBeNull();
     expect(readyFor('قوجي', 'Twelve Cups', list)?.id).toBe('1'); expect(readyFor('قوجي', 'محمصة ثانية', list)).toBeNull();
   });
+});
+it('the address given to others is always a web address, also from inside Portal', () => {
+  expect(appUrl('ourbrowser-app://app-acd9')).toBe('https://mtsheddi-eng.github.io/xbloom-lab/'); expect(appUrl('https://x.y')).toBe('https://x.y/');
 });

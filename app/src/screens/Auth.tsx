@@ -1,3 +1,4 @@
+import { appUrl } from '../lib/group';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { arError } from '../lib/errors';
@@ -18,7 +19,7 @@ export function AuthScreen() {
   const cleanEmail = email.trim().toLowerCase();
 
   const sendCode = () => wrap(async () => {
-    const { error } = await supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true, emailRedirectTo: location.origin + import.meta.env.BASE_URL } });
+    const { error } = await supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true, emailRedirectTo: appUrl() } });
     if (error) throw error;
     setStage('code'); toast('أرسلنا رمز لبريدك.');
   });
@@ -32,7 +33,7 @@ export function AuthScreen() {
   });
   const signUpPw = () => wrap(async () => {
     if (password.length < 8) { toast('كلمة المرور 8 أحرف على الأقل.', 'err'); return; }
-    const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: location.origin + import.meta.env.BASE_URL } });
+    const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: appUrl() } });
     if (error) throw error;
     if (!data.session) setStage('confirm');
   });

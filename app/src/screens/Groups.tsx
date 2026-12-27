@@ -2,13 +2,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { peopleLine } from '../lib/group';
+import { appUrl, peopleLine } from '../lib/group';
 import { machine } from '../machine/store';
 import { Field, Sheet, copyText, go, shareOrCopy, useAction, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { clearInvite, readInvite } from './Onboard';
 
-export const inviteLink = (token: string) => `${location.origin}${import.meta.env.BASE_URL}#/join/${token}`;
+export const inviteLink = (token: string) => `${appUrl()}#/join/${token}`;
 /** the link alone: a message with words around it cannot be pasted into a browser's address bar */
 export const sendInvite = (url: string) => shareOrCopy({ url });
 
