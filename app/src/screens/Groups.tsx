@@ -9,7 +9,8 @@ import * as I from '../ui/icons';
 import { clearInvite, readInvite } from './Onboard';
 
 export const inviteLink = (token: string) => `${location.origin}${import.meta.env.BASE_URL}#/join/${token}`;
-export const inviteText = (group: string) => `انضم لمجموعة «${group}» في xBloom Lab. الرابط لشخص واحد، وينتهي بعد 3 أيام`;
+/** the link alone: a message with words around it cannot be pasted into a browser's address bar */
+export const sendInvite = (url: string) => shareOrCopy({ url });
 
 /** the button next to my name on the home screen + its sheet */
 export function GroupSwitch() {
@@ -32,7 +33,7 @@ export function GroupSwitch() {
     await d.reload();   // the page changes to the new group when this sheet closes (it would take the link away with it)
     setForm(false); setMade({ id: id as string, name: n, url: e2 ? '' : inviteLink(tok as string) });
   });
-  const send = async () => { if (!made) return; if (await shareOrCopy({ title: 'xBloom Lab', text: inviteText(made.name), url: made.url }) === 'copied') toast('نسخنا رابط الدعوة'); };
+  const send = async () => { if (!made) return; if (await sendInvite(made.url) === 'copied') toast('نسخنا رابط الدعوة'); };
   return <>
     <button type="button" className="gsw" aria-haspopup="dialog" aria-label={`المجموعة: ${d.household?.name}. تبديل`} onClick={() => setOpen(true)}>{d.household && icon(d.household.id)}<span>{d.household?.name}</span><I.Chevron size={14} /></button>
     <Sheet open={open} onClose={close} title={made ? made.name : 'المجموعات'} dirty={form && !!name.trim() && !busy}>

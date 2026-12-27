@@ -1,10 +1,10 @@
 // «الإعدادات»: a short list (who I am, then five plain-named places) and one page per place. Preferences save themselves; nothing here needs a «حفظ» except a password.
 import { peopleLine } from '../lib/group';
-import { inviteLink, inviteText } from './Groups';
+import { inviteLink, sendInvite } from './Groups';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore, type Prefs } from '../lib/store';
-import { Avatar, ModeSwitch, avatarKeyOf, Field, Sheet, back, copyText, go, shareOrCopy, useAction, useAsk, useToast } from '../ui/kit';
+import { Avatar, ModeSwitch, avatarKeyOf, Field, Sheet, back, copyText, go, useAction, useAsk, useToast } from '../ui/kit';
 import * as I from '../ui/icons';
 import { useLabEnabled } from '../lib/lab';
 import { XbloomCard } from './XbloomSettings';
@@ -198,7 +198,7 @@ function OurHome() {
     const { data, error } = await supabase.rpc('create_invite', { p_hours: 72, p_household: d.household!.id }); if (error) throw error;
     const url = inviteLink(data as string);
     setInviteUrl(url);
-    const r = await shareOrCopy({ title: 'xBloom Lab', text: inviteText(d.household!.name), url });
+    const r = await sendInvite(url);
     if (r === 'copied') toast('نسخنا رابط الدعوة');
   });
   const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites', { p_household: d.household!.id }); if (error) throw error; setInviteUrl(null); }, 'ألغينا الدعوات');
