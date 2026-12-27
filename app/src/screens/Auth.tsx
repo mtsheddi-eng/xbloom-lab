@@ -1,80 +1,60 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { appUrl } from '../lib/group';
-import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { arError } from '../lib/errors';
-import { Field, Seg, useToast } from '../ui/kit';
+import { Field } from '../ui/kit';
+import { NavCup } from '../ui/navIcons';
+import * as I from '../ui/icons';
+import { keepInvite, readInvite, tokenFromInput } from './Onboard';
+
+/** the frame of every page before the app itself: the cup in its gold ring on the card of «قهوة اليوم», then what is asked */
+export function Door({ title, low, children }: { title: string; low?: boolean; children: ReactNode }) {
+  return <div className="door">
+    <div className={`door-h${low ? ' low' : ''}`}><span className="door-c"><NavCup h={50} /></span><b>xBloom Lab</b><small>قهوتنا على ذوقنا</small></div>
+    <div className="door-b"><h1>{title}</h1>{children}</div>
+  </div>;
+}
 
 export function AuthScreen() {
-  const toast = useToast();
-  const [method, setMethod] = useState<'code' | 'password'>('password');
-  const CODE_ENABLED = false; // enable after configuring SMTP + {{ .Token }} templates in Supabase
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [stage, setStage] = useState<'email' | 'code' | 'confirm'>('email');
-  const [busy, setBusy] = useState(false);
-  const invite = (() => { try { return localStorage.getItem('xbl-pending-invite'); } catch { return null; } })();
+  const [invite, setInvite] = useState(readInvite), [group, setGroup] = useState<string | null>(null);
+  const [up, setUp] = useState(!!invite);   // someone who came with an invitation is most likely new
+  const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [link, setLink] = useState('');
+  const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [sent, setSent] = useState(false);
+  useEffect(() => { if (invite) void supabase.rpc('invite_name', { p_token: invite }).then(({ data }) => setGroup((data as string) ?? null)); }, [invite]);
+  const mail = email.trim().toLowerCase();
+  const swap = () => { setUp(x => !x); setErr(''); setPassword(''); };
 
-  const wrap = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { toast(arError(e), 'err'); } finally { setBusy(false); } };
-  const cleanEmail = email.trim().toLowerCase();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (busy) return;
+    const token = invite ?? tokenFromInput(link);
+    const wrong = up && !name.trim() ? 'اكتب اسمك.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? 'اكتب بريدك بشكل صحيح.' : !password ? 'اكتب كلمة المرور.' : up && password.length < 8 ? 'كلمة المرور 8 أحرف أو أكثر.' : up && !token ? 'الصق رابط الدعوة اللي وصلك.' : '';
+    setErr(wrong); if (wrong) return;
+    setBusy(true);
+    try {
+      if (!up) { const { error } = await supabase.auth.signInWithPassword({ email: mail, password }); if (error) throw error; return; }
+      keepInvite(token!); setInvite(token);
+      // the name and the invitation travel with the account too: a confirmation opened in another browser still ends inside the group
+      const { data, error } = await supabase.auth.signUp({ email: mail, password, options: { emailRedirectTo: appUrl(), data: { name: name.trim(), invite: token } } });
+      if (error) throw error;
+      if (!data.session) setSent(true);
+    } catch (x) { setErr(arError(x)); } finally { setBusy(false); }
+  };
 
-  const sendCode = () => wrap(async () => {
-    const { error } = await supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true, emailRedirectTo: appUrl() } });
-    if (error) throw error;
-    setStage('code'); toast('أرسلنا رمز لبريدك.');
-  });
-  const verify = () => wrap(async () => {
-    const { error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' });
-    if (error) throw error;
-  });
-  const signInPw = () => wrap(async () => {
-    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-    if (error) throw error;
-  });
-  const signUpPw = () => wrap(async () => {
-    if (password.length < 8) { toast('كلمة المرور 8 أحرف على الأقل.', 'err'); return; }
-    const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: appUrl() } });
-    if (error) throw error;
-    if (!data.session) setStage('confirm');
-  });
+  if (sent) return <Door title="افتح بريدك"><p className="door-t">أرسلنا رسالة تأكيد إلى <b className="ltr">{mail}</b>. افتح الرابط اللي فيها، ثم ارجع هنا وسجّل دخولك.</p>
+    <button className="btn primary big block" onClick={() => { setSent(false); setUp(false); setPassword(''); }}>تسجيل الدخول</button></Door>;
 
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
-
-  return (
-    <div className="app"><div className="login">
-      <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
-      <h1 className="center" style={{ margin: '0 0 4px' }}>xBloom Lab</h1>
-      <p className="center muted" style={{ marginTop: 0 }}>قهوتنا في البيت</p>
-      {invite && <div className="banner info">عندك دعوة لمجموعة. سجّل دخولك أول.</div>}
-
-      {stage === 'confirm' ? (
-        <div className="card center"><p>أرسلنا رابط تأكيد إلى <b className="ltr">{cleanEmail}</b>.</p><p className="muted">افتح الرابط ثم ارجع هنا وسجّل الدخول بكلمة المرور.</p>
-          <button className="btn ghost" onClick={() => setStage('email')}>رجوع</button></div>
-      ) : (
-        <div className="card stack">
-          {CODE_ENABLED && <Seg value={method} onChange={v => { setMethod(v); setStage('email'); }} options={[['code', 'رمز بالبريد'], ['password', 'كلمة مرور']]} label="طريقة الدخول" />}
-          {!CODE_ENABLED && invite && <p className="muted small" style={{ margin: 0 }}>أول مرة؟ اكتب بريدك واختر كلمة مرور (8 أحرف أو أكثر) واضغط «حساب جديد».</p>}
-          <Field label="البريد الإلكتروني">
-            <input type="email" inputMode="email" autoComplete="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} disabled={stage === 'code'} />
-          </Field>
-          {method === 'code' && stage === 'email' && <button className="btn primary block" disabled={!validEmail || busy} onClick={sendCode}>{busy ? '…' : 'أرسل الرمز'}</button>}
-          {method === 'code' && stage === 'code' && <>
-            <Field label="الرمز المرسل إلى بريدك">
-              <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
-            </Field>
-            <button className="btn primary block" disabled={code.length < 6 || busy} onClick={verify}>{busy ? '…' : 'دخول'}</button>
-            <button className="btn ghost block" onClick={() => { setStage('email'); setCode(''); }}>تغيير البريد أو إعادة الإرسال</button>
-          </>}
-          {method === 'password' && <>
-            <Field label="كلمة المرور">
-              <input type="password" autoComplete={invite ? 'new-password' : 'current-password'} dir="ltr" value={password} onChange={e => setPassword(e.target.value)} />
-            </Field>
-            <button className="btn primary block" disabled={!validEmail || !password || busy} onClick={signInPw}>{busy ? '…' : 'دخول'}</button>
-            {invite && <button className="btn block" disabled={!validEmail || password.length < 8 || busy} onClick={signUpPw}>حساب جديد</button>}
-          </>}
-        </div>
-      )}
-      <p className="center muted small">حسابك في هذا التطبيق مستقل عن حساب xBloom.</p>
-    </div></div>
-  );
+  return <Door low={up} title={up ? 'حساب جديد' : 'تسجيل الدخول'}>
+    {invite && <div className="door-i"><I.Users size={20} /><span>{group ? <>دعوة لمجموعة <b dir="auto">«{group}»</b></> : 'وصلتك دعوة لمجموعة'}</span></div>}
+    <form className="stack" noValidate onSubmit={submit}>
+      {up && <Field label="اسمك"><input value={name} maxLength={40} autoComplete="name" enterKeyHint="next" onChange={e => setName(e.target.value)} /></Field>}
+      <Field label="البريد الإلكتروني"><input type="email" inputMode="email" autoComplete={up ? 'email' : 'username'} autoCapitalize="none" dir="ltr" value={email} enterKeyHint="next" onChange={e => setEmail(e.target.value)} /></Field>
+      <Field label={up ? 'كلمة المرور (8 أحرف أو أكثر)' : 'كلمة المرور'}><span className="door-p"><input type={show ? 'text' : 'password'} autoComplete={up ? 'new-password' : 'current-password'} autoCapitalize="none" dir="ltr" value={password} enterKeyHint="go" onChange={e => setPassword(e.target.value)} />
+        <button type="button" aria-pressed={show} onClick={e => { e.preventDefault(); setShow(x => !x); }}>{show ? 'إخفاء' : 'إظهار'}</button></span></Field>
+      {up && !invite && <Field label="رابط الدعوة"><input dir="ltr" autoCapitalize="none" value={link} placeholder="https://" onChange={e => setLink(e.target.value)} /></Field>}
+      <div className="door-e" role="alert">{err && <><I.Alert size={18} /><span>{err}</span></>}</div>
+      <button type="submit" className="btn primary big block" disabled={busy}>{busy ? <span className="spinner" /> : up ? 'أنشئ الحساب' : 'دخول'}</button>
+    </form>
+    <p className="door-s">{up ? 'عندك حساب؟' : 'ما عندك حساب؟'}<button type="button" onClick={swap}>{up ? 'سجّل دخولك' : 'أنشئ حساب'}</button></p>
+    <small className="door-n">هذا الحساب غير حسابك في تطبيق xBloom.</small>
+  </Door>;
 }
