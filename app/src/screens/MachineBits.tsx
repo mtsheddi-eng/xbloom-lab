@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as I from '../ui/icons';
 import { getSession, machine, useMachine } from '../machine/store';
-import { LIFTED_G, restingZero, scaleView, type RestTrack } from '../machine/scale';
+import { LIFTED_G, openZero, scaleView, stepZero, tareAt, type ZeroState } from '../machine/scale';
 import { classifyState } from '../machine/status';
 import type { RinseCfg } from '../machine/rinse';
 import { clearRinse, startRinse, stopRinse, useRinse } from '../machine/rinseJob';
@@ -57,9 +57,12 @@ export function DeviceDetails({ notes = [] }: { notes?: string[] }) {
   );
 }
 
+let lastEnd: { key?: string; raw: number } | null = null;
+let lastZero: number | null = null;   // of the last scale that was open, for «إلغاء التصفير»
+
 /**
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
- * «صفّر» only subtracts the current reading inside the app (no tare command is documented). `target` (g) makes it a bean-weighing aid.
+ * Zeroing is done inside the app (machine/scale.ts stepZero): on opening, and with «صفّر». `target` (g) makes it a bean-weighing aid.
  */
 export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 2000, box, live = true, fill }: {
   target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number;
@@ -69,17 +72,22 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
 }) {
   useTick(150, true);
   const s = getSession();
-  const [zero, setZero] = useState(0);
-  const v0 = scaleView(s.coffee, s.coffeeAt, s.nowT(), zero, target ?? null);
-  // far below zero = the vessel the machine zeroed with is gone: «no cup» for a moment, then the empty platform becomes the zero (restingZero), so any cup reads at once
-  const v = v0.net != null && v0.net < LIFTED_G ? { ...v0, state: 'none' as const, net: null, diff: null, status: null } : v0;
+  const [z, setZ] = useState<ZeroState>(() => openZero(lastZero, lastEnd && lastEnd.key !== resetKey ? lastEnd.raw : null)), born = useRef(s.nowT());
+  const fresh = s.coffeeAt >= born.current, v0 = scaleView(fresh ? s.coffee : null, s.coffeeAt, s.nowT(), z.zero ?? 0, target ?? null);
+  // not zeroed yet, or the cup is in the hand: no number
+  const waiting = z.zero == null;
+  const v = waiting || (v0.net != null && v0.net < LIFTED_G) ? { ...v0, state: 'none' as const, net: null, diff: null, status: null } : v0;
   const stale = v.state === 'stale';
   useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
   // a new thing to weigh (beans → ice): the cup was swapped, so the app-side zero starts over
   const stable = useRef<{ v: number; t: number } | null>(null), fired = useRef(false);
-  useEffect(() => { setZero(0); stable.current = null; fired.current = false; }, [resetKey]);
-  const rest = useRef<RestTrack | null>(null);
-  useEffect(() => { const z = restingZero(v0.raw, v0.state === 'live', zero, rest.current, Date.now()); rest.current = z.track; if (z.zero != null) { setZero(z.zero); stable.current = null; } });
+  const key0 = useRef(resetKey);
+  useEffect(() => { fired.current = false; if (key0.current === resetKey) return; key0.current = resetKey; setZ(o => openZero(o.zero ?? o.prev, lastEnd?.raw ?? null)); born.current = s.nowT(); stable.current = null; fired.current = false; }, [resetKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (z.zero != null) lastZero = z.zero; }, [z.zero]);
+  useEffect(() => { if (z.zero != null && v0.raw != null) lastEnd = { key: resetKey, raw: v0.raw }; });
+  useEffect(() => { const n = stepZero(z, v0.raw, v0.state === 'live', Date.now()); if (n !== z) { if (n.zero !== z.zero) stable.current = null; setZ(n); } });
+  const tare = () => { if (v0.raw != null) setZ(tareAt(z, v0.raw)); stable.current = null; };
+  const undo = z.zero != null && z.prev != null && Math.abs(z.prev - z.zero) > 0.5 && v0.raw != null && v0.raw - z.prev >= 0;
   const hasT = target != null && target > 0;
   // on target and still for a moment → confirmed by itself (the button is always there too)
   useEffect(() => {
@@ -100,7 +108,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     // the prep page's dial: a ring that fills clockwise from the top up to the target, the number in the middle, one hint under it
     const st = v.net != null && hasT && v.net > target! * 1.5 ? 'over' : v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
     const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-    const hint = v.state === 'none' ? <>حط الكوب على المنصة</> : !hasT ? null
+    const hint = waiting && v0.state === 'live' ? <>نصفّر الميزان…</> : v.state === 'none' ? <>حط الكوب على المنصة</> : !hasT ? null
       : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · نعتمده لحاله' : ''}</>
       : v.net != null && v.net > target! * 1.5 ? <>وزن الكوب؟ اضغط صفّر</>
       : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
@@ -122,10 +130,10 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
         </div>
         {hint && <span className="sd-hint" aria-live="polite">{hint}</span>}
         <div className="sd-ctl">
-          {<button type="button" className="sd-z" disabled={v.state === 'none'} onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><s>0</s>صفّر</button>}
+          {<button type="button" className="sd-z" disabled={v.state === 'none'} onClick={tare}><s>0</s>صفّر</button>}
           {onConfirm && <button type="button" className="sd-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد</button>}
         </div>
-        {zero !== 0 && <button className="link-btn sd-u" onClick={() => setZero(0)}>إلغاء التصفير</button>}
+        {undo && <button className="link-btn sd-u" onClick={() => { setZ({ ...openZero(), zero: z.prev }); stable.current = null; }}>إلغاء التصفير</button>}
       </div>
     );
   }
@@ -133,15 +141,15 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     <div className={`scale pro${tone === 'ice' ? ' ice' : ''}`}>
       <div className="scale-top"><b key={label} className="scale-ttl">{label}</b>{hasT && <span className="muted small">الهدف <bdi dir="ltr"><b className="num">{target}</b> g</bdi></span>}</div>
       {v.state === 'none'
-        ? <div className="lcd none"><span>حط الكوب على منصة الجهاز وانتظر شوي.</span></div>
+        ? <div className="lcd none"><span>{waiting && v0.state === 'live' ? 'نصفّر الميزان…' : 'حط الكوب على منصة الجهاز وانتظر شوي.'}</span></div>
         : <div className={`lcd ${v.status ?? ''} ${stale ? 'stale' : ''}`}>
           <div className="lcd-num num">{v.net?.toFixed(1)}<em>g</em></div>
           {line && <div className="lcd-line">{v.status === 'ok' && <I.Check size={16} />}{line}</div>}
           {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
-      {v.state !== 'none' && <button className="tare" onClick={() => { setZero(v.raw ?? 0); stable.current = null; }}><b>0</b><em>صفّر</em></button>}
+      {v.state !== 'none' && <button className="tare" onClick={tare}><b>0</b><em>صفّر</em></button>}
       {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} g</button>}
-      {zero !== 0 && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => setZero(0)}>إلغاء التصفير</button>}
+      {undo && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => { setZ({ ...openZero(), zero: z.prev }); stable.current = null; }}>إلغاء التصفير</button>}
     </div>
   );
 }
