@@ -64,11 +64,11 @@ let lastZero: number | null = null;   // of the last scale that was open, for «
  * The machine's own scale, drawn like a scale: a framed display with a big number, the target line, a progress bar and a clear «صفر الميزان».
  * Zeroing is done inside the app (machine/scale.ts stepZero): on opening, and with «صفّر». `target` (g) makes it a bean-weighing aid.
  */
-export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, autoMs = 2000, box, live = true, fill }: {
-  target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void; autoMs?: number;
+export function ScalePanel({ target, onNet, label = 'ميزان البن', tone, resetKey, onConfirm, box, live = true, fill }: {
+  target?: number; onNet?: (net: number) => void; label?: string; tone?: 'ice'; resetKey?: string; onConfirm?: (net: number) => void;
   box?: boolean;   // the prep page's calm version: one number, the target under it, two small buttons (colour follows beans / ice)
   fill?: { current: number };   // how full it is (0–1), for whatever around it follows the weight
-  live?: boolean;  // false while the step is closing: nothing may auto-confirm any more
+  live?: boolean;  // false while the step is closing: nothing may be confirmed any more
 }) {
   useTick(150, true);
   const s = getSession();
@@ -80,24 +80,16 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
   const stale = v.state === 'stale';
   useEffect(() => { if (v.net != null && !stale) onNet?.(v.net); });
   // a new thing to weigh (beans → ice): the cup was swapped, so the app-side zero starts over
-  const stable = useRef<{ v: number; t: number } | null>(null), fired = useRef(false);
-  const key0 = useRef(resetKey);
-  useEffect(() => { fired.current = false; if (key0.current === resetKey) return; key0.current = resetKey; setZ(o => openZero(o.zero ?? o.prev, lastEnd?.raw ?? null)); born.current = s.nowT(); stable.current = null; fired.current = false; }, [resetKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const key0 = useRef(resetKey);
+  useEffect(() => { if (key0.current === resetKey) return; key0.current = resetKey; setZ(o => openZero(o.zero ?? o.prev, lastEnd?.raw ?? null)); born.current = s.nowT(); }, [resetKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (z.zero != null) lastZero = z.zero; }, [z.zero]);
   useEffect(() => { if (z.zero != null && v0.raw != null) lastEnd = { key: resetKey, raw: v0.raw }; });
-  useEffect(() => { const n = stepZero(z, v0.raw, v0.state === 'live', Date.now()); if (n !== z) { if (n.zero !== z.zero) stable.current = null; setZ(n); } });
-  const tare = () => { if (v0.raw != null) setZ(tareAt(z, v0.raw)); stable.current = null; };
+  useEffect(() => { const n = stepZero(z, v0.raw, v0.state === 'live', Date.now()); if (n !== z) { setZ(n); } });
+  const tare = () => { if (v0.raw != null) setZ(tareAt(z, v0.raw)); };
   const undo = z.zero != null && z.prev != null && Math.abs(z.prev - z.zero) > 0.5 && v0.raw != null && v0.raw - z.prev >= 0;
   const hasT = target != null && target > 0;
-  // on target and still for a moment → confirmed by itself (the button is always there too)
-  useEffect(() => {
-    if (!onConfirm || !hasT || fired.current || !live) return;
-    if (v.state !== 'live' || v.status !== 'ok' || v.net == null) { stable.current = null; return; }
-    if (!stable.current || Math.abs(stable.current.v - v.net) > 0.25) { stable.current = { v: v.net, t: Date.now() }; return; }
-    if (Date.now() - stable.current.t >= autoMs) { fired.current = true; onConfirm(v.net); }
-  });
   const frac = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
-  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · نعتمده لحاله' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
+  const line = !hasT || v.diff == null ? null : v.status === 'ok' ? (onConfirm ? 'وصلت للوزن المطلوب · اضغط اعتمد' : 'وصلت للوزن المطلوب') : v.status === 'under' ? `ينقص \u200E${Math.abs(v.diff).toFixed(1)} g` : `زاد \u200E${v.diff.toFixed(1)} g`;
   // the beans / the ice in the dial
   const cv = useRef<HTMLCanvasElement>(null), pile = useRef<Pile | null>(null), kind = tone === 'ice' ? 'ice' as const : 'beans' as const;
   useEffect(() => { if (!cv.current) return; const p = new Pile(cv.current, kind); pile.current = p; return () => { p.stop(); pile.current = null; }; }, [kind]);
@@ -109,7 +101,7 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
     const st = v.net != null && hasT && v.net > target! * 1.5 ? 'over' : v.status === 'ok' || v.status === 'over' || v.status === 'high' ? v.status : '';
     const R = 80, C = 2 * Math.PI * R, fill = hasT && v.net != null ? Math.max(0, Math.min(1, v.net / target!)) : 0;
     const hint = waiting && v0.state === 'live' ? <>نصفّر الميزان…</> : v.state === 'none' ? <>حط الكوب على المنصة</> : !hasT ? null
-      : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · نعتمده لحاله' : ''}</>
+      : v.status === 'ok' ? <><I.Check size={16} />وصل الوزن{onConfirm ? ' · اضغط اعتمد' : ''}</>
       : v.net != null && v.net > target! * 1.5 ? <>وزن الكوب؟ اضغط صفّر</>
       : v.status === 'over' || v.status === 'high' ? <>زاد <bdi dir="ltr">{Math.abs(v.diff ?? 0).toFixed(1)} g</bdi></>
       : v.diff != null ? <>باقي <bdi dir="ltr">{Math.abs(v.diff).toFixed(1)} g</bdi></> : null;
@@ -131,9 +123,9 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
         {hint && <span className="sd-hint" aria-live="polite">{hint}</span>}
         <div className="sd-ctl">
           {<button type="button" className="sd-z" disabled={v.state === 'none'} onClick={tare}><s>0</s>صفّر</button>}
-          {onConfirm && <button type="button" className="sd-ok" disabled={!canOk || !live} onClick={() => { fired.current = true; onConfirm(v.net!); }}>اعتمد</button>}
+          {onConfirm && <button type="button" className="sd-ok" disabled={!canOk || !live} onClick={() => { onConfirm(v.net!); }}>اعتمد</button>}
         </div>
-        {undo && <button className="link-btn sd-u" onClick={() => { setZ({ ...openZero(), zero: z.prev }); stable.current = null; }}>إلغاء التصفير</button>}
+        {undo && <button className="link-btn sd-u" onClick={() => { setZ({ ...openZero(), zero: z.prev }); }}>إلغاء التصفير</button>}
       </div>
     );
   }
@@ -148,8 +140,8 @@ export function ScalePanel({ target, onNet, label = 'ميزان البن', tone,
           {hasT && <div className="leds">{Array.from({ length: LEDS }, (_, i) => <i key={i} className={`${i < lit ? 'on' : ''} ${i === LEDS - 1 ? 't' : ''}`} />)}</div>}
         </div>}
       {v.state !== 'none' && <button className="tare" onClick={tare}><b>0</b><em>صفّر</em></button>}
-      {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { fired.current = true; onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} g</button>}
-      {undo && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => { setZ({ ...openZero(), zero: z.prev }); stable.current = null; }}>إلغاء التصفير</button>}
+      {onConfirm && <button type="button" className="sc-ok" disabled={!canOk} onClick={() => { onConfirm(v.net!); }}><I.Check size={20} />اعتمد {canOk ? <span className="num">{v.net!.toFixed(1)}</span> : ''} g</button>}
+      {undo && <button className="link-btn" style={{ minHeight: 0, padding: 0, alignSelf: 'center' }} onClick={() => { setZ({ ...openZero(), zero: z.prev }); }}>إلغاء التصفير</button>}
     </div>
   );
 }
