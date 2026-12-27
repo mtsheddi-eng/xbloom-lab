@@ -7,6 +7,7 @@ import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
 import { linkIn } from '../lib/linkIn';
 import { draw, finish, NO_NUDGE, prepare, type Nudge, type Prep } from '../lib/bagStudio';
 import { deleteBagPhoto, uploadBagPhoto, useSignedUrl, isToday, mainPhoto } from '../lib/photos';
+import { addReady, readyCoffees, readyFor, type ReadyCoffee } from '../lib/ready';
 import { lab, labMessage, toBase64Jpeg, useLabEnabled } from '../lib/lab';
 import { findSameCoffee } from '../domain/refEngine';
 import { coffeeTemplate, parseCoffee, type CoffeeFields } from '../domain/coffeeParse';
@@ -153,6 +154,10 @@ function LinkPhoto({ saved, replaces, take, onFound }: { saved: string; replaces
   </div>;
 }
 
+function ReadyBag({ r }: { r: ReadyCoffee }) {
+  const url = useSignedUrl(r.photo);
+  return <span className="bf" style={{ width: 44, height: 54 }}>{url ? <img src={url} alt="" /> : <span className="bf-art"><I.BagArt seed={r.id} size={24} /></span>}</span>;
+}
 const ordinary = (c?: Coffee) => c?.photo_paths.filter(p => !isToday(p)) ?? [];
 export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: { open: boolean; onClose: () => void; coffee?: Coffee; onCreated?: (id: string) => void; initialPaste?: string }) {
   const [dupOf, setDupOf] = useState<Coffee | null>(null);
@@ -172,6 +177,17 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
   const [keptToday, setKeptToday] = useState(coffee?.photo_paths.find(isToday)), [newToday, setNewToday] = useState<PendingPhoto | null>(null);   // the photo of «قهوة اليوم»
   const [paste, setPaste] = useState('');
   const labOn = useLabEnabled();
+  // coffees already entered in the app: added with one tap, photo and all
+  const [ready, setReady] = useState<ReadyCoffee[]>([]), [added, setAdded] = useState<Record<string, true>>({}), [adding, setAdding] = useState<string | null>(null), [q, setQ] = useState('');
+  const hid = d.household?.id;
+  useEffect(() => { if (!open || coffee || !hid) return; let on = true; setAdded({}); setQ(''); void readyCoffees(hid).then(r => { if (on) setReady(r); }).catch(() => undefined); return () => { on = false; }; }, [open, coffee, hid]);
+  const mine = d.coffees.filter(x => !x.archived_at), fresh = ready.filter(r => added[r.id] || !findSameCoffee(r, mine));
+  const seen = q.trim() ? fresh.filter(r => `${r.name} ${r.roaster ?? ''} ${r.country ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())) : fresh;
+  const takeReady = (r: ReadyCoffee, close = false) => run(async () => {
+    setAdding(r.id);
+    try { const id = await addReady(r.id, hid!); setAdded(a => ({ ...a, [r.id]: true })); await d.reload(['coffees', 'recipes', 'versions']); if (close) { onClose(); if (onCreated) onCreated(id); else go(`coffee/${id}`); } }
+    finally { setAdding(null); }
+  }, `أضفنا ${baseName(r.name)}`);
   const [readInfo, setReadInfo] = useState<{ busy?: boolean; msg?: string; err?: boolean } | null>(null);
   const [readFor, setReadFor] = useState('');
   const [pasteInfo, setPasteInfo] = useState<string | null>(null);
@@ -288,6 +304,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
     }
   }, coffee ? 'انحفظ' : 'أضفنا المحصول');
 
+  const hit = coffee ? null : readyFor(f.name, f.roaster, fresh.filter(r => !added[r.id]));
   const showForm = !!coffee || method === 'manual' || method === 'photo' || (method === 'paste' && !!pasteInfo && !/ما قدرنا/.test(pasteInfo));
   const srcOf = (k: string) => srcs[k] ? SRC_AR[srcs[k]] : coffee?.field_sources?.[k] ? SRC_AR[coffee.field_sources[k]] : undefined;
   const fieldEl = (k: string, label: string, props: Record<string, unknown> = {}) => (
@@ -318,12 +335,20 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
           </div>
         </div>}
 
+        {!coffee && !method && fresh.length > 0 && <div className="rdy">
+          <div className="h-lbl">محاصيل جاهزة</div>
+          {fresh.length > 8 && <input type="search" value={q} placeholder="دوّر بالاسم أو المحمصة" aria-label="بحث في المحاصيل الجاهزة" onChange={e => setQ(e.target.value)} />}
+          {seen.map(r => <div key={r.id} className="rdy-r"><ReadyBag r={r} /><span className="grow"><b dir="auto">{baseName(r.name)}</b><small>{[r.roaster && baseName(r.roaster), r.country].filter(Boolean).join(' · ')}</small>{r.has_recipe && <small className="rdy-o">معها وصفة المحمصة</small>}</span>
+            {added[r.id] ? <span className="rdy-k"><I.Check size={16} />انضاف</span> : <button type="button" className="btn sm" disabled={busy} aria-label={`أضف ${baseName(r.name)}`} onClick={() => void takeReady(r)}>{adding === r.id ? <span className="spinner" /> : 'أضف'}</button>}</div>)}
+          {!seen.length && <small className="muted">ما لقيناه في الجاهزة. أضفه من تحت.</small>}
+          <div className="h-lbl">محصول جديد</div>
+        </div>}
         {!coffee && <div className="tiles three" role="group" aria-label="طريقة الإضافة">
           <button className="tile" aria-pressed={method === 'photo'} onClick={() => setMethod('photo')}><I.ScanBean size={26} />صورة الكيس</button>
           <button className="tile" aria-pressed={method === 'paste'} onClick={() => setMethod('paste')}><I.Clipboard size={26} />لصق البيانات</button>
           <button className="tile" aria-pressed={method === 'manual'} onClick={() => setMethod('manual')}><I.Pencil size={26} />يدويًا</button>
         </div>}
-        {!coffee && !method && <p className="muted center small">اختر طريقة. تقدر تعدّل كل شي قبل الحفظ.</p>}
+        {!coffee && !method && !fresh.length && <p className="muted center small">اختر طريقة. تقدر تعدّل كل شي قبل الحفظ.</p>}
 
         {(method === 'photo' || coffee) && <div className="stack">
           {(photos.length > 0 || kept.length > 0) ? <>
@@ -361,6 +386,7 @@ export function CoffeeForm({ open, onClose, coffee, onCreated, initialPaste }: {
 
         {showForm && <div className="stack">
           {fieldEl('name', 'اسم المحصول *', { maxLength: 120, autoFocus: method === 'manual' && !coffee })}
+          {hit && <div className="rdy-r hit"><ReadyBag r={hit} /><span className="grow"><b dir="auto">{baseName(hit.name)}</b><small>جاهز عندنا بصورته وبياناته</small></span><button type="button" className="btn sm primary" disabled={busy} onClick={() => void takeReady(hit, true)}>{adding === hit.id ? <span className="spinner" /> : 'أضفه'}</button></div>}
           <div className="grid2">{BASIC.slice(0, 2).map(([k, l]) => fieldEl(k, l))}</div>
           <ChipPick label="المعالجة" src={srcOf('process')} value={f.process} options={PROCESS} onChange={v => set('process', v)} placeholder="مثل: بلاك هني، تخمير طويل…" />
           <details className="more" open={extraFilled}>

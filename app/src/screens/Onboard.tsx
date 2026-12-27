@@ -24,7 +24,7 @@ export function OnboardScreen() {
     const { error } = await supabase.rpc('accept_invite', { p_token: tok, p_display_name: name.trim() || null });
     if (error) throw error;
     clearInvite(); await reload();
-  }, 'انضميت للمنزل');
+  }, 'انضميت للمجموعة');
   const create = () => run(async () => {
     const { error } = await supabase.rpc('create_household', { p_name: house.trim(), p_display_name: name.trim() || null });
     if (error) throw error;
@@ -42,7 +42,7 @@ export function OnboardScreen() {
         <div className="card stack">
           <h3>دعوة للانضمام</h3>
           <p className="muted">أول ما تنضم، تشوف محاصيلكم ووصفاتكم.</p>
-          <button className="btn primary block big" disabled={busy || !name.trim()} onClick={() => join(invite)}>انضم للمنزل</button>
+          <button className="btn primary block big" disabled={busy || !name.trim()} onClick={() => join(invite)}>انضم</button>
           <button className="btn ghost block" onClick={() => { clearInvite(); location.reload(); }}>تجاهل الدعوة</button>
         </div>
       ) : (<>

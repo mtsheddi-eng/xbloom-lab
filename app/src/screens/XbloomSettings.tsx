@@ -43,7 +43,7 @@ export function XbloomCard() {
     {conn && conn.status !== 'disconnected' ? <>
       <dl className="kv small">
         <dt>الحساب</dt><dd className="ltr" style={{ textAlign: 'right' }}>{conn.account_hint ?? '—'}</dd>
-        <dt>النوع</dt><dd>{conn.scope === 'household' ? 'حساب المنزل، مشترك بينكم' : 'حسابك الخاص'}</dd>
+        <dt>النوع</dt><dd>{conn.scope === 'household' ? 'حساب المجموعة، مشترك بينكم' : 'حسابك الخاص'}</dd>
         <dt>ربطه</dt><dd>{d.profileOf(conn.connected_by)?.display_name ?? '—'}{conn.connected_at ? ` · ${relTime(conn.connected_at)}` : ''}</dd>
         {conn.last_checked_at && <><dt>آخر فحص</dt><dd>{relTime(conn.last_checked_at)}</dd></>}
       </dl>
@@ -64,7 +64,7 @@ export function XbloomCard() {
       <button className="btn primary block" onClick={() => setConnectOpen(true)}><I.Machine size={18} />ربط حساب xBloom</button>
     </>}
     {conn?.scope === 'household' && conn.status === 'connected' && !(personal?.status === 'connected') && d.members.length > 1 && <p className="muted small" style={{ margin: 0 }}>{conn.connected_by === d.uid ? 'هذا الحساب مشترك بينكم.' : `وصفاتك تنرسل لحساب ${d.profileOf(conn.connected_by)?.display_name ?? 'المنزل'}. تبيها تروح لحسابك؟ اضغط «اربط حسابك الخاص».`}</p>}
-    {personal && household && personal.status === 'connected' && <p className="muted small" style={{ margin: 0 }}>ترسل من حسابك الخاص؛ {d.partner?.display_name ?? 'شريكك'} يرسل من حساب المنزل.</p>}
+    {personal && household && personal.status === 'connected' && <p className="muted small" style={{ margin: 0 }}>ترسل من حسابك الخاص؛ {d.partner?.display_name ?? 'شريكك'} يرسل من حساب المجموعة.</p>}
     <ConnectSheet open={connectOpen} onClose={() => setConnectOpen(false)} />
     {testOpen && <TestSheet conn={conn!} onClose={() => setTestOpen(false)} />}
   </>);
@@ -76,7 +76,7 @@ function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const canHousehold = d.isOwner || d.members.some(m => m.user_id === d.uid && m.can_manage_integration);
   const hh = d.xbloomConnections.find(c => c.scope === 'household' && c.status !== 'disconnected');
   // an existing household account must never be replaced by accident → default to «حسابي الخاص»
-  const [scope, setScope] = useState<'household' | 'personal'>(canHousehold && !hh ? 'household' : 'personal');
+  const [scope, setScope] = useState<'household' | 'personal'>(canHousehold && !hh && d.household?.id === d.households[0]?.id ? 'household' : 'personal');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -98,9 +98,9 @@ function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void })
     <Sheet open={open} onClose={() => { setPassword(''); onClose(); }} title="ربط حساب xBloom"
       footer={<button className="btn primary block big" disabled={!valid || busy} onClick={connect}>{busy ? <span className="spinner" /> : 'ربط والتحقق'}</button>}>
       <form className="stack" onSubmit={e => { e.preventDefault(); if (valid && !busy) connect(); }}>
-        {d.members.length > 1 && <Seg value={scope} onChange={setScope} options={canHousehold ? [['household', 'حساب المنزل (مشترك)'], ['personal', 'حسابي الخاص']] : [['personal', 'حسابي الخاص']]} label="نوع الربط" />}
+        {d.members.length > 1 && <Seg value={scope} onChange={setScope} options={canHousehold ? [['household', 'حساب المجموعة (مشترك)'], ['personal', 'حسابي الخاص']] : [['personal', 'حسابي الخاص']]} label="نوع الربط" />}
         <p className="muted small" style={{ margin: 0 }}>
-          {scope === 'household' ? (hh ? `بيحل محل حساب المنزل الحالي (${hh.account_hint ?? ''}) لكم الاثنين.` : 'حساب واحد للمنزل: الوصفات اللي يرسلها أي واحد منكم تروح لنفس حساب xBloom، وكل إرسال ينحفظ باسم صاحبه هنا.') : 'وصفاتك تروح لحسابك أنت في xBloom. حساب المنزل يبقى مثل ما هو لشريكك، والمكتبة تبقى مشتركة.'}
+          {scope === 'household' ? (hh ? `بيحل محل حساب المجموعة الحالي (${hh.account_hint ?? ''}) لكم كلكم.` : 'حساب واحد للمجموعة: الوصفات اللي يرسلها أي واحد منكم تروح لنفس حساب xBloom، وكل إرسال ينحفظ باسم صاحبه هنا.') : 'وصفاتك تروح لحسابك أنت في xBloom. حساب المجموعة يبقى مثل ما هو لشريكك، والمكتبة تبقى مشتركة.'}
         </p>
         <Field label="بريد حساب xBloom"><input type="email" inputMode="email" autoComplete="username" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} /></Field>
         <Field label="كلمة مرور xBloom"><input type="password" autoComplete="current-password" dir="ltr" value={password} onChange={e => setPassword(e.target.value)} /></Field>

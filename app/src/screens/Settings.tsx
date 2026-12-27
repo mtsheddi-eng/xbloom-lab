@@ -1,4 +1,6 @@
 // «الإعدادات»: a short list (who I am, then five plain-named places) and one page per place. Preferences save themselves; nothing here needs a «حفظ» except a password.
+import { peopleLine } from '../lib/group';
+import { inviteLink, inviteText } from './Groups';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { prefFor, useStore, type Prefs } from '../lib/store';
@@ -63,7 +65,7 @@ function Main() {
     <div className="sx-c">
       <Row icon={<I.Cup />} tone="br" title="قهوتي" sub="مقاديرك المعتادة للحار والبارد" to="coffee" />
       <Row icon={<I.Machine />} tone="gr" title="جهازي" sub="الاتصال والميزان وحساب xBloom" tag={m.status === 'connected' ? 'متصل' : xb ? 'الحساب مربوط' : undefined} to="device" />
-      <Row icon={<I.House />} tone="bl" title={d.household?.name ?? 'المنزل'} sub={d.partner ? `أنت و${d.partner.display_name}` : 'أنت لحالك · ادع شخص يشاركك'} to="home" />
+      <Row icon={<I.House />} tone="bl" title={d.household?.name ?? 'المجموعة'} sub={d.others.length ? peopleLine(d.others.map(p => p.display_name)) : 'أنت لحالك · ادع شخص يشاركك'} to="home" />
     </div>
     <div className="sx-c">
       <Row icon={<I.Bell />} tone="go" title="التنبيهات والذكاء" sub="صوت الانتهاء، التذكير، وقراءة الكيس" to="alerts" />
@@ -82,10 +84,10 @@ function Account() {
   const saveProfile = (patch: { display_name?: string; avatar?: string }) => run(async () => { const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']); }, 'انحفظ');
   const saveName = () => { const n = name.trim(); if (n && n !== d.me?.display_name) void saveProfile({ display_name: n }); else if (!n) setName(d.me?.display_name ?? ''); };
   const exportData = async () => {
-    const { data: lots } = await supabase.from('coffee_lots').select('*');   // old bags: not used any more, still part of a full copy
+    const { data: lots } = await supabase.from('coffee_lots').select('*').eq('household_id', d.household!.id);   // old bags: not used any more, still part of a full copy
     const payload = {
       exportedAt: new Date().toISOString(), app: 'xBloom Lab', schema: 1, household: d.household?.name,
-      members: d.profiles.map(p => ({ id: p.id, name: p.display_name })),
+      members: d.members.map(m => d.profileOf(m.user_id)).filter(p => !!p).map(p => ({ id: p.id, name: p.display_name })),
       coffees: d.coffees, lots: lots ?? [], recipes: d.recipes, versions: d.versions, brews: d.brews, tastings: d.tastings,
       myFavorites: d.favorites.filter(f => f.user_id === d.uid).map(f => f.recipe_id), equipment: d.equipment,
     };
@@ -188,28 +190,36 @@ function Device() {
 }
 
 function OurHome() {
-  const d = useStore(), toast = useToast(), { busy, run } = useAction();
+  const d = useStore(), toast = useToast(), { busy, run } = useAction(), [ask, askSheet] = useAsk();
   const [inviteUrl, setInviteUrl] = useState<string | null>(null), [house, setHouse] = useState(d.household?.name ?? '');
-  const full = d.members.length >= (d.household?.max_members ?? 2);
+  const full = d.members.length >= (d.household?.max_members ?? 6);
   const saveHouse = () => { const n = house.trim(); if (!n) { setHouse(d.household?.name ?? ''); return; } if (n !== d.household?.name) void run(async () => { const { error } = await supabase.from('households').update({ name: n.slice(0, 60) }).eq('id', d.household!.id); if (error) throw error; await d.reload(); }, 'انحفظ'); };
   const makeInvite = () => run(async () => {
-    const { data, error } = await supabase.rpc('create_invite', { p_hours: 72 }); if (error) throw error;
-    const url = `${location.origin}${import.meta.env.BASE_URL}#/join/${data}`;
+    const { data, error } = await supabase.rpc('create_invite', { p_hours: 72, p_household: d.household!.id }); if (error) throw error;
+    const url = inviteLink(data as string);
     setInviteUrl(url);
-    const r = await shareOrCopy({ title: 'xBloom Lab', text: `انضم لبيتنا في xBloom Lab. الرابط لمرة وحدة ولمدة 3 أيام`, url });
+    const r = await shareOrCopy({ title: 'xBloom Lab', text: inviteText(d.household!.name), url });
     if (r === 'copied') toast('نسخنا رابط الدعوة');
   });
-  const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites'); if (error) throw error; setInviteUrl(null); }, 'ألغينا الدعوة');
-  return <Page title={d.household?.name ?? 'المنزل'}>
+  const revoke = () => run(async () => { const { error } = await supabase.rpc('revoke_invites', { p_household: d.household!.id }); if (error) throw error; setInviteUrl(null); }, 'ألغينا الدعوات');
+  const leave = async (who: string) => {
+    const me = who === d.uid, n = d.profileOf(who)?.display_name ?? '';
+    if (!(await ask({ title: me ? `تطلع من «${d.household!.name}»؟` : `تشيل ${n} من المجموعة؟`, text: me ? 'ما عاد تشوف محاصيلها ولا تجاربها. اللي أضفته يبقى فيها، وترجع لها بدعوة.' : 'ما عاد يشوف شي منها. اللي أضافه يبقى في المجموعة.', yes: me ? 'اطلع' : 'شيله' }))) return;
+    void run(async () => { const { error } = await supabase.rpc('leave_group', { p_household: d.household!.id, p_user: who }); if (error) throw error; if (me) { const to = d.households.find(h => h.id !== d.household!.id); if (to) await d.switchGroup(to.id); go('home', true); } else await d.reload(); }, me ? 'طلعت من المجموعة' : 'انشال');
+  };
+  const canLeave = d.households.length > 1 && (!d.isOwner || d.members.length === 1);
+  return <Page title={d.household?.name ?? 'المجموعة'}>
     <div className="card stack">
-      {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span><span className="tag">{m.role === 'owner' ? 'منشئ المنزل' : 'عضو'}</span></div>)}
-      <small className="muted">{full ? 'المنزل يكفي شخصين.' : 'المنزل يكفي شخصين. تتشاركون المحاصيل والوصفات والتجارب، ولكل واحد تقييمه ومقاديره.'}</small>
+      {d.members.map(m => <div key={m.user_id} className="row"><Avatar p={d.profileOf(m.user_id)} /><span className="grow">{d.profileOf(m.user_id)?.display_name}{m.user_id === d.uid ? ' (أنت)' : ''}</span>{d.isOwner && m.user_id !== d.uid && d.household!.id !== d.households[0]?.id ? <button className="btn sm ghost" disabled={busy} onClick={() => void leave(m.user_id)}>شيله</button> : <span className="tag">{m.role === 'owner' ? 'المنشئ' : 'عضو'}</span>}</div>)}
+      <small className="muted">{full ? 'المجموعة مكتملة، 6 أشخاص.' : 'المجموعة تكفي 6 أشخاص. تتشاركون المحاصيل والوصفات والتجارب، ولكل واحد تقييمه ومقاديره.'}</small>
     </div>
-    {d.isOwner && <div className="card stack"><Field label="اسم المنزل"><input value={house} maxLength={60} enterKeyHint="done" onChange={e => setHouse(e.target.value)} onBlur={saveHouse} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></Field></div>}
+    {d.isOwner && <div className="card stack"><Field label="اسم المجموعة"><input value={house} maxLength={60} enterKeyHint="done" onChange={e => setHouse(e.target.value)} onBlur={saveHouse} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></Field></div>}
     {d.isOwner && !full && <div className="card stack">
       <button className="btn primary block" disabled={busy} onClick={makeInvite}><I.Share size={18} />أرسل رابط دعوة</button>
-      {inviteUrl && <><pre className="code fade-x">{inviteUrl}</pre><div className="row"><button className="btn sm grow" onClick={async () => { await copyText(inviteUrl); toast('نسخناه'); }}>نسخ</button><button className="btn sm ghost grow" onClick={revoke}>إلغاء الدعوة</button></div></>}
-      <small className="muted">الرابط لمرة وحدة، وينتهي بعد 3 أيام. ولو سويت رابط جديد، القديم يوقف.</small></div>}
+      {inviteUrl && <><pre className="code fade-x">{inviteUrl}</pre><div className="row"><button className="btn sm grow" onClick={async () => { await copyText(inviteUrl); toast('نسخناه'); }}>نسخ</button><button className="btn sm ghost grow" onClick={revoke}>إلغاء الدعوات</button></div></>}
+      <small className="muted">الرابط لشخص واحد، وينتهي بعد 3 أيام. كل شخص يحتاج رابط لحاله.</small></div>}
+    {canLeave && <button className="btn ghost block" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => void leave(d.uid!)}>اطلع من المجموعة</button>}
+    {askSheet}
   </Page>;
 }
 
@@ -235,9 +245,9 @@ const HELP: [string, ReactNode][] = [
   ['الميزان ما يقرأ؟', <>شيل كل شي عن المنصة لين يطلع 0.0، بعدين حط الكوب واضغط «صفّر». إذا استمر، انسخ «تقرير الجهاز» من «جهازي».</>],
 ];
 const PRIVACY: [string, ReactNode][] = [
-  ['وين تنحفظ بياناتي؟', <>في قاعدة بيانات التطبيق على خدمة Supabase. ما يشوفها داخل التطبيق إلا أعضاء منزلك. وصاحب التطبيق يدير القاعدة، فيقدر تقنيًا يوصل لها.</>],
+  ['وين تنحفظ بياناتي؟', <>في قاعدة بيانات التطبيق على خدمة Supabase. وصفاتك وتجاربك وتقييماتك ما يشوفها داخل التطبيق إلا أعضاء مجموعتها. معلومات الكيس وصورته ووصفة المحمصة بس تطلع لغيرهم كمحصول جاهز، بدون ذكر مين أضافها. وصاحب التطبيق يدير القاعدة، فيقدر تقنيًا يوصل لها.</>],
   ['كلمة مرور xBloom؟', <>تُرسل مرة وحدة لتسجيل الدخول في xBloom وما تنحفظ. نحفظ جلسة الدخول بس، وتقدر تفصلها متى ما تبي. والتطبيق غير تابع لشركة xBloom.</>],
-  ['صور الأكياس؟', <>تنحفظ لمنزلك فقط. ولما تستخدم القراءة التلقائية، تُرسل الصورة لخدمة Claude من Anthropic عشان تقرأ المكتوب عليها.</>],
+  ['صور الأكياس؟', <>يشوفها بس الناس اللي في التطبيق، وتطلع لهم جاهزة لما يضيفون نفس المحصول. ولما تستخدم القراءة التلقائية، تُرسل الصورة لخدمة Claude من Anthropic عشان تقرأ المكتوب عليها.</>],
   ['موقعي؟', <>ما نقرأ موقع جوالك. المدينة تختارها بنفسك، ونستخدمها للترحيب بس.</>],
 ];
 function Help() {

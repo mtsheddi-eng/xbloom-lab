@@ -20,12 +20,14 @@ const cors = (o: string | null, reqHeaders?: string | null) => ({ "Access-Contro
   "Access-Control-Allow-Headers": reqHeaders && /^[\w\-, ]{1,600}$/.test(reqHeaders) ? reqHeaders : "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage, x-supabase-api-version, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "600", "Vary": "Origin, Access-Control-Request-Headers" });
 
-async function member(req: Request) {
+async function member(req: Request, want?: unknown) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) throw new Fail("not_authenticated", 401);
   const { data, error } = await svc.auth.getUser(token);
   if (error || !data.user) throw new Fail("not_authenticated", 401);
-  const { data: m } = await svc.from("household_members").select("household_id").eq("user_id", data.user.id).maybeSingle();
+  // one person may be in several groups: the app names the one it shows; without a name, the first one joined
+  const { data: ms } = await svc.from("household_members").select("household_id").eq("user_id", data.user.id).order("joined_at");
+  const m = want ? ms?.find(x => x.household_id === want) : ms?.[0];
   if (!m) throw new Fail("no_household", 403);
   return { uid: data.user.id, householdId: m.household_id as string };
 }
@@ -112,8 +114,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return new Response("method", { status: 405, headers: h });
   try {
-    const who = await member(req);
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const who = await member(req, body.household_id);
     const a = String(body.action ?? "");
     const out = a === "status" ? { enabled: !!KEY }
       : a === "read_bag" ? await actReadBag(body, who.householdId)

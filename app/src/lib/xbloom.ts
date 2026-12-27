@@ -1,4 +1,5 @@
 // Client for the `xbloom` edge function. Credentials go straight to our server over HTTPS and are never stored here.
+import { groupId } from './group';
 import { supabase } from './supabase';
 import type { RecipeParams } from '../domain/recipe';
 import type { Data } from './store';
@@ -30,7 +31,7 @@ export async function xb<T>(body: Record<string, unknown>): Promise<T> {
   const tries = RETRY_ACTIONS.has(String(body.action)) ? 3 : 1;
   for (let i = 1; ; i++) {
     if (!navigator.onLine) throw new XbError('offline');
-    const { data, error } = await supabase.functions.invoke('xbloom', { body });
+    const { data, error } = await supabase.functions.invoke('xbloom', { body: { household_id: groupId() ?? undefined, ...body } });
     if (!error) {
       if (!data?.ok) throw new XbError(data?.code ?? 'server_error');
       return data as T;
@@ -51,8 +52,8 @@ export async function xb<T>(body: Record<string, unknown>): Promise<T> {
 const MSG: Record<string, string> = {
   offline: 'ما فيه إنترنت.',
   not_authenticated: 'انتهى دخولك. سجّل دخولك مرة ثانية.',
-  no_household: 'انضم لمنزل أول.',
-  not_allowed: 'ربط حساب المنزل لمنشئ المنزل. تقدر تربط حسابك الخاص.',
+  no_household: 'انضم لمجموعة أول.',
+  not_allowed: 'حساب المجموعة يربطه اللي أنشأها. تقدر تربط حسابك الخاص.',
   bad_credentials_input: 'اكتب بريد وكلمة مرور xBloom بشكل صحيح.',
   xbloom_login_failed: 'xBloom رفض الدخول. تأكد من البريد وكلمة المرور (نفس اللي في تطبيق xBloom).',
   xbloom_verify_failed: 'دخلنا لكن ما قدرنا نقرأ وصفاتك. جرّب مرة ثانية.',

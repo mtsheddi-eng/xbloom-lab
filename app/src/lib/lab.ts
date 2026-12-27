@@ -1,12 +1,13 @@
 // Client for the optional `lab` edge function (smart lab). The AI key lives only on the server.
 import { useEffect, useState } from 'react';
+import { groupId } from './group';
 import { supabase } from './supabase';
 
 export class LabError extends Error { constructor(public code: string) { super(code); } }
 
 export async function lab<T>(body: Record<string, unknown>): Promise<T> {
   if (!navigator.onLine) throw new LabError('offline');
-  const { data, error } = await supabase.functions.invoke('lab', { body });
+  const { data, error } = await supabase.functions.invoke('lab', { body: { household_id: groupId() ?? undefined, ...body } });
   if (error) {
     let code = 'ai_unreachable';
     try { const ctx = (error as { context?: Response }).context; const j = ctx ? await ctx.json() : null; if (j?.code) code = j.code; } catch { /* keep default */ }

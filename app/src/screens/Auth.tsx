@@ -44,7 +44,7 @@ export function AuthScreen() {
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
       <h1 className="center" style={{ margin: '0 0 4px' }}>xBloom Lab</h1>
       <p className="center muted" style={{ marginTop: 0 }}>قهوتنا في البيت</p>
-      {invite && <div className="banner info">عندك دعوة للانضمام لمنزل. سجّل دخولك أول.</div>}
+      {invite && <div className="banner info">عندك دعوة لمجموعة. سجّل دخولك أول.</div>}
 
       {stage === 'confirm' ? (
         <div className="card center"><p>أرسلنا رابط تأكيد إلى <b className="ltr">{cleanEmail}</b>.</p><p className="muted">افتح الرابط ثم ارجع هنا وسجّل الدخول بكلمة المرور.</p>

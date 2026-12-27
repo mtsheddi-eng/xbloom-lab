@@ -1738,3 +1738,14 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .mh .ph-n { position: relative; } .mh-go { position: absolute; inset: -6px -62px -8px 0; background: none; border: 0; padding: 0; border-radius: 16px; cursor: pointer; } .mh-go:active { background: rgba(122,87,20,.07); }
 .mh-cv { display: inline-block; vertical-align: -1px; margin-inline-start: 6px; color: var(--gold-ink); }
 .fm-ar { border-top: 1px solid var(--line-2); }
+
+/* groups: the name of the one on screen next to mine, and the list */
+.hh-n { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 8px; } .hh-n h1 { margin: 0; flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+.gsw { flex: 0 99 auto; min-width: 72px; max-width: 148px; height: 34px; padding: 0 10px; border: 0; border-radius: 17px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--gold-line); color: var(--primary); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; position: relative; }
+.gsw::after { content: ""; position: absolute; inset: -5px 0; } .gsw svg { flex: none; } .gsw svg:first-child { width: 17px; height: 17px; } .gsw svg:last-child { transform: rotate(-90deg); } .gsw span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; border-bottom: var(--line); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; } .gl button:last-child { border-bottom: 0; }
+.gl b { display: block; font-size: 17px; font-weight: 600; } .gl small { color: var(--text-2); font-size: 14px; } .gl > button > svg { color: var(--primary); flex: none; }
+.gl-i { width: 42px; height: 42px; border-radius: 50%; background: #EAF0E2; color: var(--primary); display: grid; place-items: center; flex: none; } .gl-f { border-top: var(--line); padding-top: 14px; }
+.rdy { display: grid; gap: 8px; } .rdy .h-lbl { margin: 4px 0 0; }
+.rdy-r { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-1); } .rdy-r .grow { min-width: 0; } .rdy-r b { display: block; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rdy-r small { display: block; font-size: 14px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rdy-r .rdy-o { color: var(--gold-ink); } .rdy-r .btn { min-width: 72px; min-height: 44px; flex: none; }
+.rdy-k { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); font-size: 14px; font-weight: 600; flex: none; } .rdy-r.hit { background: #EAF0E2; box-shadow: none; }

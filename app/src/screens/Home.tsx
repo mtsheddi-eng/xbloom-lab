@@ -1,3 +1,4 @@
+import { GroupSwitch } from './Groups';
 import { HOT_W, ICED_W } from '../lib/ar';
 import { kashida } from '../ui/kashida';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -156,7 +157,7 @@ export function HomeScreen() {
 
   return (<>
     <div className="hh">
-      <div className="hh-g"><small>{gr.word} · {day}{gr.sun ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1></div>
+      <div className="hh-g"><small>{gr.word} · {day}{gr.sun ? <I.Sun size={20} /> : <I.Moon size={18} />}</small><div className="hh-n"><h1 aria-label={d.me?.display_name ?? undefined}>{kashida(d.me?.display_name)}</h1><GroupSwitch /></div></div>
       <button type="button" className="hh-me" aria-label="الإعدادات وحسابي" onClick={() => go('settings')}><Avatar p={d.me} lg /></button>
     </div>
 

@@ -12,6 +12,7 @@ import { BrewScreen } from './screens/BrewPage';
 import { somethingWaits } from './lib/homeTasks';
 import * as I from './ui/icons';
 import { arrivesStill, forgetSteps, installSwipeBack } from './lib/swipeBack';
+import { JoinGroup } from './screens/Groups';
 import { isLive } from './lib/outbox';
 import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
@@ -48,6 +49,9 @@ function RatePrompt({ deepId }: { deepId?: string | null }) {
   const [open, setOpen] = useState<string | null>(deepId ?? null);
   useEffect(() => { const h = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(h); }, []);
   useEffect(() => { if (deepId) setOpen(deepId); }, [deepId]);
+  // the reminder may be about a cup of another group of mine: that group opens first
+  const known = !!deepId && d.brews.some(b => b.id === deepId), many = d.households.length > 1;
+  useEffect(() => { if (!deepId || known || !many || !d.loaded) return; void supabase.from('brew_sessions').select('household_id').eq('id', deepId).maybeSingle().then(({ data }) => { if (data && data.household_id !== d.household?.id) void d.switchGroup(data.household_id as string); }); }, [deepId, known, many, d.loaded]);   // eslint-disable-line react-hooks/exhaustive-deps
   // A brew still «pending» 15 min after it started is confirmed automatically (stock deducted; a short stock is zeroed). Only my own brews.
   const tried = useRef(new Set<string>());
   useEffect(() => {
@@ -141,8 +145,9 @@ function Shell() {
     <main className="app">
       {update && <div className="banner info" style={{ alignItems: 'center' }}><span className="grow">نسخة جديدة من التطبيق جاهزة.</span><button className="btn sm primary" onClick={() => (window as unknown as { xblApplyUpdate: () => void }).xblApplyUpdate()}>تحديث</button></div>}
       {!d.online && <div className="banner offline"><I.Alert size={18} /><span>ما فيه إنترنت. تشوف آخر نسخة محفوظة، والتعديل ما ينحفظ الحين.</span></div>}
+      <JoinGroup />
       <RatePrompt deepId={params.get('rate')} />
-      <Page key={`${head}/${rest[0] ?? ''}`}>{screen}</Page>
+      <Page key={`${d.household.id}|${head}/${rest[0] ?? ''}`}>{screen}</Page>
     </main>
     <nav className="nav" aria-label="التنقل الرئيسي"><div className={`nav-in ${navAnim ? 'anim' : ''}`} ref={navRef}>
       {navPos && <i className="nav-ind" aria-hidden style={{ ['--nx' as string]: `${navPos.x}px`, ['--ny' as string]: `${navPos.y}px` }} />}

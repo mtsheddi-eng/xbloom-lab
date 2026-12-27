@@ -124,8 +124,8 @@ export const useSignedUrl = usePhoto;
 /** what else is held in memory for these photos (cut bags) goes with them at sign-out */
 export const onClear = new Set<() => void>();
 /** Warm the device cache in the background so pages open with photos already there; drops photos no longer used. */
-export async function syncPhotoCache(paths: string[]) {
-  const want = new Set(paths);
+export async function syncPhotoCache(paths: string[], otherGroups: string[] = []) {   // the photos of my other groups stay, so moving between groups loads nothing again
+  const want = { has: (p: string) => paths.includes(p) || otherGroups.some(h => p.startsWith(`${h}/`)) };
   // first everything already on the device, all at once (milliseconds), then the missing ones from the server one by one
   await Promise.all(paths.map(async p => { if (mem.has(p) || inflight.has(p)) return; const b = await fromDevice(p); if (b && !mem.has(p)) { const u = URL.createObjectURL(b); mem.set(p, u); listeners.get(p)?.forEach(f => f(u)); } }));
   for (const p of paths) { if (!mem.has(p)) { await loadPhoto(p); } }

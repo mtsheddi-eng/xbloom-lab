@@ -1,3 +1,4 @@
+import { copyRecipeTo } from '../lib/ready';
 import { arCount, RATINGS, RECIPES, TRIALS, POURS, HOT_W, ICED_W } from '../lib/ar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, type Brew, type Coffee, type Profile, type Recipe, type Tasting, type Version } from '../lib/supabase';
@@ -126,7 +127,7 @@ function ExpCard({ b }: { b: Brew }) {
 /** who gave it how many stars (each of us apart, never averaged) */
 function Rates({ by, none }: { by: Record<string, Tasting>; none: string }) {
   const d = useStore();
-  const ps = ([d.me, d.partner].filter(Boolean) as Profile[]).filter(p => by[p.id]);
+  const ps = ([d.me, ...d.others].filter(Boolean) as Profile[]).filter(p => by[p.id]);
   return ps.length ? <span className="gc-r">{ps.map(p => <span key={p.id}><Avatar p={p} /><Stars n={starsOf(by[p.id])} size={13} /></span>)}</span> : <small className="gc-q">{none}</small>;
 }
 const OCC_IC = { 'الصباح': <I.Sun size={13} />, 'المساء': <I.Moon size={12} />, 'الضيوف': <I.Users size={13} /> } as Record<Occasion, JSX.Element>;
@@ -165,7 +166,7 @@ export function RecipesScreen({ exp }: { exp?: boolean }) {
   const archivedCount = d.recipes.filter(r => r.archived_at).length;
   const oldCoffees = d.coffees.some(c => c.archived_at);
   const partnerName = d.partner?.display_name;
-  const tasteOpts = ([...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'شريكك'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]);
+  const tasteOpts = ([...(d.recipes.some(x => !x.archived_at && isOriginal(x)) ? [['orig', 'الأصليات']] : []), ['me', 'تعجبني'], ...(d.others.length === 1 && d.partner ? [['both', 'تعجبنا الاثنين'], ['partner', `تعجب ${partnerName ?? 'شريكك'}`]] : []), ['fix', 'تحتاج تعديل'], ['untried', 'ما جربناها']] as [Taste, string][]);
   useEffect(() => {
     if (!fm) return;
     const away = (e: Event) => { if (fmRef.current && !fmRef.current.contains(e.target as Node)) setFm(false); };
@@ -304,7 +305,7 @@ export function ExperimentDetail({ id }: { id: string }) {
     const title = keepName?.trim() || plainName;
     if (f.asRecipe && r.in_library === false) { const { error } = await supabase.from('recipes').update({ in_library: true, title }).eq('id', r.id); if (error) throw error; }
     else {
-      const { error } = await supabase.rpc('create_recipe', { p: { title, coffee_id: r.coffee_id, tags: [], source_type: 'fork', parent_recipe_id: r.id, source_label: 'من تجربة', params: canonical(P), mode: P.mode,
+      const { error } = await supabase.rpc('create_recipe', { p: { household_id: r.household_id, title, coffee_id: r.coffee_id, tags: [], source_type: 'fork', parent_recipe_id: r.id, source_label: 'من تجربة', params: canonical(P), mode: P.mode,
         equipment_snapshot: d.equipment.find(e => e.is_default) ?? null, in_library: true, change_summary: 'محفوظة من تجربة بإعداداتها النهائية' } });
       if (error) { const twin = duplicateId(error); if (!twin) throw error; const { error: e2 } = await supabase.from('recipes').update({ in_library: true, title }).eq('id', twin); if (e2) throw e2; }
     }
@@ -332,7 +333,7 @@ export function ExperimentDetail({ id }: { id: string }) {
           {r.in_library !== false && <button className="link-btn muted-link" onClick={() => go(`recipe/${r.id}`)}>معدّلة من <RName t={labelOf(d, r, coffee)} /></button>}</div>}
     </div>
     <div className="card people xp">
-      {([d.me, d.partner].filter(Boolean) as Profile[]).map(pp => { const t = tastes.find(x => x.user_id === pp.id); return (
+      {([d.me, ...d.others].filter(Boolean) as Profile[]).map(pp => { const t = tastes.find(x => x.user_id === pp.id); return (
         <div key={pp.id} className="person">
           <Avatar p={pp} lg />
           <div className="grow" style={{ minWidth: 0 }}>
@@ -475,7 +476,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
     setEditOpen(false); await d.reload(['recipes', 'versions']);
   }, 'انحفظ', editError);
   const fork = (p: RecipeParams, t: string, tags = r.tags) => run(async () => {
-    const { data, error } = await supabase.rpc('create_recipe', { p: { title: t, coffee_id: r.coffee_id, tags: tags.filter(x => x !== ORIGINAL_TAG), source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
+    const { data, error } = await supabase.rpc('create_recipe', { p: { household_id: r.household_id, title: t, coffee_id: r.coffee_id, tags: tags.filter(x => x !== ORIGINAL_TAG), source_type: 'fork', parent_recipe_id: r.id, params: canonical(p), mode: p.mode, allow_duplicate: true,
       change_summary: v ? diffSummary(v.params, p) : null, equipment_snapshot: v?.equipment_snapshot ?? null } });
     if (error) throw error;
     setEditOpen(false);
@@ -525,7 +526,7 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
 
     {/* the two of us and this recipe: each name once */}
     <div className="card people">
-      {([d.me, d.partner].filter(Boolean) as Profile[]).map(pp => { const t = by[pp.id]; return (
+      {([d.me, ...d.others].filter(Boolean) as Profile[]).map(pp => { const t = by[pp.id]; return (
         <div key={pp.id} className="person">
           <Avatar p={pp} lg />
           <div className="grow">
@@ -591,10 +592,11 @@ export function RecipeDetail({ id, improve }: { id: string; improve?: boolean })
       </div>
     </Sheet>
 
-    <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} note={canDelete ? undefined : 'الحذف لصاحب الوصفة أو منشئ المنزل.'} items={[
+    <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} note={canDelete ? undefined : 'الحذف لصاحب الوصفة أو منشئ المجموعة.'} items={[
       !!v && { icon: <I.Branch />, label: 'نسخة باسمي', disabled: busy, onClick: () => void fork(v.params, myCopyTitle) },
       !!v && { icon: <I.Copy />, label: 'نسخها لمساعد ذكي', onClick: async () => { await copyText(recipeToJson(v.params, r.title)); toast('نسخناها. الصقها لمساعدك لو تبي يعدّل عليها'); } },
       { icon: <I.Share />, label: 'مشاركة', onClick: () => void share() },
+      ...(v ? d.households.filter(h => h.id !== d.household?.id).map(h => ({ icon: <I.Users />, label: `انسخها لـ«${h.name}»`, disabled: busy, onClick: () => void run(async () => { await copyRecipeTo(r.id, d.coffees.find(x => x.id === r.coffee_id), h.id); }, `انسخت لـ«${h.name}»`) })) : []),
       r.archived_at ? { icon: <I.Undo />, label: 'استعادة الوصفة', onClick: () => void run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: null }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); }, 'رجعت الوصفة') }
         : { icon: <I.Archive />, label: 'أرشفة الوصفة', danger: true, onClick: async () => { if (!(await ask({ title: 'أرشفة الوصفة؟', text: 'تختفي من وصفاتنا، وتبقى تقييماتها محفوظة. تقدر ترجعها من المؤرشفة.', yes: 'أرشفها' }))) return;
           void run(async () => { const { error } = await supabase.from('recipes').update({ archived_at: new Date().toISOString() }).eq('id', r.id); if (error) throw error; await d.reload(['recipes']); back('recipes'); }, 'انتقلت للمؤرشفة'); } },

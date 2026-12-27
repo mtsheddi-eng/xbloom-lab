@@ -8,7 +8,7 @@ export const supabase = createClient(
 
 // ───────── row types (subset of columns the UI uses) ─────────
 export interface Profile { id: string; display_name: string; avatar: string }
-export interface Member { household_id: string; user_id: string; role: 'owner' | 'member'; can_manage_integration: boolean }
+export interface Member { joined_at?: string; household_id: string; user_id: string; role: 'owner' | 'member'; can_manage_integration: boolean }
 export interface Household { id: string; name: string; created_by: string; max_members: number }
 export interface Equipment { id: string; household_id: string; name: string; device: string; dripper: string; filter: string | null; water: string | null; server: string | null; mug: string | null; is_default: boolean; revision: number }
 export interface Coffee {

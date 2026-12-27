@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { XConnection, XJob, XMapping } from './xbloom';
+import { keepGroup, pickGroup, savedGroup, setGroupId } from './group';
 import { clearPhotoCache, syncPhotoCache } from './photos';
 import { flush, waiting } from './outbox';
 import { forgetTrail } from './swipeBack';
@@ -19,13 +20,13 @@ export const prefFor = (p: Prefs, mode: 'hot' | 'iced') => mode === 'iced'
   : { doseG: p.doseG, cupMl: p.brewWaterMl, iceShare: DEFAULT_ICED.iceShare };
 
 export interface Data {
-  household: Household | null; members: Member[]; profiles: Profile[]; equipment: Equipment[];
+  household: Household | null; households: Household[]; allMembers: Member[]; members: Member[]; profiles: Profile[]; equipment: Equipment[];
   coffees: Coffee[]; recipes: Recipe[]; versions: Version[]; favorites: Favorite[]; brews: Brew[]; tastings: Tasting[];
   xbloomConnections: XConnection[]; xbloomMappings: XMapping[]; xbloomJobs: XJob[];
 }
-const EMPTY: Data = { household: null, members: [], profiles: [], equipment: [], coffees: [], recipes: [], versions: [], favorites: [], brews: [], tastings: [], xbloomConnections: [], xbloomMappings: [], xbloomJobs: [] };
+const EMPTY: Data = { household: null, households: [], allMembers: [], members: [], profiles: [], equipment: [], coffees: [], recipes: [], versions: [], favorites: [], brews: [], tastings: [], xbloomConnections: [], xbloomMappings: [], xbloomJobs: [] };
 
-type TableKey = Exclude<keyof Data, 'household'>;
+type TableKey = Exclude<keyof Data, 'household' | 'households' | 'allMembers'>;
 const TABLES: Record<TableKey, { table: string; order?: string; limit?: number }> = {
   members: { table: 'household_members' }, profiles: { table: 'profiles' }, equipment: { table: 'equipment_profiles' },
   coffees: { table: 'coffees', order: 'created_at' },
@@ -44,8 +45,10 @@ const REALTIME: Record<string, TableKey> = {
 interface Store extends Data {
   session: Session | null; ready: boolean; loaded: boolean; loading: boolean; online: boolean; fromCache: boolean; loadFailed: boolean;
   me: Profile | null; prefs: Prefs; uid: string | null;
-  reload: (keys?: TableKey[]) => Promise<void>; savePrefs: (p: Partial<Prefs>) => Promise<void>; prefsLoaded: boolean;
-  profileOf: (id: string | null | undefined) => Profile | undefined; partner: Profile | undefined; isOwner: boolean;
+  reload: (keys?: TableKey[]) => Promise<boolean>; savePrefs: (p: Partial<Prefs>) => Promise<void>; prefsLoaded: boolean;
+  profileOf: (id: string | null | undefined) => Profile | undefined; partner: Profile | undefined; others: Profile[]; isOwner: boolean;
+  /** another group of mine on screen; false = it could not be opened and nothing changed */
+  switchGroup: (id: string) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 const Ctx = createContext<Store | null>(null);
@@ -92,33 +95,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { clearTimeout(early); sub.subscription.unsubscribe(); };
   }, []);
 
+  // the group on screen. Everything read and shown belongs to it alone; the others stay in memory for a quick way back
+  const want = useRef<string | null>(null), shown = useRef<string | null>(null), kept = useRef(new Map<string, Data>());
+  shown.current = data.household?.id ?? null; setGroupId(shown.current);
+  useEffect(() => { if (data.household) kept.current.set(data.household.id, data); }, [data]);
+
   const saves = useRef(0);
   const keepPrefs = useCallback((u: string, p: Partial<Prefs>) => { try { localStorage.setItem(prefsKey(u), JSON.stringify(p)); } catch { /* quota */ } setPrefs({ ...DEFAULT_PREFS, ...p }); setPrefsLoaded(true); }, []);
-  const loadHousehold = useCallback(async () => {
-    const { data: hh, error } = await supabase.from('households').select('id,name,created_by,max_members').maybeSingle();
-    if (error) throw error;
-    return (hh as Household) ?? null;
+  const loadGroups = useCallback(async (u: string) => {
+    const [hh, mm] = await Promise.all([supabase.from('households').select('id,name,created_by,max_members'), supabase.from('household_members').select('*')]);
+    if (hh.error ?? mm.error) throw hh.error ?? mm.error;
+    const all = (mm.data ?? []) as Member[], { list, active } = pickGroup((hh.data ?? []) as Household[], all.filter(m => m.user_id === u), want.current ?? savedGroup(u));
+    return { households: list, household: active, allMembers: all };
   }, []);
 
-  const reload = useCallback(async (keys?: TableKey[]) => {
-    const u = uidRef.current; if (!u) return;
+  const reload = useCallback(async (keys?: TableKey[]): Promise<boolean> => {
+    const u = uidRef.current; if (!u) return false;
+    let good = false;
     setLoading(true);
     try {
       const ks = keys ?? (Object.keys(TABLES) as TableKey[]), my = ++seq.current; ks.forEach(k => { asked.current[k] = my; });
-      const household = keys ? undefined : await loadHousehold();
+      const groups = keys ? undefined : await loadGroups(u), hid = groups ? groups.household?.id ?? null : shown.current, aim = want.current;
       const results = await Promise.all(ks.map(async k => {
         const t = TABLES[k];
+        if (!hid && k !== 'profiles') return [k, []] as const;
         let q = supabase.from(t.table).select('*');
+        if (k !== 'profiles') q = q.eq('household_id', hid!);
         if (t.order) q = q.order(t.order, { ascending: false });
         if (t.limit) q = q.limit(t.limit);
         const { data, error } = await q;
         if (error) throw error;
         return [k, data ?? []] as const;
       }));
-      if (uidRef.current !== u) return; // user changed mid-flight
+      if (uidRef.current !== u || aim !== want.current) return false; // the user or the group changed mid-flight
+      good = true;
       setData(prev => {
-        const next: Data = { ...prev, ...(household !== undefined ? { household } : {}) };
-        for (const [k, rows] of results) if (asked.current[k] === my) (next as unknown as Record<string, unknown>)[k] = rows;
+        const moved = !!groups && prev.household?.id !== groups.household?.id;
+        if (!groups && prev.household?.id !== hid) return prev;   // a late answer about the group that was on screen before
+        const next: Data = { ...prev, ...(groups ?? {}) };
+        for (const [k, rows] of results) if (moved || asked.current[k] === my) (next as unknown as Record<string, unknown>)[k] = rows;
         // a deleted experiment (status «cancelled») takes its ratings with it everywhere
         const gone = new Set(next.brews.filter(b => b.status === 'cancelled').map(b => b.id));
         if (gone.size) next.tastings = next.tastings.filter(t => !gone.has(t.brew_session_id));
@@ -135,11 +150,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // keep what we have; banner shows offline/cached state
       if (!keys) setLoadFailed(true);
     } finally { setLoading(false); if (!keys && uidRef.current === u) setLoaded(true); }
-  }, [loadHousehold, keepPrefs]);
+    return good;
+  }, [loadGroups, keepPrefs]);
+
+  const switchGroup = useCallback(async (id: string) => {
+    const u = uidRef.current; if (!u) return false;
+    const before = want.current ?? shown.current;
+    want.current = id;
+    if (await reload()) { keepGroup(u, id); forgetTrail(); return true; }
+    const old = kept.current.get(id);   // no internet: as it was when last seen in this visit
+    if (old && want.current === id) { setData(old); setFromCache(true); keepGroup(u, id); forgetTrail(); return true; }
+    if (want.current === id) want.current = before;
+    return false;
+  }, [reload]);
 
   // initial load (+ cached read while loading / offline)
   useEffect(() => {
-    setLoaded(false);
+    setLoaded(false); want.current = null; kept.current.clear();
     if (!uid) return;
     try {
       const c = localStorage.getItem(cacheKey(uid));
@@ -208,19 +235,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const photoKey = data.coffees.flatMap(c => c.archived_at ? [] : c.photo_paths ?? []).join('|');
   useEffect(() => {
     if (!uid || !photoKey) return;
-    const t = setTimeout(() => { void syncPhotoCache(photoKey.split('|')); }, 0);   // at once: photos on the device show before the pages need them
+    const t = setTimeout(() => { void syncPhotoCache(photoKey.split('|'), data.households.map(h => h.id).filter(h => h !== data.household?.id)); }, 0);   // at once: photos on the device show before the pages need them
     return () => clearTimeout(t);
   }, [uid, photoKey]);
 
   const value = useMemo<Store>(() => {
     const profileOf = (id: string | null | undefined) => data.profiles.find(p => p.id === id);
     const me = uid ? profileOf(uid) ?? null : null;
-    const partnerId = data.members.find(m => m.user_id !== uid)?.user_id;
+    const others = data.members.filter(m => m.user_id !== uid).map(m => profileOf(m.user_id)).filter(Boolean) as Profile[];
     return {
       ...data, session, ready, loaded, loading, online, fromCache, loadFailed, me, prefs, prefsLoaded, uid, reload, savePrefs, profileOf,
-      partner: profileOf(partnerId), isOwner: data.members.some(m => m.user_id === uid && m.role === 'owner'), signOut,
+      partner: others[0], others, switchGroup, isOwner: data.members.some(m => m.user_id === uid && m.role === 'owner'), signOut,
     };
-  }, [data, session, ready, loaded, loading, online, fromCache, loadFailed, prefs, prefsLoaded, uid, reload, savePrefs, signOut]);
+  }, [data, session, ready, loaded, loading, online, fromCache, loadFailed, prefs, prefsLoaded, uid, reload, savePrefs, switchGroup, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

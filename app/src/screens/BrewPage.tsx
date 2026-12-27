@@ -444,7 +444,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
         : { source_type: pasted!.kind === 'link' ? 'xbloom_import' : pasted!.format === 'json' ? 'paste_json' : 'paste_text',
             // in the library (from «+ وصفة») a link is kept once; an experiment only remembers where it came from
             ...(pasted!.kind === 'link' && pasted!.url ? { source_url: pasted!.url, source_label: 'xBloom', ...(saveOnly ? { source_url_norm: normalizeUrl(pasted!.url) } : {}) } : {}) };
-    const payload = { coffee_id: coffee || null, tags: saveOnly && origPick && coffee ? [ORIGINAL_TAG] : [], title, params: np, mode: np.mode, goal, equipment_snapshot: equipment, in_library: !!saveOnly,
+    const payload = { household_id: d.household?.id, coffee_id: coffee || null, tags: saveOnly && origPick && coffee ? [ORIGINAL_TAG] : [], title, params: np, mode: np.mode, goal, equipment_snapshot: equipment, in_library: !!saveOnly,
       allow_duplicate: allowDup, change_summary: allowDup ? 'تجربة بنفس إعدادات وصفة موجودة' : null, ...src, ...(saveOnly && srcPick ? { source_label: SRC_LABEL[srcPick] } : {}) };
     const { data, error } = await supabase.rpc('create_recipe', { p: payload });
     let id = data as string | null;
@@ -574,7 +574,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
     const list = ours.filter(x => recFilter === 'all' || x.recipe.mode === (recFilter === 'iced' ? 'iced' : 'hot'));
     if (!list.length) return <div className="wz-empty">{ours.length ? 'ما فيه وصفات بهذا النوع. جرّب «الكل».' : 'ما عندكم وصفات لهذا المحصول بعد. ابتكر وصفة أو استورد وصفة.'}</div>;
     const base = d.versions.find(x => x.id === list[0]?.recipe.current_version_id)?.params;
-    const partner = d.partner?.display_name ?? 'شريكك';
+    const partner = (d.others.length > 1 ? 'واحد منكم' : d.partner?.display_name ?? 'شريكك');
     return <div className="rk-list" role="radiogroup" aria-label="الوصفة">{list.map(({ recipe: r, why, stars, pinned }, i) => { const v = d.versions.find(x => x.id === r.current_version_id); if (!v) return null;
       const w = stars ? (why === 'other' ? `${partner} قيّمتها` : pinned ? 'معتمدتك، تقييمك' : 'تقييمك') : pinned ? 'معتمدتك' : 'ما جربتوها بعد';
       return <RCard key={r.id} i={i} name={labelOf(d, r, coffeeObj)} p={v.params} sel={picking === r.id} tag={i === 0 ? (list.length > 1 ? 'best' : null) : tagVs(v.params, base)} stars={stars}
@@ -665,7 +665,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
 
   /** the four cards of «الطريقة» and what each holds. The everyday choices are here; «الكل» / «المزيد» opens the way's full page */
   const ways = (): Way[] => {
-    const show = (k: WayK) => warm || way === k, partner = d.partner?.display_name ?? 'شريكك', top = ours.slice(0, 3), got = pasted && (pasted.kind === 'link' || pasted.kind === 'reply') ? pasted : null;
+    const show = (k: WayK) => warm || way === k, partner = (d.others.length > 1 ? 'واحد منكم' : d.partner?.display_name ?? 'شريكك'), top = ours.slice(0, 3), got = pasted && (pasted.kind === 'link' || pasted.kind === 'reply') ? pasted : null;
     return [
       { k: 'ours', title: 'وصفاتنا', sub: 'اختر وصفة مجرّبة', off: !ours.length && !others.length, onOff: () => toast('ما عندكم وصفات بعد', 'info'), more: ours.length > 3 || (ours.length === 3 && others.length > 0) ? { label: 'الكل', onClick: () => push('recipes') } : undefined,
         body: show('ours') && <>

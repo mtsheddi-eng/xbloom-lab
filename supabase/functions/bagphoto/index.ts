@@ -16,7 +16,7 @@ async function member(req: Request) {
   if (!token) throw new Fail("not_authenticated", 401);
   const { data, error } = await svc.auth.getUser(token);
   if (error || !data.user) throw new Fail("not_authenticated", 401);
-  const { data: m } = await svc.from("household_members").select("household_id").eq("user_id", data.user.id).maybeSingle();
+  const { data: m } = await svc.from("household_members").select("household_id").eq("user_id", data.user.id).limit(1).maybeSingle();
   if (!m) throw new Fail("no_household", 403);
 }
 
