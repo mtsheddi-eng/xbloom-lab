@@ -26,6 +26,7 @@ import { activeConnection, importParams, mappingFor, WARN_AR, xb, xbMessage, typ
 import { learnFrom } from '../domain/tune';
 import { brewFinal } from '../lib/brewFinal';
 import { applyTweak, feedbackTweak, GOALS, labIceShare, rankReferences, suggest, withCup, type Goal, type RefCoffee, type RefRecipe, type RefTasting } from '../domain/refEngine';
+import { wonRecipe } from '../lib/champ';
 import { createRecipes, type Creation } from '../domain/create';
 import { shelf } from '../domain/knowledge';
 import { isOriginal, ORIGINAL_NAME, ORIGINAL_TAG, shownTags, sourceOf, sourceWord, SRC_KEYS, SRC_LABEL, type SrcKey } from '../domain/source';
@@ -45,6 +46,7 @@ function refData(d: ReturnType<typeof useStore>, coffeeId: string, want: 'hot' |
   const recipes: RefRecipe[] = [...d.recipes.filter(r => !r.archived_at && r.kind === 'structured' && (r.in_library !== false || made.has(r.id))).map(r => ({
     id: r.id, title: r.title, coffee_id: r.coffee_id, source_type: r.source_type, source_label: r.source_label, source_url: r.source_url,
     created_by: r.created_by, params: r.current_version_id ? vById.get(r.current_version_id)?.params ?? null : null, ...(isOriginal(r) ? { kind: 'roaster' as const } : {}) })), ...S.recipes];
+  const won = d.uid ? wonRecipe(d, d.uid, coffeeId, want) : null; for (const r of recipes) if (r.id === won) r.won = true;   // the cup I called better: the next one is built on it
   const modeOf = new Map(d.recipes.map(r => [r.id, r.mode]));
   const rootOf = new Map(d.recipes.map(r => [r.id, rootId(r)]));
   const brewRecipe = new Map(d.brews.filter(b => { const m = (b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode; return !m || m === modeOf.get(b.recipe_id); }).map(b => [b.id, rootOf.get(b.recipe_id) ?? b.recipe_id]));

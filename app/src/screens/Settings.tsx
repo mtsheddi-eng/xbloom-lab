@@ -79,7 +79,7 @@ function Main() {
 
 function Account() {
   const d = useStore(), toast = useToast(), { busy, run } = useAction();
-  const [name, setName] = useState(d.me?.display_name ?? ''), [pw, setPw] = useState(false);
+  const [name, setName] = useState(d.me?.display_name ?? ''), [pw, setPw] = useState(false), [rc, setRc] = useState(false);
   const myRole = d.members.find(m => m.user_id === d.uid)?.role;
   const saveProfile = (patch: { display_name?: string; avatar?: string }) => run(async () => { const { error } = await supabase.from('profiles').update(patch).eq('id', d.uid!); if (error) throw error; await d.reload(['profiles']); }, 'انحفظ');
   const saveName = () => { const n = name.trim(); if (n && n !== d.me?.display_name) void saveProfile({ display_name: n }); else if (!n) setName(d.me?.display_name ?? ''); };
@@ -107,10 +107,31 @@ function Account() {
     <div className="sx-c">
       <div className="sx-r"><span className="sx-i gy"><I.User /></span><span className="grow"><b>البريد</b><small className="ltr" style={{ textAlign: 'right' }}>{d.session?.user.email}</small></span></div>
       <button type="button" className="sx-r" onClick={() => setPw(true)}><span className="sx-i gr"><I.Lock /></span><span className="grow"><b>تغيير كلمة المرور</b></span><I.Chevron size={16} /></button>
+      <button type="button" className="sx-r" onClick={() => setRc(true)}><span className="sx-i gr"><I.Lock /></span><span className="grow"><b>رمز الاسترداد</b><small>ترجع به حسابك إذا نسيت كلمة المرور</small></span><I.Chevron size={16} /></button>
       <button type="button" className="sx-r" onClick={() => void exportData()}><span className="sx-i bl"><I.Share /></span><span className="grow"><b>تنزيل نسخة من بياناتي</b><small>محاصيلكم ووصفاتكم وتقييماتكم في ملف</small></span></button>
     </div>
     {pw && <PasswordSheet onClose={() => setPw(false)} />}
+    {rc && <RecoverySheet onClose={() => setRc(false)} />}
   </Page>;
+}
+
+/** a code made while signed in; it opens the account once, from «نسيت كلمة المرور؟» */
+function RecoverySheet({ onClose }: { onClose: () => void }) {
+  const toast = useToast(), { busy, run } = useAction();
+  const [at, setAt] = useState<string | null | undefined>(undefined), [code, setCode] = useState('');
+  useEffect(() => { void supabase.rpc('has_recovery_code').then(({ data }) => setAt((data as string) ?? null)); }, []);
+  const make = () => run(async () => { const { data, error } = await supabase.rpc('make_recovery_code'); if (error) throw error; setCode(data as string); });
+  const share = async () => { const text = `رمز استرداد xBloom Lab: ${code}`; if (navigator.share) { try { await navigator.share({ text }); } catch { /* closed */ } } else if (await copyText(text)) toast('نسخنا الرمز'); };
+  return <Sheet open onClose={onClose} title="رمز الاسترداد" footer={code
+    ? <button className="btn primary block big" onClick={onClose}>حفظته</button>
+    : <button className="btn primary block big" disabled={busy || at === undefined} onClick={() => void make()}>{busy ? <span className="spinner" /> : at ? 'أنشئ رمز جديد' : 'أنشئ الرمز'}</button>}>
+    <div className="stack">
+      {code ? <><p style={{ margin: 0 }}>احفظه في مكان ما تضيّعه. ما نقدر نعرضه لك مرة ثانية.</p><b className="rc-code" dir="ltr">{code}</b>
+        <div className="row" style={{ gap: 10 }}><button type="button" className="btn grow" onClick={() => void copyText(code).then(ok => toast(ok ? 'نسخنا الرمز' : 'ما قدرنا ننسخه', ok ? 'ok' : 'err'))}><I.Copy size={17} />نسخ</button><button type="button" className="btn grow" onClick={() => void share()}><I.Share size={17} />أرسله لنفسك</button></div></>
+      : <><p style={{ margin: 0 }}>إذا نسيت كلمة المرور، تكتب هذا الرمز في صفحة الدخول وتختار كلمة جديدة. يشتغل مرة وحدة.</p>
+        {at && <p className="muted small" style={{ margin: 0 }}>عندك رمز من {new Date(at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long' })}. الرمز الجديد يلغيه.</p>}</>}
+    </div>
+  </Sheet>;
 }
 
 function PasswordSheet({ onClose }: { onClose: () => void }) {
@@ -231,7 +252,7 @@ function Alerts() {
     <div className="card stack"><label className="row between" style={{ cursor: 'pointer' }}><b>صوت لما تخلص القهوة</b><input type="checkbox" className="switch" checked={sound} onChange={e => { void d.savePrefs({ doneSound: e.target.checked }).catch(() => toast('ما انحفظ. جرّب مرة ثانية.', 'err')); }} /></label>
       <p className="muted small" style={{ margin: 0 }}>نغمة هادية وقت التحضير المباشر، والتطبيق مفتوح. إذا الجوال على الصامت ممكن ما تسمعها.</p>
       <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void chime().then(ok => { if (!ok) toast('المتصفح ما سمح بالصوت.', 'err'); })}><I.Play size={16} />اسمعها</button></div>
-    <div className="card stack"><b>تذكير التقييم</b><p className="muted small" style={{ margin: 0 }}>بعد التحضير بربع ساعة تقريبًا، يطلع لك «ينتظرك» في الرئيسية عشان تقيّم كوبك.</p>{push && <PushToggle />}</div>
+    <div className="card stack"><b>تذكير التقييم</b><p className="muted small" style={{ margin: 0 }}>بعد الكوب الحار بربع ساعة تقريبًا، والبارد بعد 8 دقايق، يطلع لك «ينتظرك» في الرئيسية عشان تقيّم كوبك. وإذا اخترت «شربناه سوا»، يطلع للثاني بعد.</p>{push && <PushToggle />}</div>
     <div className="card stack"><div className="row between"><b>الذكاء الاصطناعي</b><span className={`tag ${labOn ? 'ok' : ''}`}>{labOn ? 'شغّال' : 'غير مفعّل'}</span></div>
       <p className="muted small" style={{ margin: 0 }}>{labOn ? 'يقرأ صورة الكيس ويعبّي بيانات المحصول. الباقي كله يشتغل بدونه.' : 'يحتاج مفتاح من صاحب التطبيق. كل شيء ثاني يشتغل بدونه.'}</p></div>
   </>;
@@ -248,6 +269,7 @@ const PRIVACY: [string, ReactNode][] = [
   ['وين تنحفظ بياناتي؟', <>في قاعدة بيانات التطبيق على خدمة Supabase. وصفاتك وتجاربك وتقييماتك ما يشوفها داخل التطبيق إلا أعضاء مجموعتها. معلومات الكيس وصورته ووصفة المحمصة بس تطلع لغيرهم كمحصول جاهز، بدون ذكر مين أضافها. وصاحب التطبيق يدير القاعدة، فيقدر تقنيًا يوصل لها.</>],
   ['كلمة مرور xBloom؟', <>تُرسل مرة وحدة لتسجيل الدخول في xBloom وما تنحفظ. نحفظ جلسة الدخول بس، وتقدر تفصلها متى ما تبي. والتطبيق غير تابع لشركة xBloom.</>],
   ['صور الأكياس؟', <>يشوفها بس الناس اللي في التطبيق، وتطلع لهم جاهزة لما يضيفون نفس المحصول. ولما تستخدم القراءة التلقائية، تُرسل الصورة لخدمة Claude من Anthropic عشان تقرأ المكتوب عليها.</>],
+  ['سجل الجهاز؟', <>نحفظ سجل فني لكل تحضير وترطيب (وش أرسلنا للجهاز ووش رد) ولأخطاء التطبيق، عشان نعرف سبب أي مشكلة. ما يظهر داخل التطبيق، ويشوفه صاحب التطبيق بس، وينحذف بعد 60 يوم.</>],
   ['موقعي؟', <>ما نقرأ موقع جوالك. المدينة تختارها بنفسك، ونستخدمها للترحيب بس.</>],
 ];
 function Help() {

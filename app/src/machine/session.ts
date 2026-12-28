@@ -44,6 +44,9 @@ export class Session {
   private emit(e: SessionEvent) { for (const l of this.listeners) l(e); }
   nowT() { return this.now() - this.t0; }
 
+  trace: ((hex: string) => void) | null = null;   // the technical log listens to what is sent
+  private put(b: Uint8Array) { this.trace?.(toHex(b)); return this.t.write(b); }
+
   private on(packet: Uint8Array) { for (const f of splitFrames(packet)) this.onFrame(f); }
   private onFrame(data: Uint8Array) {
     const t = this.nowT(), e = parseNotification(data), hex = toHex(data);
@@ -111,8 +114,8 @@ export class Session {
   }
 
   /** Same as the vendor app on connect: a4 (session start), then 0x56 (status/info request). Neither dispenses water. */
-  async open() { await this.t.write(buildSessionStart()); await sleep(500); await this.t.write(buildStatusQuery()); }
-  async requestInfo() { await this.t.write(buildStatusQuery()); }
+  async open() { await this.put(buildSessionStart()); await sleep(500); await this.put(buildStatusQuery()); }
+  async requestInfo() { await this.put(buildStatusQuery()); }
 
   /** Waits (up to ms) for any status frame — so the machine's state is known before anything is loaded. */
   async knownState(ms = 3500): Promise<number | null> {
@@ -139,9 +142,9 @@ export class Session {
       return a.name === 'no_water' || a.name === 'no_beans' ? { started: false, reason: a.name } : { started: true };
     };
     // the machine checks water/beans right after commit; if it refused, cancel back to idle (what the original library's CLI does)
-    const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') { r.startSent = false; r.forced = false; await this.t.write(buildCancel()); } return o; };   // refused: whatever comes next starts with a fresh load
+    const done = async (o: StartResult) => { if (o.reason === 'no_water' || o.reason === 'no_beans') { r.startSent = false; r.forced = false; await this.put(buildCancel()); } return o; };   // refused: whatever comes next starts with a fresh load
     live(signal);
-    await this.t.write(buildCommit());
+    await this.put(buildCommit());
     const t0 = this.now();
     while (this.now() - t0 < settleMs) { const o = outcome(); if (o) return done(o); await sleep(150); }
     live(signal);
@@ -153,7 +156,7 @@ export class Session {
   async cancelBrew(): Promise<boolean> {
     const r = this.run;
     if (!r || r.done || ![0x1f, 0x1e, 0x20, 0x22, 0x10, 0x23, 0x3b, 0x0c, 0x0f].includes(this.lastState ?? -1)) return false;
-    await this.t.write(buildCancel()); return true;
+    await this.put(buildCancel()); return true;
   }
 
   /** Load only (a4 → 0x56 → a6 → a8 → pours). Never starts a brew. Accepted ONLY by an «armed» frame the machine sent after the pours frame. */
@@ -164,10 +167,10 @@ export class Session {
     const off = this.subscribe(ev => { if (ev.kind === 'ack') seen.add(ev.e.type); });
     const from = this.states.length;
     try {
-      live(signal); log('a4'); await this.t.write(a4); await sleep(500);
-      live(signal); log('0x56'); await this.t.write(buildStatusQuery()); await sleep(2000);
+      live(signal); log('a4'); await this.put(a4); await sleep(500);
+      live(signal); log('0x56'); await this.put(buildStatusQuery()); await sleep(2000);
       let tPours = 0;
-      for (const [n, f] of [['a6', a6], ['a8', a8], ['pours', pours]] as const) { live(signal); log(n); if (f === pours) tPours = this.nowT(); await this.t.write(f); await sleep(400); }
+      for (const [n, f] of [['a6', a6], ['a8', a8], ['pours', pours]] as const) { live(signal); log(n); if (f === pours) tPours = this.nowT(); await this.put(f); await sleep(400); }
       const t0 = this.now();
       while (this.now() - t0 < timeoutMs) {
         live(signal);

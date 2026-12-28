@@ -2,6 +2,7 @@
 import type { Data } from './store';
 import type { Brew, Coffee, Recipe, Tasting } from './supabase';
 import { LIKED, starsOf } from '../domain/taste';
+import { wonRecipe } from './champ';
 
 
 /** a changed recipe that beat the one it came from lives inside it: a hidden tag says where, and its cups count there */
@@ -28,20 +29,21 @@ export interface Ranked { recipe: Recipe; why: string; stars?: number; pinned?: 
 /** Recipes of a coffee in my order: the one I pinned, then my own stars, then the other's, then newest. One never tried stands between «ينقصها شيء» and «زينة». */
 export function rankRecipesForCoffee(d: Data, uid: string, coffeeId: string, mode?: 'hot' | 'iced'): Ranked[] {
   const rs = d.recipes.filter(r => r.coffee_id === coffeeId && !r.archived_at && r.in_library !== false);
+  const won = new Set([wonRecipe(d, uid, coffeeId, 'hot'), wonRecipe(d, uid, coffeeId, 'iced')]);   // the cup I called better than the rest
   return rs.map(r => {
     const by = ratingsByUser(d, r.id), pinned = isPinned(d, uid, r.id);
     const mine = by[uid]; const other = Object.entries(by).find(([u]) => u !== uid)?.[1];
-    const score = (pinned ? 1000 : 0) + (mine ? starsOf(mine) : 2.5) * 30 + (other ? (starsOf(other) - 2.5) * 6 : 0) + (r.created_by === uid ? 1 : 0) + (mode && r.mode === mode ? 2 : 0);
+    const score = (pinned ? 1000 : 0) + (won.has(r.id) ? 500 : 0) + (mine ? starsOf(mine) : 2.5) * 30 + (other ? (starsOf(other) - 2.5) * 6 : 0) + (r.created_by === uid ? 1 : 0) + (mode && r.mode === mode ? 2 : 0);
     const t = mine ?? other;
     return { recipe: r, why: mine ? 'تقييمك' : other ? 'other' : '', score, ...(t ? { stars: starsOf(t) } : {}), ...(pinned ? { pinned } : {}) };
   }).sort((a, b) => b.score - a.score || b.recipe.updated_at.localeCompare(a.recipe.updated_at));
 }
 export const isPinned = (d: Pick<Data, 'favorites'>, uid: string | null | undefined, recipeId: string) => d.favorites.some(f => f.recipe_id === recipeId && f.user_id === uid);
-/** «معتمدتي» for a coffee, hot or iced: the one I pinned, else my best with four stars or more; null while nothing earned it */
+/** «معتمدتي» for a coffee, hot or iced: the one I pinned, else the one whose cup won, else my best with four stars or more; null while nothing earned it */
 export function approved(d: Data, uid: string, coffeeId: string, mode: 'hot' | 'iced'): Recipe | null {
   const top = rankRecipesForCoffee(d, uid, coffeeId).find(x => (x.recipe.mode ?? 'hot') === mode && x.recipe.current_version_id);
   if (!top) return null;
-  return top.pinned || isSuccess(ratingsByUser(d, top.recipe.id)[uid]) ? top.recipe : null;
+  return top.pinned || wonRecipe(d, uid, coffeeId, mode) === top.recipe.id || isSuccess(ratingsByUser(d, top.recipe.id)[uid]) ? top.recipe : null;
 }
 
 /** Counts app launches (per device): the home suggestion rotates among the good candidates each time the app is opened. */

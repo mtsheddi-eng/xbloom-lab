@@ -6,6 +6,8 @@ import { useStore } from '../lib/store';
 import { arError } from '../lib/errors';
 import { rootId, IN_TAG } from '../lib/insights';
 import { beats, labelOf } from '../lib/loop';
+import { champion, cupDay, gap } from '../lib/champ';
+import { Together } from '../ui/Together';
 import { brewFinal } from '../lib/brewFinal';
 import { readNote } from '../domain/noteWords';
 import { canonical, diffSummary, sameParams, type RecipeParams } from '../domain/recipe';
@@ -36,7 +38,8 @@ function Compass({ words, onPick }: { words: string[]; onPick: (w: string[]) => 
 }
 
 /** Personal tasting for a brew. One per person per brew; editing changes only my own. */
-export function TastingSheet({ brew, onClose, initialStars, first, params }: { brew: Brew; onClose: () => void; initialStars?: number;
+export function TastingSheet({ brew, onClose, initialStars, first, params, answered }: { brew: Brew; onClose: () => void; initialStars?: number;
+  answered?: { id: string; vs: -1 | 0 | 1 };   // already compared with that cup, in the circle of the live screen
   first?: () => Promise<void>; params?: RecipeParams }) {   // first: a cup that is only recorded once it is rated (tried before the app), with the settings it was made with
   const d = useStore();
   const toast = useToast();
@@ -50,6 +53,10 @@ export function TastingSheet({ brew, onClose, initialStars, first, params }: { b
   const [apart, setApart] = useState(false);                  // «خلّها وصفة ثانية»
   const r = d.recipes.find(x => x.id === brew.recipe_id), c = r ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
   const P = useMemo(() => brewFinal(d, brew.id)?.params ?? params, [d.recipes, d.versions, d.brews, brew.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // the cup of this coffee nobody beat until now: is this one better?
+  const champ = useMemo(() => c && P && d.uid && !answered && !first ? champion(d, d.uid, c.id, P.mode, brew) : null, [d.tastings, d.brews, P]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const rival = champ && P && !sameParams(champ.params, P) ? champ : null, diff = rival && P ? gap(P, rival.params) : null;
+  const [vs, setVs] = useState<-1 | 0 | 1 | null>(() => mine?.vs ?? null);
   const [occ, setOcc] = useState<string[]>(() => occasionsOf(r?.tags ?? []));
   const high = n >= LIKED;
   const beat = r && d.uid && n ? beats(d, d.uid, r, n) : null, better = beat && !apart ? beat : null;
@@ -73,7 +80,8 @@ export function TastingSheet({ brew, onClose, initialStars, first, params }: { b
     setBusy(true);
     try {
       if (first && !made.current) { await first(); made.current = true; }
-      const row = { verdict: verdictOf(n), stars: n, descriptors: desc, note: note.trim() || null };
+      const row = { verdict: verdictOf(n), stars: n, descriptors: desc, note: note.trim() || null,
+        ...(answered ? { vs_brew_id: answered.id, vs: answered.vs } : rival ? { vs_brew_id: vs == null ? null : rival.brew.id, vs } : {}) };
       const { error } = mine
         ? await supabase.from('tastings').update(row).eq('id', mine.id)
         : await supabase.from('tastings').insert({ household_id: brew.household_id, brew_session_id: brew.id, ...row });
@@ -94,7 +102,7 @@ export function TastingSheet({ brew, onClose, initialStars, first, params }: { b
         const { error: e } = await supabase.from('recipes').update({ in_library: true, title: name.slice(0, 120), tags }).eq('id', r.id); if (e) throw e;
         await d.reload(['recipes']);
         toast(`حفظناها في وصفاتنا باسم «${name}»`, 'ok', { label: 'شوفها', to: `recipe/${r.id}` });
-      } else toast('انحفظ تقييمك');
+      } else toast(rival && vs === 1 ? 'انحفظ، وصار هذا الكوب الفايز' : 'انحفظ تقييمك');
       onClose();
     } catch (e) { toast(/conflict/.test((e as Error).message ?? '') ? 'تقييمك انحفظ، بس الوصفة تعدّلت من جهاز ثاني. اضغط «تمام» مرة ثانية.' : arError(e), 'err'); await d.reload(['recipes']).catch(() => undefined); }
     finally { setBusy(false); }
@@ -106,6 +114,10 @@ export function TastingSheet({ brew, onClose, initialStars, first, params }: { b
       {r && <div className="muted small rt-sub"><bdi>{c ? baseName(c.name) : ownTitle(r.title)}</bdi>{c && <> · <bdi><RName t={labelOf(d, r, c)} /></bdi></>}</div>}
       <StarPick n={n} size={44} className="rt-stars" onPick={pick} />
       <div className="rt-word" aria-live="polite">{n ? STAR_WORD[n] : 'اضغط على نجمة'}</div>
+      {n > 0 && rival && <div className="rt-vs">
+        <div className="rt-q">أحلى من {cupDay(rival.brew.created_at)}؟{diff && <small> الفرق: {diff}</small>}</div>
+        <div className="rt-vs-b" role="group">{([['أحلى', 1], ['زيه', 0], ['أقل', -1]] as const).map(([t, k]) => <button key={t} type="button" className="chip" aria-pressed={vs === k} onClick={() => setVs(x => x === k ? null : k)}>{t}</button>)}</div>
+      </div>}
       {n > 0 && !high && <div>
         <div className="rt-q">وش طعمها؟ <small>ضغطة وحدة</small></div>
         <Compass words={desc} onPick={setDesc} />
@@ -136,6 +148,7 @@ export function TastingSheet({ brew, onClose, initialStars, first, params }: { b
         <span className="rt-say-h"><b>رأيك</b><small>اختياري، يطلع في تجاربنا</small></span>
         <textarea className="rt-note" dir="auto" rows={1} value={note} maxLength={1000} placeholder={high ? 'كلمتين تكفي' : 'وش ودك يتغيّر؟'} onChange={e => setNote(e.target.value)} />
       </label>}
+      {n > 0 && !first && <Together id={brew.id} />}
       {said.length > 0 && <div className="rt-said" aria-live="polite"><span>قصدك؟</span>{said.map(x => <button key={x} type="button" onClick={() => setDesc(s => [...s.filter(y => y !== CENTRE), x])}><I.Plus size={14} />{x}</button>)}</div>}
       {other && <div className="small muted row"><Avatar p={d.profileOf(other.user_id)} />{d.profileOf(other.user_id)?.display_name}<Stars n={starsOf(other)} size={13} /></div>}
     </div>

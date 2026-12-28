@@ -1760,3 +1760,11 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .door-s { margin: 16px 0 0; text-align: center; color: var(--text-2); } .door-s button { min-height: 46px; padding: 0 8px; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }
 .door-n { display: block; margin-top: 4px; text-align: center; color: var(--text-2); font-size: 14px; }
 .door-h.low { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 14px; text-align: start; padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 18px; border-radius: 0 0 26px 26px; } .door-h.low .door-c { grid-row: span 2; width: 60px; height: 60px; margin: 0; } .door-h.low .door-c svg { height: 36px; width: auto; } .door-h.low b { font-size: 20px; align-self: end; } .door-h.low small { font-size: 14px; align-self: start; justify-self: start; } .door-h.low + .door-b { padding-top: 18px; } .door-h.low + .door-b .stack { gap: 10px; }
+
+/* compare with the winning cup · who drank it with me · recovery code */
+.rt-vs small { display: inline; } .rt-vs-b { display: flex; gap: 8px; } .rt-vs-b .chip { flex: 1 1 0; justify-content: center; min-height: 44px; font-size: 15px; }
+.tg .chip { min-height: 44px; padding-inline: 16px; } .tg-l { display: flex; flex-wrap: wrap; gap: 8px; } .tg.c { margin-top: 14px; text-align: center; } .tg.c .tg-l { justify-content: center; }
+.nx-row.win { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1.5px var(--gold-line); } .nx-row.win > svg { flex: none; color: var(--gold); } .nx-row.win b em { font-style: normal; font-weight: 400; color: var(--text-2); } .nx-row.win b em::before { content: " · "; }
+.door-f { align-self: flex-start; min-height: 40px; margin-top: -8px; }
+.rc-code { display: block; padding: 16px 8px; border-radius: 16px; background: var(--sand-2); text-align: center; font-size: 20px; letter-spacing: 1px; user-select: all; -webkit-user-select: text; font-variant-numeric: tabular-nums; }
+.appr-w { display: flex; align-items: center; gap: 7px; margin: -4px 0 12px; font-size: 14px; color: var(--text-2); } .appr-w svg { flex: none; color: var(--gold); }

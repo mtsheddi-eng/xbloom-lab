@@ -5,6 +5,9 @@ import App from './App';
 import { machine } from './machine/store';
 import './styles.css';
 import { initFadeX } from './ui/fadeX';
+import { installLog } from './lib/machineLog';
+
+installLog();
 
 // Updates never reload the app under the user's fingers (an open form would be lost):
 // a new version is applied when the app goes to the background, or when the user taps «تحديث».

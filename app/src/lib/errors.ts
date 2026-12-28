@@ -17,6 +17,9 @@ const MAP: Record<string, string> = {
   not_found: 'ما لقيناه، يمكن انحذف.',
   session_cancelled: 'هالتجربة ملغية.',
   already_brewed: 'هالتجربة مسجّلة من قبل.',
+  bad_code: 'البريد أو الرمز غير صحيح.',
+  weak_new: 'كلمة المرور هذي سهلة أو مسرّبة. اختر أقوى.',
+  not_allowed: 'هذا للي حضّر الكوب.',
   not_authenticated: 'انتهى دخولك. سجّل دخولك مرة ثانية.',
 };
 
@@ -35,6 +38,7 @@ export function arError(e: unknown): string {
   if (/Invalid login credentials/i.test(raw)) return 'البريد أو كلمة المرور غير صحيحة.';
   if (/Email not confirmed/i.test(raw)) return 'البريد ما تأكد بعد.';
   if (/row-level security|permission denied/i.test(raw)) return 'ما تقدر تسوي هذا من حسابك.';
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('xbl-err', { detail: e }));   // an error we have no words for: kept in the technical log
   return 'ما ضبطت. جرّب مرة ثانية.';
 }
 

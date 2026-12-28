@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 import { type Brew, type Recipe, type Version } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { endBrew, isLive, logBrew, waiting } from '../lib/outbox';
+import { logBrewId } from '../lib/machineLog';
+import { Together } from '../ui/Together';
 import { getSession, machine, useMachine } from '../machine/store';
 import { ratingsByUser, rootId } from '../lib/insights';
 import { arError } from '../lib/errors';
@@ -46,14 +48,14 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   const toast = useToast();
   const m = useMachine();
   const coffee = recipe.coffee_id ? d.coffees.find(c => c.id === recipe.coffee_id) : undefined;
-  const [rateN, setRateN] = useState<number | null>(null);   // rated in the circle, before leaving the live screen
+  const [rateN, setRateN] = useState<number | null>(null), [rateVs, setRateVs] = useState<-1 | 0 | 1 | undefined>();   // rated in the circle, before leaving the live screen
   const ratedBrew = rateN ? d.brews.find(b => b.id === brewId.current) : undefined;
   // a trial made from a cup I rated below «حلوة»: at the end the question is only whether the change helped
   const before = useMemo(() => {
     const up = recipe.in_library === false && recipe.parent_recipe_id ? d.recipes.find(r => r.id === recipe.parent_recipe_id) : undefined; if (!up || !d.uid) return null;
     const t = ratingsByUser(d, rootId(up))[d.uid] ?? ratingsByUser(d, up.id)[d.uid], v = d.versions.find(x => x.id === up.current_version_id);
     if (!t || !v || starsOf(t) >= LIKED || v.params.mode !== P.mode) return null;
-    const words = changeWord(P, v.params); return words === 'نفسها' || words === 'وصفة ثانية' ? null : { stars: starsOf(t), words: /^(أنعم|أخشن)$/.test(words) ? `طحنة ${words}` : words };
+    const words = changeWord(P, v.params); return words === 'نفسها' || words === 'وصفة ثانية' ? null : { id: t.brew_session_id, stars: starsOf(t), words: /^(أنعم|أخشن)$/.test(words) ? `طحنة ${words}` : words };
   }, [recipe.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [prepW, setPrepW] = useState<PrepDone>({});
   const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
@@ -109,7 +111,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   };
 
   // direct (Bluetooth) path: the cup is logged when the machine really starts pouring, and confirmed when it says «done»
-  const directLog = async () => { try { await log(true); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
+  const directLog = async () => { logBrewId(brewId.current); try { await log(true); onBrewed?.(); return true; } catch (e) { toast(arError(e), 'err'); return false; } };
   const directDiscard = async () => { try { await endBrew(d.uid!, brewId.current, 'cancel'); await d.reload(['brews']); } catch { toast('ما قدرنا نلغي الكوب. الغه من الرئيسية تحت «حضّرت؟».', 'err'); } };
   const directConfirm = async (): Promise<ConfirmResult> => { try { const r = await endBrew(d.uid!, brewId.current, 'confirm'); if (r === 'saved') await d.reload(['brews']); return r; } catch { return 'error'; } };
 
@@ -156,7 +158,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('نسخنا الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} onRate={n => { if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نحفظ التجربة وتقيّمها', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} below={<Together id={brewId.current} live />} onRate={(n, k) => { setRateVs(k); if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نحفظ التجربة وتقيّمها', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهى دخول xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
         </> : <div className="xb-state">
@@ -173,7 +175,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
         {!connected && recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
       </div>
   );
-  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} onClose={() => { setRateN(null); onClose(); go('home', true); }} /></div>, document.body);
+  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} answered={before && rateVs !== undefined ? { id: before.id, vs: rateVs } : undefined} onClose={() => { setRateN(null); onClose(); go('home', true); }} /></div>, document.body);
   return (<>{inner}{rating}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
 }
 

@@ -16,6 +16,7 @@ import { useStore } from '../lib/store';
 import { sanitizeRinse } from '../machine/rinse';
 import { startRinse, useRinse } from '../machine/rinseJob';
 import { ABORTED } from '../machine/session';
+import { logBegin, logEnd, logNote } from '../lib/machineLog';
 
 type Phase = 'idle' | 'sending' | 'armed' | 'live' | 'done';
 export type ConfirmResult = 'saved' | 'queued' | 'error';   // queued: kept on the phone until the internet is back
@@ -23,7 +24,7 @@ export type ConfirmResult = 'saved' | 'queued' | 'error';   // queued: kept on t
 export type EndAsk = 'idle' | 'lost' | 'refused' | null;
 
 export type PrepDone = { beans?: number | 'skip'; ice?: number | 'skip' };
-export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, before }: {
+export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, below, before }: {
   P: RecipeParams; title: string; label?: string; flag?: string; invalid: boolean;
   renew: () => void;                           // a new cup starts: a new id, nothing left from the one before
   log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per cup)
@@ -34,7 +35,8 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   alt?: ReactNode;                             // the quieter second button (xBloom cloud)
   onBusy?: (busy: boolean) => void;            // true while anything is being sent / brewed (the wizard's back button is off then)
   onWeights?: (w: PrepDone, redo: (k: 'beans' | 'ice') => void) => void;   // the page header shows what was weighed (a tap there weighs again)
-  onRate?: (n: number) => void;                // a star touched in the full circle at the end
+  onRate?: (n: number, vs?: -1 | 0 | 1) => void;   // a star touched in the full circle at the end
+  below?: ReactNode;                           // under the numbers of a finished cup
   before?: { stars: number; words: string } | null;   // the cup this one changes (my stars on it, what was changed)
   dock?: boolean;                              // the start area is the wizard's fixed bottom dock (page mode) instead of a sticky strip in the sheet
 }) {
@@ -73,6 +75,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   const closeRun = () => { const r = getSession().run; if (r) r.done = true; };   // whatever the machine says later belongs to no cup of ours
   /** the cup is over and counts */
   const finish = () => {
+    logEnd('done');
     closeRun(); confirmed.current = true; setAsk(null); setNote(null); setPhase('done'); machine.setBusyBrew(false);
     try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
     if (soundOn.current) void chime();
@@ -84,6 +87,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   };
   /** the cup is over and does not count */
   const drop = (text: string) => {
+    logEnd(`dropped: ${text}`);
     closeRun(); confirmed.current = true; setAsk(null); setNote(null); setPhase('idle'); setShow(false); machine.setBusyBrew(false);
     if (logged.current) void discard();   // it had started: its row is cancelled, so it is never confirmed later by itself
     setMsg({ ok: false, text });
@@ -130,19 +134,21 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
     setMsg(null); setPhase('sending'); machine.setBusyBrew(true);
     renew(); logged.current = confirmed.current = stopped.current = false; setExtra(null); setAsk(null); setNote(null);
     const s = getSession(), my = job.current = new AbortController();
+    logBegin('brew', s, { sent: check.recipe, params: P, state: s.lastState, weighed: wt });
     try {
       const st = await s.knownState();
       if (my.signal.aborted) throw new Error(ABORTED);
       const why = sendBlock(st);
-      if (why) { setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: why }); return false; }
+      if (why) { logEnd(`blocked: ${why}`); setPhase('idle'); machine.setBusyBrew(false); setMsg({ ok: false, text: why }); return false; }
       const res = await s.loadRecipe(check.recipe, { signal: my.signal });
+      logNote('load', res.armed ? 'armed' : res.reason ?? 'no');
       if (res.armed || res.reason === 'loaded_unconfirmed') { if (!res.armed) s.forceArm(); setPhase('armed'); setShow(true); setMsg(null); setNote(null); return true; }
-      setPhase('idle'); machine.setBusyBrew(false);
+      logEnd(`not loaded: ${res.reason ?? ''}`); setPhase('idle'); machine.setBusyBrew(false);
       setMsg({ ok: false, text: res.reason === 'no_water' ? 'خلص الماء. عبّ الخزان وجرّب مرة ثانية.' : res.reason === 'no_beans' ? 'الجهاز يطلب البن. حطّه وجرّب مرة ثانية.' : 'الجهاز ما استلم الوصفة. ارفع الكوب ورجّعه وجرّب مرة ثانية.' });
       return false;
     } catch (e) {
       if ((e as Error).message === ABORTED) { try { await s.cancelBrew(); } catch { /* the link is gone */ } }   // it may already hold the recipe: take it back
-      setPhase('idle'); setShow(false); machine.setBusyBrew(false);
+      logEnd(`send failed: ${(e as Error).message}`); setPhase('idle'); setShow(false); machine.setBusyBrew(false);
       setMsg({ ok: false, text: (e as Error).message === ABORTED ? 'لغيته، وما اشتغل شي.' : 'انقطع الاتصال بالجهاز. قرّب الجوال وجرّب مرة ثانية.' }); return false;
     }
     finally { started.current = false; }
@@ -154,9 +160,10 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
     setStarting(true); setNote(null);
     try {
       const r = await getSession().startBrew({ signal: job.current?.signal });
+      logNote('start', r.started ? 'started' : r.reason ?? 'no');
       if (!r.started) setNote(r.reason === 'no_water' ? 'خلص الماء. عبّ الخزان وجرّب مرة ثانية.' : r.reason === 'no_beans' ? 'الجهاز يطلب البن. حطّه وجرّب مرة ثانية.'
         : r.reason === 'not_armed' ? 'الجهاز ما عاد ماسك الوصفة. جرّب مرة ثانية.' : 'وصلت الوصفة وما بدأ الجهاز. إذا طوّل، اضغط المثلث على الجهاز نفسه.');
-    } catch (e) { if ((e as Error).message !== ABORTED) setNote('انقطع الاتصال بالجهاز. شيّك إذا بدأ قبل ما تجرّب مرة ثانية.'); }
+    } catch (e) { logNote('start failed', (e as Error).message); if ((e as Error).message !== ABORTED) setNote('انقطع الاتصال بالجهاز. شيّك إذا بدأ قبل ما تجرّب مرة ثانية.'); }
     finally { setStarting(false); }
   };
   /** «ابدأ التحضير»: send + start in one go (the tap on the ready button is the explicit confirmation) */
@@ -168,7 +175,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
     if (await send(true)) await startNow(true);
   };
   const stopNow = async () => {
-    stopped.current = true;
+    stopped.current = true; logNote('person: stop');
     try { if (await getSession().cancelBrew()) { setNote('نوقفه…'); window.setTimeout(() => { if (stopped.current && !confirmed.current) setAsk('refused'); }, 7000); return; } }
     catch { setNote('ما وصل أمر الإيقاف. وقّفه من الجهاز نفسه.'); }
     stopped.current = false; setAsk('refused');   // nothing to stop on the machine's side: the person says how the cup ended
@@ -264,6 +271,6 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={phase === 'live' ? undefined : () => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={phase === 'live' ? undefined : () => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} below={below} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }

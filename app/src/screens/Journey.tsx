@@ -5,9 +5,9 @@ import { arCount } from '../lib/ar';
 import { go } from '../ui/kit';
 
 const W = 330, H = 128, top = 22, gap = 17;
-export function Journey({ steps }: { steps: Step[] }) {
+export function Journey({ steps, won }: { steps: Step[]; won?: string }) {
   if (steps.length < 3) return null;   // two cups are not a line yet
-  const best = Math.max(...steps.map(s => s.stars)), at = steps.reduce((k, s, i) => s.stars === best ? i : k, 0);
+  const best = Math.max(...steps.map(s => s.stars)), w = steps.findIndex(s => s.brewId === won), at = w >= 0 ? w : steps.reduce((k, s, i) => s.stars === best ? i : k, 0);
   const x = (i: number) => W - 36 - i * (W - 72) / (steps.length - 1), y = (n: number) => top + (5 - n) * gap;
   return <div className="card jl">
     <div className="jl-h"><b>رحلتها معك</b><small>{arCount(steps.length, { one: 'كوب', two: 'كوبين', few: 'أكواب', many: 'كوب' })}</small></div>

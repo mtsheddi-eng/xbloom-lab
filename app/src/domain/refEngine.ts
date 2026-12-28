@@ -27,6 +27,7 @@ export interface RefRecipe {
   /** set for the knowledge shelf (published references kept apart from «وصفاتنا»); absent for the house's own recipes */
   kind?: RefKind;
   shelf?: ShelfInfo;
+  won?: boolean;   // its cup beat the others of this coffee, by the drinker's own word
 }
 /** Where a shelf reference comes from and how far its numbers can be trusted on our machine. */
 export interface ShelfInfo {
@@ -184,7 +185,7 @@ export function rankReferences(target: RefCoffee, coffees: RefCoffee[], recipes:
     const byUser = new Map<string, RefTasting>(); for (const t of ts) if (!byUser.has(t.user_id)) byUser.set(t.user_id, t);
     const all = [...byUser.values()];
     const quality = 1 + (all.length ? 0.25 * all.reduce((a, t) => a + VERDICT_W[t.verdict], 0) / all.length : 0);
-    const personal = 1 + (mine ? VERDICT_W[mine.verdict] : 0);
+    const personal = 1 + (mine ? VERDICT_W[mine.verdict] : 0) + (r.won ? 0.3 : 0);
     const kind = kindOf(r, c);
     const modeW = mode && r.params.mode !== mode ? 0.7 : 1; // hot vs iced recipes are not interchangeable
     // one good experiment says a lot about its own coffee and only a little about other coffees

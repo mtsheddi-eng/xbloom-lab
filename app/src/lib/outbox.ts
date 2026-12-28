@@ -2,7 +2,7 @@
 import { supabase } from './supabase';
 
 export interface BrewRow { id: string; household_id: string; recipe_id: string; recipe_version_id: string; dose_g: number; equipment_snapshot: unknown }
-interface Item { row?: BrewRow; id: string; at: string; end?: 'confirm' | 'cancel'; tries: number }
+interface Item { row?: BrewRow; id: string; at: string; end?: 'confirm' | 'cancel'; share?: string[]; tries: number }
 export type Sent = 'saved' | 'queued';
 const key = (uid: string) => `xbl-outbox-${uid}`;
 const read = (uid: string): Item[] => { try { const a = JSON.parse(localStorage.getItem(key(uid)) ?? '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
@@ -34,6 +34,13 @@ export async function endBrew(uid: string, id: string, end: 'confirm' | 'cancel'
   catch (e) { if (!isNetwork(e)) throw e; put(uid, id, { end }); return 'queued'; }
 }
 
+/** who drank this cup with me */
+export async function shareBrew(uid: string, id: string, users: string[]): Promise<Sent> {
+  if (read(uid).find(i => i.id === id)?.row) { put(uid, id, { share: users }); void flush(uid); return 'queued'; }
+  try { await rpc('share_brew', { p_session: id, p_users: users }); return 'saved'; }
+  catch (e) { if (!isNetwork(e)) throw e; put(uid, id, { share: users }); return 'queued'; }
+}
+
 let busy = false;
 /** sends what waits; true = something reached the server. What the server refuses five times is let go, so one bad row never blocks the rest. */
 export async function flush(uid: string): Promise<boolean> {
@@ -43,7 +50,8 @@ export async function flush(uid: string): Promise<boolean> {
       try {
         if (it.row) { await rpc('sync_brew', { p: { ...it.row, at: it.at } }); put(uid, it.id, { row: undefined }); any = true; }
         if (it.end) await rpc(it.end === 'confirm' ? 'confirm_brew' : 'cancel_brew', { p_session_id: it.id, ...(it.end === 'confirm' ? { p_allow_shortfall: true } : {}) });
-        write(uid, read(uid).filter(i => i.id !== it.id || i.end !== it.end)); any = true;
+        if (it.share && it.end !== 'cancel') await rpc('share_brew', { p_session: it.id, p_users: it.share });
+        write(uid, read(uid).filter(i => i.id !== it.id || i.end !== it.end || String(i.share) !== String(it.share))); any = true;
       } catch (e) {
         if (isNetwork(e)) return any;
         if (it.tries >= 4) write(uid, read(uid).filter(i => i.id !== it.id)); else put(uid, it.id, { tries: it.tries + 1 });

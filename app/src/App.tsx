@@ -14,6 +14,7 @@ import * as I from './ui/icons';
 import { arrivesStill, forgetSteps, installSwipeBack } from './lib/swipeBack';
 import { JoinGroup } from './screens/Groups';
 import { isLive } from './lib/outbox';
+import { logWho } from './lib/machineLog';
 import { warmBags } from './lib/freeBag';
 import { NavCup, NavSack } from './ui/navIcons';
 // tab-bar icons ignore the generic size/strokeWidth props: each has its own tuned size
@@ -85,6 +86,7 @@ function Shell() {
   };
   useLayoutEffect(placeNav, [route.join("/"), d.ready, d.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const r = requestAnimationFrame(() => setNavAnim(true)); window.addEventListener('resize', placeNav); return () => { cancelAnimationFrame(r); window.removeEventListener('resize', placeNav); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => logWho(d.uid ?? null, d.household?.id ?? null), [d.uid, d.household?.id]);
   useEffect(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }, []);
   // smart opening: a launch on the home screen with nothing waiting (no rating, no unconfirmed brew) opens straight on «حضّر».
   // The choice is made BEFORE anything shows, from the data saved on the phone (no waiting for the network), so the home never flashes first.

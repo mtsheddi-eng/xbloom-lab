@@ -43,15 +43,16 @@ async function tick() {
   let sent = 0;
   for (const row of due ?? []) {
     // claim first (a second tick can't double-send)
-    const { data: claimed } = await svc.from("push_due").update({ sent_at: new Date().toISOString() }).eq("brew_session_id", row.brew_session_id).is("sent_at", null).select("brew_session_id");
+    const { data: claimed } = await svc.from("push_due").update({ sent_at: new Date().toISOString() }).eq("brew_session_id", row.brew_session_id).eq("user_id", row.user_id).is("sent_at", null).select("brew_session_id");
     if (!claimed?.length) continue;
-    const { data: brew } = await svc.from("brew_sessions").select("id, status, recipe_id").eq("id", row.brew_session_id).maybeSingle();
+    const { data: brew } = await svc.from("brew_sessions").select("id, status, recipe_id, created_by").eq("id", row.brew_session_id).maybeSingle();
     if (!brew || brew.status === "cancelled") continue;
     const { data: rated } = await svc.from("tastings").select("id").eq("brew_session_id", brew.id).eq("user_id", row.user_id).maybeSingle();
     if (rated) continue;
     const { data: rec } = await svc.from("recipes").select("title").eq("id", brew.recipe_id).maybeSingle();
     const { data: subs } = await svc.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", row.user_id);
-    const payload = JSON.stringify({ title: "قيّم قهوتك ☕", body: `كيف طلعت «${(rec?.title ?? "قهوتك").slice(0, 40)}»؟ قيّمها ونعدّلها لك.`, url: `${APP_URL}#/home?rate=${brew.id}`, tag: `rate-${brew.id}` });
+    const name = (rec?.title ?? "قهوتك").slice(0, 40), shared = brew.created_by !== row.user_id;   // drank it, did not make it
+    const payload = JSON.stringify({ title: "قيّم قهوتك ☕", body: shared ? `شربتوا «${name}» سوا. وش رأيك أنت؟` : `كيف طلعت «${name}»؟ قيّمها ونعدّلها لك.`, url: `${APP_URL}#/home?rate=${brew.id}`, tag: `rate-${brew.id}` });
     for (const s of subs ?? []) {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600 }); sent++; }
       catch (e) {

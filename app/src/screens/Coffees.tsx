@@ -2,7 +2,8 @@ import { arCount, FACTS, HOT_W, ICED_W, processAr } from '../lib/ar';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { supabase, type Coffee } from '../lib/supabase';
 import { useStore } from '../lib/store';
-import { approved, rankRecipesForCoffee, ratingsByUser, relTime } from '../lib/insights';
+import { approved, rankRecipesForCoffee, ratingsByUser, relTime, rootId } from '../lib/insights';
+import { sameParams } from '../domain/recipe';
 import { findPhotos, getPhoto, linkMessage } from '../lib/bagLink';
 import { linkIn } from '../lib/linkIn';
 import { draw, finish, NO_NUDGE, prepare, type Nudge, type Prep } from '../lib/bagStudio';
@@ -19,6 +20,7 @@ import { CoffeeGroup } from './Recipes';
 import { Journey } from './Journey';
 import { Bag, Shelf } from './Shelf';
 import { journey, labelOf, nextCup } from '../lib/loop';
+import { cupDay, gap, winner } from '../lib/champ';
 import { baseName, starsOf } from '../domain/taste';
 
 export function Thumb({ c, size }: { c?: Coffee; size?: 'md' | 'sm' | 'xs' }) {
@@ -419,6 +421,11 @@ export function CoffeeDetail({ id }: { id: string }) {
   const next = d.uid ? nextCup(d, d.uid, c.id, mode) : null;
   const mineBy = mine && d.uid ? ratingsByUser(d, mine.id)[d.uid] : undefined;
 
+  const win = d.uid ? winner(d, d.uid, c.id, mode) ?? winner(d, d.uid, c.id, mode === 'iced' ? 'hot' : 'iced') : null;
+  const beat = win?.beaten, diff = win && beat ? gap(win.params, beat.params) : null;
+  // «معتمدتك» brews exactly that cup: said on her card, not in a second card with a second button
+  const mineP = mine && d.versions.find(v => v.id === mine.current_version_id)?.params, same = !!win && !!mineP && rootId(win.recipe) === mine!.id && sameParams(mineP, win.params);
+
   const others = ranked.map(x => x.recipe).filter(r => r.id !== mine?.id);
   return (<>
     <ItemBar onBack={() => back('recipes')} onEdit={() => setEdit(true)} editLabel="تعديل المحصول" onMore={() => setMenu(true)} />
@@ -431,15 +438,17 @@ export function CoffeeDetail({ id }: { id: string }) {
     {mine ? <div className="appr">
         <small>معتمدتك</small>
         <button type="button" className="appr-t" onClick={() => go(`recipe/${mine.id}`)}><b dir="auto"><RName t={labelOf(d, mine, c)} /></b><em className={mine.mode === 'iced' ? 'c' : 'h'}>{mine.mode === 'iced' ? ICED_W : HOT_W}</em><span className="grow" />{mineBy && <Stars n={starsOf(mineBy)} size={16} />}</button>
+        {same && beat && <p className="appr-w"><I.Star size={16} filled />الكوب الفايز على {cupDay(beat.brew.created_at)}{diff && ` · ${diff}`}</p>}
         <button className="btn primary big block" onClick={() => go(`brew?recipe=${mine.id}`)}>حضّرها</button></div>
       : <button className="btn primary big block" style={{ marginTop: 12 }} onClick={() => go(`brew?coffee=${c.id}`)}>حضّر</button>}
+    {win && beat && !same && <button type="button" className="nx-row win" onClick={() => go(`brew?rebrew=${win.brew.id}&go=1`)}><I.Star size={20} filled /><span className="grow"><small>الكوب الفايز{win.params.mode === 'iced' ? '، بارد' : ''}</small><b>فاز على {cupDay(beat.brew.created_at)}{diff && <em>{diff}</em>}</b></span><span className="nx-go">حضّره<I.Chevron size={14} /></span></button>}
     {next && <button type="button" className="nx-row" onClick={() => go(`brew?next=${next.brewId}&go=1`)}><span className="grow"><small>آخر كوب بتعديلك</small><b>{next.words}</b></span><span className="nx-go">حضّرها<I.Chevron size={14} /></span></button>}
     {!mine && !next && ranked.length === 0 && <p className="small muted center" style={{ margin: '10px 0 0' }}>ما عندكم وصفة له بعد: نجهّز لك وصفة وتحضّرها مباشرة.</p>}
 
     <div className="section-t">{mine ? 'وصفات ثانية لها' : 'وصفاتها'} <button className="btn soft sm hd-add" onClick={() => go(`recipes/new?coffee=${c.id}`)}><I.Plus size={16} />وصفة</button></div>
     {others.length > 0 && <CoffeeGroup plain c={c} rs={others} />}
 
-    {d.uid && <Journey steps={journey(d, d.uid, c.id)} />}
+    {d.uid && <Journey steps={journey(d, d.uid, c.id)} won={win?.brew.id} />}
     <div className="card cd">
       {c.flavor_notes.length > 0 && <div className="cd-notes" style={{ marginTop: 0 }}>{c.flavor_notes.map(n => <span key={n}>{n}</span>)}</div>}
       <div className="cd-who" style={c.flavor_notes.length ? undefined : { marginTop: 0 }}><Who p={d.profileOf(c.created_by)} prefix="أضافه " /><span>· آخر تعديل {relTime(c.updated_at)}{c.updated_by && c.updated_by !== c.created_by ? ` بواسطة ${d.profileOf(c.updated_by)?.display_name ?? ''}` : ''}</span></div>

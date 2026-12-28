@@ -1,17 +1,20 @@
 // What «ينتظرك» on the home screen holds, and whether the app should open there (something waits) or straight on «حضّر».
 import type { Data } from './store';
+import type { Brew } from './supabase';
 import { hiddenRatings } from './rateHide';
 
-const REMIND_MIN = 18;          // the rating reminder shows 18 minutes after the brew (time to taste it)
-const RATE_FOR_H = 24;          // and goes away by itself after a day: a rating from yesterday is not a fair one
+const REMIND_MIN = { hot: 18, iced: 8 };   // the rating reminder shows this long after the brew (time to taste it; an iced cup is drunk at once)
+const RATE_FOR_H = 48;                     // and goes away by itself after two days
+const remindMin = (b: Brew) => (b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode === 'iced' ? REMIND_MIN.iced : REMIND_MIN.hot;
 
-/** my brews waiting for a rating: 18 min to 24 h old, not rated by anyone (either of us may drink and rate a cup), not dismissed with ✕ */
+/** cups waiting for my rating: the ones I made, and the ones we drank together. A cup that was not shared may have been drunk by the other one: their rating closes it.
+ *  A shared cup waits for each of us alone. Not dismissed with ✕ */
 export function toRate(d: Data, uid: string) {
   const now = Date.now(), hidden = hiddenRatings();
-  return d.brews.filter(b => b.status === 'brewed' && b.created_by === uid
-    && now - new Date(b.created_at).getTime() >= REMIND_MIN * 60000
+  return d.brews.filter(b => b.status === 'brewed' && (b.created_by === uid || !!b.shared_with?.includes(uid))
+    && now - new Date(b.created_at).getTime() >= remindMin(b) * 60000
     && now - new Date(b.confirmed_at ?? b.created_at).getTime() < RATE_FOR_H * 3600000
-    && !d.tastings.some(t => t.brew_session_id === b.id) && !hidden.includes(b.id))
+    && !d.tastings.some(t => t.brew_session_id === b.id && (t.user_id === uid || !b.shared_with?.length)) && !hidden.includes(b.id))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 

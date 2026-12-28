@@ -65,10 +65,11 @@ const mmss = (sec: number) => { const t = Math.max(0, Math.round(sec)); return `
 
 const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
 
-export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, before, ask, onAsk, lost, onLink, onEnd }: {
+export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, below, before, ask, onAsk, lost, onLink, onEnd }: {
   P: RecipeParams; title: string; label?: string; flag?: string; session: Session; finished: boolean; extra: string | null; note?: string | null; starting?: boolean;
   onRetry?: () => void; onStop?: () => void; onClose: () => void; onDone?: () => void;
-  onRate?: (n: number) => void;             // a star touched in the full circle
+  below?: React.ReactNode;
+  onRate?: (n: number, vs?: -1 | 0 | 1) => void;             // a star touched in the full circle
   ask?: EndAsk; onAsk?: (x: 'done' | 'no' | 'wait') => void;   // «خلص الكوب؟»: the machine did not say how it ended
   lost?: boolean; onLink?: () => void; onEnd?: () => void;     // the link did not come back: connect again, or say how it ended
   before?: { stars: number; words: string } | null;   // this cup is a change of one I rated: ask only whether it is better
@@ -130,7 +131,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
       {(() => { const [a, ...b] = (label ?? title).split(' · '); return <div className="lv-id"><h1 dir="auto">{flag && <span className="lv-flag"><Flag code={flag} size={30} /></span>}{a}</h1><small>{b.length > 0 && <><RName t={b.join(' · ')} /> · </>}<em className={iced ? 'c' : 'h'}>{iced ? ICED_W : HOT_W}</em> · <bdi dir="ltr">{P.doseG} g · {target} ml</bdi></small></div>; })()}
       <LiveCup of={now}>
         {finished && onRate && <div className="lcv-q">{before
-          ? <><b>أحسن من المرة اللي قبل؟</b><div className="lcv-c">{([['أحسن', 1], ['نفسها', 0], ['أقل', -1]] as const).map(([t, k]) => <button key={t} type="button" onClick={() => onRate(Math.max(1, Math.min(5, before.stars + k)))}>{t}</button>)}</div></>
+          ? <><b>أحسن من المرة اللي قبل؟</b><div className="lcv-c">{([['أحسن', 1], ['نفسها', 0], ['أقل', -1]] as const).map(([t, k]) => <button key={t} type="button" onClick={() => onRate(Math.max(1, Math.min(5, before.stars + k)), k)}>{t}</button>)}</div></>
           : <><b>كيف طلعت؟</b><StarPick size={31} className="lcv-s" onPick={onRate} /></>}</div>}
       </LiveCup>
       <div className="lv-ps" aria-hidden>{pl.segs.map((sg, k) => <i key={k} style={{ flexGrow: sg.ml, ['--p' as string]: finished ? 1 : Math.max(0, Math.min(1, ((brewing ? sw : 0) - (sg.cumMl - sg.ml)) / Math.max(1, sg.ml))) }} />)}</div>
@@ -142,6 +143,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
             <div><small>الوقت</small><b dir="ltr">{dur != null ? mmss(dur) : '—'}</b></div>
             <div><small>الكوب</small><b dir="ltr">{(run?.maxCoffee || sc).toFixed(1)}<em>g</em></b></div>
           </div>
+          {below}
           {extra && <div className="lv-note">{extra}</div>}
           {onDone && <div className="lv-foot"><button type="button" className="lv-done-b" onClick={leave}>تم</button></div>}
         </>
