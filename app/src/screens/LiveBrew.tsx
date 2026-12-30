@@ -65,10 +65,11 @@ const mmss = (sec: number) => { const t = Math.max(0, Math.round(sec)); return `
 
 const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
 
-export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, below, before, ask, onAsk, lost, onLink, onEnd }: {
+export function LiveBrew({ P, title, label, flag, session, finished, extra, note, starting, onRetry, onStop, onClose, onDone, onRate, below, before, ask, onAsk, lost, onLink, onEnd, next }: {
   P: RecipeParams; title: string; label?: string; flag?: string; session: Session; finished: boolean; extra: string | null; note?: string | null; starting?: boolean;
   onRetry?: () => void; onStop?: () => void; onClose: () => void; onDone?: () => void;
   below?: React.ReactNode;
+  next?: { label: string; go: () => void } | null;   // another cup waits: the end of this one leads to preparing it
   onRate?: (n: number, vs?: -1 | 0 | 1) => void;             // a star touched in the full circle
   ask?: EndAsk; onAsk?: (x: 'done' | 'no' | 'wait') => void;   // «خلص الكوب؟»: the machine did not say how it ended
   lost?: boolean; onLink?: () => void; onEnd?: () => void;     // the link did not come back: connect again, or say how it ended
@@ -110,7 +111,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
   const dur = run && run.brewingT != null && run.readyT != null ? Math.round((run.readyT - run.brewingT) / 1000) : null;
 
   const [leaving, setLeaving] = useState(false);
-  const leave = () => { if (leaving) return; setLeaving(true); window.setTimeout(() => onDone?.(), 320); };
+  const leave = (then?: () => void) => { if (leaving) return; setLeaving(true); window.setTimeout(() => (then ?? onDone)?.(), 320); };
   const iced = P.mode === 'iced';
   const grinding = !brewing && session.lastState === 0x22 && !!run?.startSent;
   const pourIdx = prog ? prog.pourIndex : -1;
@@ -137,7 +138,7 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
       <div className="lv-ps" aria-hidden>{pl.segs.map((sg, k) => <i key={k} style={{ flexGrow: sg.ml, ['--p' as string]: finished ? 1 : Math.max(0, Math.min(1, ((brewing ? sw : 0) - (sg.cumMl - sg.ml)) / Math.max(1, sg.ml))) }} />)}</div>
       {finished
         ? <>
-          <div className="lv-say"><h2>بالعافية عليك</h2><p>{before ? <>التعديل: {before.words}</> : 'ذقها على راحتك، ونذكّرك تقيّمها بعد شوي'}</p></div>
+          <div className="lv-say"><h2>بالعافية عليك</h2><p>{before ? <>التعديل: {before.words}</> : next ? 'ذقها على راحتك، ونذكّرك تقيّم الكوبين بعد شوي' : 'ذقها على راحتك، ونذكّرك تقيّمها بعد شوي'}</p></div>
           <div className="lv-stats three">
             <div><small>الماء</small><b dir="ltr">{Math.round(run?.maxWater || sw)}<em>ml</em></b></div>
             <div><small>الوقت</small><b dir="ltr">{dur != null ? mmss(dur) : '—'}</b></div>
@@ -145,7 +146,8 @@ export function LiveBrew({ P, title, label, flag, session, finished, extra, note
           </div>
           {below}
           {extra && <div className="lv-note">{extra}</div>}
-          {onDone && <div className="lv-foot"><button type="button" className="lv-done-b" onClick={leave}>تم</button></div>}
+          {onDone && (next ? <div className="lv-foot two"><button type="button" className="lv-done-b" onClick={() => leave(next.go)}>جهّز الكوب الثاني<small dir="auto">{next.label}</small></button><button type="button" className="lv-no" onClick={() => leave()}>خلاص، ما أبيه</button></div>
+            : <div className="lv-foot"><button type="button" className="lv-done-b" onClick={() => leave()}>تم</button></div>)}
         </>
         : <>
           <div className="lv-say" aria-live="polite"><Swap k={head}><h2>{head}</h2></Swap><p>{sub}</p></div>

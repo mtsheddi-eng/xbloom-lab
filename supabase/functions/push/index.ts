@@ -39,20 +39,23 @@ const okEndpoint = (e: unknown) => typeof e === "string" && e.length < 600 && /^
 
 async function tick() {
   await config();
-  const { data: due } = await svc.from("push_due").select("brew_session_id, user_id").is("sent_at", null).lte("send_at", new Date().toISOString()).limit(25);
+  const { data: due } = await svc.from("push_due").select("brew_session_id, user_id, with_brew_id").is("sent_at", null).lte("send_at", new Date().toISOString()).limit(25);
   let sent = 0;
   for (const row of due ?? []) {
     // claim first (a second tick can't double-send)
     const { data: claimed } = await svc.from("push_due").update({ sent_at: new Date().toISOString() }).eq("brew_session_id", row.brew_session_id).eq("user_id", row.user_id).is("sent_at", null).select("brew_session_id");
     if (!claimed?.length) continue;
-    const { data: brew } = await svc.from("brew_sessions").select("id, status, recipe_id, created_by").eq("id", row.brew_session_id).maybeSingle();
-    if (!brew || brew.status === "cancelled") continue;
-    const { data: rated } = await svc.from("tastings").select("id").eq("brew_session_id", brew.id).eq("user_id", row.user_id).maybeSingle();
-    if (rated) continue;
+    // one cup, or two of the same sitting (with_brew_id): only the ones that count and wait for this person's rating
+    const ids = [row.with_brew_id, row.brew_session_id].filter(Boolean) as string[];
+    const { data: made } = await svc.from("brew_sessions").select("id, status, recipe_id, created_by, created_at").in("id", ids).neq("status", "cancelled").order("created_at");
+    const { data: rated } = await svc.from("tastings").select("brew_session_id").in("brew_session_id", ids).eq("user_id", row.user_id);
+    const cups = (made ?? []).filter(b => !(rated ?? []).some(t => t.brew_session_id === b.id));
+    if (!cups.length) continue;
+    const brew = cups[0], two = cups.length === 2;
     const { data: rec } = await svc.from("recipes").select("title").eq("id", brew.recipe_id).maybeSingle();
     const { data: subs } = await svc.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", row.user_id);
     const name = (rec?.title ?? "قهوتك").slice(0, 40), shared = brew.created_by !== row.user_id;   // drank it, did not make it
-    const payload = JSON.stringify({ title: "قيّم قهوتك ☕", body: shared ? `شربتوا «${name}» سوا. وش رأيك أنت؟` : `كيف طلعت «${name}»؟ قيّمها ونعدّلها لك.`, url: `${APP_URL}#/home?rate=${brew.id}`, tag: `rate-${brew.id}` });
+    const payload = JSON.stringify({ title: "قيّم قهوتك ☕", body: two ? "كيف طلع الكوبين؟ قيّمهم مع بعض." : shared ? `شربتوا «${name}» سوا. وش رأيك أنت؟` : `كيف طلعت «${name}»؟ قيّمها ونعدّلها لك.`, url: two ? `${APP_URL}#/home` : `${APP_URL}#/home?rate=${brew.id}`, tag: `rate-${brew.id}` });
     for (const s of subs ?? []) {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600 }); sent++; }
       catch (e) {

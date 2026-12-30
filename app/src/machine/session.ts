@@ -66,6 +66,8 @@ export class Session {
   private keep(w: { t: number; water?: number; coffee?: number }) { if (this.weights.length >= MAX_WEIGHTS) this.weights.splice(0, MAX_WEIGHTS / 2); this.weights.push(w); }
   private newRun(kind: RunKind, t: number, more: Partial<Run> = {}): Run { this.weights = []; return { kind, startSent: false, startT: t, brewingT: null, readyT: null, maxWater: 0, maxCoffee: 0, done: false, targetMl: this.targetMl, ...more }; }
   private targetMl: number | undefined;   // the water of the recipe being loaded
+  /** the most water of this cup. Not the last reading: lifting the cup puts the machine's counter back to 0 just before it says «done» (its log of 29 Dec) */
+  private peak(r: Run) { return this.weights.reduce((m, w) => w.t >= (r.brewingT ?? Infinity) ? Math.max(m, w.water ?? 0) : m, 0); }
   private finish(r: Run, t: number) {
     r.readyT = t; r.done = true;
     for (const w of this.weights) if (w.t >= r.startT) { r.maxWater = Math.max(r.maxWater, w.water ?? 0); r.maxCoffee = Math.max(r.maxCoffee, w.coffee ?? 0); }
@@ -81,10 +83,10 @@ export class Session {
       if (n === 'brewing' && r.brewingT == null) r.brewingT = t;
       if (n && TERMINAL.has(n) && r.brewingT != null) {   // completion = the machine's own «ready» after REAL brewing
         // «done» is also what it says after a cancel: with the recipe's water not poured, this cup was stopped, not finished
-        const cut = r.kind === 'brew' && !r.gap && r.targetMl != null && (this.water == null || this.waterAt < r.brewingT || this.water < r.targetMl * .85);
+        const cut = r.kind === 'brew' && !r.gap && r.targetMl != null && this.peak(r) < r.targetMl * .85;
         this.finish(r, t); this.emit({ kind: cut ? 'stopped' : 'complete', t, run: r });
       } else if (n === 'idle' && r.brewingT != null) {   // back to «ready» without saying «done»: all the water out = a finished cup, else it was stopped
-        const whole = r.targetMl != null && this.water != null && this.waterAt >= r.brewingT && this.water >= r.targetMl - 2;
+        const whole = r.targetMl != null && this.peak(r) >= r.targetMl - 2;
         this.finish(r, t); this.emit({ kind: whole ? 'complete' : 'stopped', t, run: r });
       }
     }

@@ -24,7 +24,7 @@ export type ConfirmResult = 'saved' | 'queued' | 'error';   // queued: kept on t
 export type EndAsk = 'idle' | 'lost' | 'refused' | null;
 
 export type PrepDone = { beans?: number | 'skip'; ice?: number | 'skip' };
-export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, below, before }: {
+export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm, discard, onDone, alt, fold, dock, onBusy, onWeights, onRate, below, before, next }: {
   P: RecipeParams; title: string; label?: string; flag?: string; invalid: boolean;
   renew: () => void;                           // a new cup starts: a new id, nothing left from the one before
   log: () => Promise<boolean>;                 // inserts the brew (idempotent: one id per cup)
@@ -36,6 +36,7 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
   onBusy?: (busy: boolean) => void;            // true while anything is being sent / brewed (the wizard's back button is off then)
   onWeights?: (w: PrepDone, redo: (k: 'beans' | 'ice') => void) => void;   // the page header shows what was weighed (a tap there weighs again)
   onRate?: (n: number, vs?: -1 | 0 | 1) => void;   // a star touched in the full circle at the end
+  next?: { label: string; go: () => void } | null;   // the second cup, prepared from the end of this one
   below?: ReactNode;                           // under the numbers of a finished cup
   before?: { stars: number; words: string } | null;   // the cup this one changes (my stars on it, what was changed)
   dock?: boolean;                              // the start area is the wizard's fixed bottom dock (page mode) instead of a sticky strip in the sheet
@@ -271,6 +272,6 @@ export function DirectBrew({ P, title, label, flag, invalid, renew, log, confirm
       {connected && !check.ok && alt}
       {msg && !(allDone && phase === 'idle' && connected && check.ok) && <div className={`issue ${msg.ok ? 'okay' : 'warning'}`}><I.Alert size={18} /><span>{msg.text}</span></div>}
     </div>
-    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={phase === 'live' ? undefined : () => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} below={below} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
+    {show && phase !== 'idle' && <LiveBrew P={P} title={title} label={label} flag={flag} session={getSession()} finished={phase === 'done'} extra={extra} note={note} starting={starting} onRetry={phase === 'live' ? undefined : () => void again()} ask={ask} onAsk={x => { if (x === 'done') finish(); else if (x === 'no') drop('ما كمل الكوب، فما حسبناه.'); else setAsk(null); }} lost={gone} onLink={() => void machine.connect(false)} onEnd={() => setAsk('lost')} onStop={() => void stopNow()} onClose={() => setShow(false)} onRate={phase === 'done' ? onRate : undefined} before={before} below={below} next={next && { ...next, go: () => { setShow(false); next.go(); } }} onDone={phase === 'done' ? () => { setShow(false); onDone(); } : undefined} />}
   </>);
 }

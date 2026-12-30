@@ -8,6 +8,8 @@ import { useStore } from '../lib/store';
 import { endBrew, isLive, logBrew, waiting } from '../lib/outbox';
 import { logBrewId } from '../lib/machineLog';
 import { Together } from '../ui/Together';
+import type { Cup } from '../lib/pair';
+import { PairRow, cupLabel } from './Pair';
 import { getSession, machine, useMachine } from '../machine/store';
 import { ratingsByUser, rootId } from '../lib/insights';
 import { arError } from '../lib/errors';
@@ -36,7 +38,16 @@ function useScaleUp(connected: boolean): boolean {
 }
 
 /** The prep page: takes the final settings from «حضّر» as they are, prepares + checks them in xBloom when it is linked, and logs the brew. The saved recipe stays unchanged. */
-export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; onBrewed?: () => void; onBusy?: (b: boolean) => void }) {
+export function BrewSheet({ onSecond, onBrewed, ...o }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; /** the cup this page was opened for was really logged */ onBrewed?: () => void; onBusy?: (b: boolean) => void; /** the first cup is done, the second is on the page */ onSecond?: () => void }) {
+  const mine: Cup = { recipe: o.recipe, version: o.version, params: o.params };
+  // the cups of this sitting: null stands for the one the page was opened for (its amounts live in the page)
+  const [cups, setCups] = useState<(Cup | null)[]>([null]), [at, setAt] = useState(0);
+  const cup = cups[at] ?? mine, rest = at === 0 && cups.length > 1 ? cups[1] ?? mine : null;
+  return <OneCup key={`${at}|${cups[at] ? cup.recipe.id : 'page'}`} {...cup} onClose={o.onClose} onBusy={o.onBusy} onBrewed={cups[at] ? undefined : onBrewed} isSecond={at > 0} second={rest}
+    onPick={c => setCups(x => c ? [x[0] ?? null, c] : [x[0] ?? null])} onSwap={() => setCups(([a, b]) => [b ?? null, a ?? null])} onNext={() => { setAt(1); onSecond?.(); window.scrollTo(0, 0); }} />;
+}
+
+function OneCup({ recipe, version, params, onClose, onBrewed, onBusy, second, isSecond, onPick, onSwap, onNext }: Cup & { onClose: () => void; onBrewed?: () => void; onBusy?: (b: boolean) => void; second: Cup | null; isSecond: boolean; onPick: (c: Cup | null) => void; onSwap: () => void; onNext: () => void }) {
   const d = useStore();
   // a passed recipe that is the saved one in substance (key order, a fresh copy) is the saved one: same xBloom link, no resize name
   const P0 = params;
@@ -61,6 +72,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
   const prepRedo = useRef<((k: 'beans' | 'ice') => void) | undefined>(undefined);
   // the prep page is a focus page: the tab bar steps aside, the start button takes its place
   useLayoutEffect(() => { document.body.classList.add('wz-pre'); return () => document.body.classList.remove('wz-pre'); }, []);
+  const [work, setWork] = useState(false);   // the machine is taking, pouring or rinsing
   const [busy, setBusy] = useState(false);
   const conn = activeConnection(d, d.uid);
   const connected = conn?.status === 'connected';
@@ -138,7 +150,8 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
     : <button className="btn primary big block" disabled={busy || invalid || mismatch || notReady} onClick={() => start()}>{busy || (connected && syncBusy) ? <span className="spinner" /> : mismatch ? <><I.Alert size={20} />مختلفة في xBloom، أرسلها ثانية</> : notReady && (syncErr || shown) ? <><I.Alert size={20} />ما وصلت الوصفة لـxBloom</> : notReady ? <span className="spinner" /> : <><I.Dripper size={20} />بدأت التحضير</>}</button>;
   const inner = (
       <div className="stack pp">
-        {<PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} />}
+        {<PrepHead P={P} names={brewName(d, recipe, coffee)} coffee={coffee} w={prepW} redo={prepRedo.current} isSecond={isSecond} />}
+        {bleMode && !isSecond && <PairRow first={{ recipe, version, params: P }} second={second} off={work} begun={prepW.beans !== undefined || prepW.ice !== undefined} onPick={onPick} onSwap={onSwap} />}
         {waitDevice && <div className="pc-card pc-conn">
           <span className={`pc-ic${connecting ? ' on' : ''}`} aria-hidden><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span>
           <b>{m.status === 'connected' ? 'نجهّز الميزان…' : connecting ? 'نتصل بالجهاز…' : 'الجهاز غير متصل'}</b>
@@ -158,7 +171,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
           <details className="pc-steps"><summary>الصبات بالتفصيل<I.Chevron size={15} /></summary><ol>{steps(P).map(x => <li key={x}>{x}</li>)}</ol></details>
           <button type="button" className="btn soft block" onClick={async () => { await copyText(recipeToText(P, recipe.title)); toast('نسخنا الإعدادات'); }}><I.Copy size={17} />انسخ الإعدادات</button>
         </div>}
-        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} below={<Together id={brewId.current} live />} onRate={(n, k) => { setRateVs(k); if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نحفظ التجربة وتقيّمها', 'info'); }} before={before} alt={alt} dock onBusy={onBusy} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
+        {!invalid && <div className={!bleMode ? 'pc-hide' : undefined} style={{ display: 'contents' }}><DirectBrew P={P} title={recipe.title} label={(() => { const [a, b] = brewName(d, recipe, coffee); return b ? `${a} · ${b}` : a; })()} flag={coffee ? originOf(coffee)?.code : undefined} invalid={invalid} renew={() => { brewId.current = crypto.randomUUID(); }} log={directLog} confirm={directConfirm} discard={directDiscard} onDone={() => { onClose(); go('home', true); }} below={<Together id={brewId.current} live />} onRate={(n, k) => { setRateVs(k); if (d.brews.some(x => x.id === brewId.current && x.status === 'brewed')) setRateN(n); else toast(waiting(d.uid) ? 'ما فيه إنترنت. قيّمه لما يرجع.' : 'لحظة، نحفظ التجربة وتقيّمها', 'info'); }} before={before} next={second && { label: cupLabel(d, second), go: onNext }} alt={alt} dock onBusy={b => { setWork(b); onBusy?.(b); }} onWeights={(w, r) => { prepRedo.current = r; setPrepW(w); }} /></div>}
         {bleMode || waitDevice ? null : !connected ? <>
           <div className="pc-link"><span>{conn?.status === 'expired' ? 'انتهى دخول xBloom' : 'xBloom غير مربوط'}</span><button className="link-btn" onClick={() => { onClose(); go('settings/device'); }}>{conn?.status === 'expired' ? 'أعد الربط' : 'اربطه'}</button></div>
         </> : <div className="xb-state">
@@ -175,7 +188,7 @@ export function BrewSheet({ recipe, version, params, onClose, onBrewed, onBusy }
         {!connected && recipe.source_url && !scaled && P.mode === 'hot' && version.params.mode === 'hot' && <a className="btn ghost block" href={recipe.source_url} target="_blank" rel="noopener noreferrer"><I.LinkI size={18} />فتح الرابط الأصلي</a>}
       </div>
   );
-  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} answered={before && rateVs !== undefined ? { id: before.id, vs: rateVs } : undefined} onClose={() => { setRateN(null); onClose(); go('home', true); }} /></div>, document.body);
+  const rating = ratedBrew && createPortal(<div className="over-lb"><TastingSheet brew={ratedBrew} initialStars={rateN!} answered={before && rateVs !== undefined ? { id: before.id, vs: rateVs } : undefined} onClose={() => { setRateN(null); if (second) onNext(); else { onClose(); go('home', true); } }} /></div>, document.body);
   return (<>{inner}{rating}{footer && createPortal(<div className="wz-dock">{footer}</div>, document.body)}</>);
 }
 
@@ -216,7 +229,7 @@ function brewName(d: ReturnType<typeof useStore>, r: Recipe, coffee?: Coffee): [
 }
 
 /** the prep page's top: the coffee as the title, the recipe's numbers as small tags (a weighed one turns green; tapping it weighs again) */
-function PrepHead({ P, names, coffee, w, redo }: { P: RecipeParams; names: [string, string | null]; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
+function PrepHead({ P, names, coffee, w, redo, isSecond }: { isSecond?: boolean; P: RecipeParams; names: [string, string | null]; coffee?: Coffee; w: PrepDone; redo?: (k: 'beans' | 'ice') => void }) {
   const o = coffee ? originOf(coffee) : null;
   const [main, sub] = names;
   const iced = P.mode === 'iced';
@@ -229,7 +242,7 @@ function PrepHead({ P, names, coffee, w, redo }: { P: RecipeParams; names: [stri
   return <div className="ph">
     <div className="ph-t">
       {o && <span className="ph-flag"><Flag code={o.code} size={46} /></span>}
-      <div className="ph-n"><small>بسم الله نبدأ نجهّز</small><h2 dir="auto">{main}{sub && <span> · <RName t={sub} /></span>}</h2></div>
+      <div className="ph-n"><small>{isSecond ? 'الكوب الثاني' : 'بسم الله نبدأ نجهّز'}</small><h2 dir="auto">{main}{sub && <span> · <RName t={sub} /></span>}</h2></div>
     </div>
     <div className={`ph-tags fade-x${P.mode === 'iced' ? ' four' : ''}`}>
       <span className={`ph-mode ${iced ? 'cold' : 'hot'}`}>{iced ? ICED_W : HOT_W}</span>

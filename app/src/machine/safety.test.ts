@@ -55,6 +55,12 @@ describe('how a cup ends', () => {
   it('back to «ready» with all the water out = finished', async () => {
     const r = mk(); await load(r); r.push(st(0x3b)); pour(r, 100); r.push(st(0x01)); expect(r.ev).toContain('complete'); expect(r.s.run!.maxWater).toBe(100);
   });
+  it('the cup lifted at once: the counter is 0 again before «done» (0x41 or idle), still a finished cup; lifted half way it is not', async () => {
+    for (const [ml, end, want] of [[100, 0x41, 'complete'], [100, 0x01, 'complete'], [40, 0x41, 'stopped']] as const) {
+      const r = mk(); await load(r); r.push(st(0x10)); pour(r, ml); r.skip(300); r.push(n(0x4b, f(0))); r.push(st(end));
+      expect(r.ev.filter(k => k === 'complete' || k === 'stopped')).toEqual([want]); expect(r.s.run!.maxWater).toBe(ml);
+    }
+  });
   it('out of water mid-pour can be stopped', async () => {
     const r = mk(); await load(r); r.push(st(0x3b)); r.push(st(0x0c)); expect(await r.s.cancelBrew()).toBe(true);
   });

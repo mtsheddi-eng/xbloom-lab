@@ -140,7 +140,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   const dropRef = useRef(dropTrial); dropRef.current = dropTrial;
   useEffect(() => () => dropRef.current(), []);
   const closePre = () => { dropTrial(); steppedBack(); dir.current = 'b'; setSheet(null); setPrepBusy(false); };
-  const [prepBusy, setPrepBusy] = useState(false);
+  const [prepBusy, setPrepBusy] = useState(false), [second, setSecond] = useState(false);   // second: the first of two cups is done
   const [pickKind, setPickKind] = useState<'ours' | 'created' | null>(null);
   const [picking, setPicking] = useState<string | null>(null);   // the card just chosen (✓ on it, the others dim) before the page moves on
   const [recFilter, setRecFilter] = useState<'all' | 'hot' | 'iced'>('all');
@@ -771,13 +771,14 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   // never through wizard steps the person did not walk through
   const enteredPre = !!(recipeId || rebrewId), enteredAt = first;
   const onBack = () => {
+    if (inPre && second) { setSecond(false); setSheet(null); back('home'); return; }   // the first cup is over: its steps are not walked again
     if (inPre) { if (enteredPre && !walked.current) { back('home'); return; } closePre(); return; }
     if (enteredAt !== 'cof' && !walked.current && stack.length <= 2 && step === enteredAt) { back('home'); return; }
     if (stack.length > 1) { setPicking(null); wantGo.current = null; pop(); return; }
     go('home');
   };
   // where the arrow leads, for the hand that pulls the page: the page opened before (nothing), this wizard's step before, or home
-  const to = inPre ? (enteredPre && !walked.current ? undefined : 'step' as const) : enteredAt !== 'cof' && !walked.current && stack.length <= 2 && step === enteredAt ? undefined : stack.length > 1 ? 'step' as const : 'home' as const;
+  const to = inPre ? (second || enteredPre && !walked.current ? undefined : 'step' as const) : enteredAt !== 'cof' && !walked.current && stack.length <= 2 && step === enteredAt ? undefined : stack.length > 1 ? 'step' as const : 'home' as const;
   const pageKey = inPre ? 'pre' : step;
   // how this step arrives, decided once: a step opened with the page itself comes in with it (not a second fade inside the first)
   if (arrival.current.key !== pageKey) arrival.current = { key: pageKey, dir: arrivesStill() || performance.now() - born.current < 600 ? 'n' : dir.current };
@@ -787,7 +788,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   return (<>
     <WzHead to={to} title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
     <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-view={pageKey} data-step={inPre ? undefined : step}>
-      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onClose={() => { setSheet(null); setPrepBusy(false); }} onBusy={setPrepBusy} />}
+      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onSecond={() => setSecond(true)} onClose={() => { setSheet(null); setPrepBusy(false); setSecond(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصول</button></div>

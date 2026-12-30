@@ -20,6 +20,7 @@ import { NavCup } from '../ui/navIcons';
 import { todayPhoto } from '../lib/photos';
 import { useBag } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
+import { askedTogether } from '../lib/pair';
 import type { Brew, Coffee, Recipe, Tasting } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
 import { greetingAt } from '../domain/dayPart';
@@ -143,7 +144,7 @@ export function HomeScreen() {
   const [, bump] = useState(0);
   const uid = d.uid!;
   useEffect(() => { const h = setInterval(() => bump(x => x + 1), 30000); return () => clearInterval(h); }, []);
-  const rateList = toRate(d, uid).slice(0, 1);
+  const rateList = askedTogether(toRate(d, uid));   // two cups of one sitting are asked about in one card
   const pending = pendingMine(d, uid);
   // the same liked coffee every day until I ask for something else
   const usual = useMemo(() => steadyCoffee(d, uid, id => !!(nextCup(d, uid, id, 'hot') || nextCup(d, uid, id, 'iced'))) ?? suggestCoffee(d, uid, launchRot)?.coffee ?? null, [d, uid]);
@@ -163,7 +164,12 @@ export function HomeScreen() {
 
     {import.meta.env.VITE_PUSH === '1' && <PushPrompt />}
     {(rateList.length > 0 || pending.length > 0) && <div className="h-lbl">ينتظرك</div>}
-    {rateList.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); const c = r?.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
+    {rateList.length === 2 && <div className="ht ht2">
+      <div className="ht2-h"><b>كيف طلع الكوبين؟</b><button type="button" className="ht-x" aria-label="ألغِ التذكير" onClick={() => { rateList.forEach(b => hideRating(b.id)); bump(x => x + 1); }}><I.Close size={16} /></button></div>
+      {rateList.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id), c = r && d.coffees.find(x => x.id === r.coffee_id), iced = ((b.equipment_snapshot as { brewed?: { mode?: string } } | null)?.brewed?.mode ?? r?.mode) === 'iced';
+        return <div key={b.id} className="ht2-r"><span><b dir="auto">{c ? baseName(c.name) : r?.title ?? 'قهوتك'}</b><small className={iced ? 'c' : 'h'}>{iced ? 'بارد' : 'حار'}</small></span><StarPick size={24} className="ht-stars" onPick={n => setRate({ b, n })} /></div>; })}
+    </div>}
+    {rateList.length === 1 && rateList.map(b => { const r = d.recipes.find(x => x.id === b.recipe_id); const c = r?.coffee_id ? d.coffees.find(x => x.id === r.coffee_id) : undefined;
       return <div key={b.id} className="ht">
         <span className="ht-ic"><I.Star size={22} filled /></span>
         <div className="grow"><b dir="auto">كيف طلعت {c ? baseName(c.name) : r?.title ?? 'قهوتك'}؟</b>
