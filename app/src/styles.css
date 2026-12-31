@@ -1783,3 +1783,13 @@ h1, .topbar h1, .hh-g h1, .wz-ttl.e h1, .rhead h1 { font-size: 26px; }
 .ht.ht2 { display: block; padding: 10px 16px 8px; } .ht2-h, .ht2-r { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ht2-r > span { min-width: 0; } .ht2-r b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; } .ht2-r small { display: block; font-size: 12px; font-weight: 500; line-height: 1.3; } .ht2-r small.c { color: var(--cold); } .ht2-r small.h { color: var(--hot); } #root .ht2 .ht-stars { margin: 0; flex: none; } .ht2 .ht-stars button { min-width: 37px; }
 /* a short screen: the dial gives the line above it its room, so «اعتمد» is always in view */
 @media (max-height: 750px) { .w2 { margin-top: 10px; } .w2-l { min-height: 38px; } .w2.on p { padding-top: 5px; } #root .w2 ~ div .sd-ring { width: 160px; height: 160px; } #root .w2 ~ div .sd-v { font-size: 38px; } }
+
+/* what this hour usually is, on today's card: its side stands out, or two cups in one tap */
+.sb-tx .tc-eb i { font-style: normal; font-weight: 500; color: #6B5C51; }
+.sb[data-lean]:not(.open) .sb-end { transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .3s; } .sb[data-lean="hot"]:not(.open) .sb-end.h { width: auto; transform: translateX(-6px); } .sb[data-lean="iced"]:not(.open) .sb-end.c { width: auto; transform: translateX(6px); }
+.sb[data-lean="hot"]:not(.open) .sb-end.h, .sb[data-lean="iced"]:not(.open) .sb-end.c { opacity: 1; isolation: isolate; } .sb[data-lean="hot"]:not(.open) .sb-end.h > span, .sb[data-lean="iced"]:not(.open) .sb-end.c > span { opacity: 1; }
+.sb[data-lean="hot"]:not(.open) .sb-end.h::before, .sb[data-lean="iced"]:not(.open) .sb-end.c::before { content: ""; position: absolute; inset: 8px 6px; z-index: -1; border-radius: 24px; background: #FFFDF9; box-shadow: 0 0 0 1.5px #E9A27C; } .sb[data-lean="iced"]:not(.open) .sb-end.c::before { box-shadow: 0 0 0 1.5px #8DB6DC; }
+.sb[data-lean="hot"]:not(.open) .sb-end.c, .sb[data-lean="iced"]:not(.open) .sb-end.h { opacity: .6; }
+.tc-two { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; height: 44px; margin-top: 2px; padding: 0 13px; border: 0; border-radius: 22px; background: #FFFDF9; box-shadow: 0 0 0 1.5px var(--gold-line), 0 8px 14px -10px rgba(64,49,40,.5); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; } .tc-two:active { transform: scale(.98); }
+.tc-two .i-flame { color: var(--hot); } .tc-two svg:not(.i-flame *) { flex: none; } .sb.open .tc-two { pointer-events: none; }
+.tc-two > svg { color: #3F6C98; } @media (max-width: 374px) { .tc-two { gap: 5px; padding: 0 10px; font-size: 14px; } }

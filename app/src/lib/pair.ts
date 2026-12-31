@@ -1,6 +1,6 @@
 // «كوبين ورا بعض»: a second cup, prepared as soon as the first is done. Nothing is sent to the machine by itself: the second one is weighed, rinsed and started like any cup.
 import type { Data } from './store';
-import type { Brew, Recipe, Version } from './supabase';
+import type { Brew, Coffee, Recipe, Version } from './supabase';
 import { approved, rankRecipesForCoffee } from './insights';
 import { hasErrors, validate, type RecipeParams } from '../domain/recipe';
 import { toMachine } from '../machine/map';
@@ -29,6 +29,17 @@ export function lastBrewed(d: Pick<D, 'recipes' | 'brews'>): Map<string, string>
   const of = new Map(d.recipes.map(r => [r.id, r.coffee_id])), m = new Map<string, string>();
   for (const b of d.brews) { const c = of.get(b.recipe_id); if (c && b.status === 'brewed' && b.created_at > (m.get(c) ?? '')) m.set(c, b.created_at); }
   return m;
+}
+/** the two cups offered for this coffee: it leads, the usual way first when it has one; the second is the same coffee the other way, else the one I approved of another. Null when either is missing */
+export function pairFor(d: D, uid: string, c: Coffee, first: 'hot' | 'iced'): { first: 'hot' | 'iced'; second: Cup } | null {
+  const best = (id: string, m: 'hot' | 'iced') => cupOf(d, approved(d, uid, id, m)) ?? rankRecipesForCoffee(d, uid, id).filter(x => (x.recipe.mode ?? 'hot') === m).map(x => cupOf(d, x.recipe)).find(Boolean) ?? null;
+  const flip = first === 'iced' ? 'hot' as const : 'iced' as const, last = lastBrewed(d);
+  const others = d.coffees.filter(x => !x.archived_at && x.id !== c.id).sort((a, z) => (last.get(z.id) ?? '').localeCompare(last.get(a.id) ?? ''));
+  for (const [a, b] of [[first, flip], [flip, first]] as const) {
+    if (!best(c.id, a)) continue;
+    const second = best(c.id, b) ?? others.map(x => cupOf(d, approved(d, uid, x.id, b))).find(Boolean); if (second) return { first: a, second };
+  }
+  return null;
 }
 /** what both cups take from the tank, each with its rinse; to the next ten. The machine does not say how much is in it */
 export const waterFor = (a: RecipeParams, b: RecipeParams, rinseMl: number) => Math.ceil((a.brewWaterMl + b.brewWaterMl + 2 * rinseMl) / 10) * 10;

@@ -38,10 +38,10 @@ function useScaleUp(connected: boolean): boolean {
 }
 
 /** The prep page: takes the final settings from «حضّر» as they are, prepares + checks them in xBloom when it is linked, and logs the brew. The saved recipe stays unchanged. */
-export function BrewSheet({ onSecond, onBrewed, ...o }: { recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; /** the cup this page was opened for was really logged */ onBrewed?: () => void; onBusy?: (b: boolean) => void; /** the first cup is done, the second is on the page */ onSecond?: () => void }) {
+export function BrewSheet({ onSecond, onBrewed, withCup, ...o }: { /** a second cup already chosen on the way here */ withCup?: Cup | null; recipe: Recipe; version: Version; params: RecipeParams; onClose: () => void; /** the cup this page was opened for was really logged */ onBrewed?: () => void; onBusy?: (b: boolean) => void; /** the first cup is done, the second is on the page */ onSecond?: () => void }) {
   const mine: Cup = { recipe: o.recipe, version: o.version, params: o.params };
   // the cups of this sitting: null stands for the one the page was opened for (its amounts live in the page)
-  const [cups, setCups] = useState<(Cup | null)[]>([null]), [at, setAt] = useState(0);
+  const [cups, setCups] = useState<(Cup | null)[]>(() => withCup ? [null, withCup] : [null]), [at, setAt] = useState(0);
   const cup = cups[at] ?? mine, rest = at === 0 && cups.length > 1 ? cups[1] ?? mine : null;
   return <OneCup key={`${at}|${cups[at] ? cup.recipe.id : 'page'}`} {...cup} onClose={o.onClose} onBusy={o.onBusy} onBrewed={cups[at] ? undefined : onBrewed} isSecond={at > 0} second={rest}
     onPick={c => setCups(x => c ? [x[0] ?? null, c] : [x[0] ?? null])} onSwap={() => setCups(([a, b]) => [b ?? null, a ?? null])} onNext={() => { setAt(1); onSecond?.(); window.scrollTo(0, 0); }} />;

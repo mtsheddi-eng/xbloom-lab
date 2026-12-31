@@ -27,11 +27,11 @@ function openFrom(el: HTMLElement, side: Side, then: () => void) {
   w.animate([{ opacity: 0 }, { opacity: .55 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { then(); setTimeout(() => { w.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).onfinish = () => w.remove(); }, 30); };
 }
 
-export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: { why?: ReactNode; label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
+export function SlideCard({ label, last, name, onGo, cup, bag, why, lean, children }: { why?: ReactNode; /** what this hour usually is: its side is a little warm (or cold) already, and its button stands out. A tap or a slide works as always */ lean?: Side; label: string; last: Side; name: Record<Side, ReactNode>; onGo: (s: Side) => void; cup: ReactNode; bag: ReactNode; children: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const [hint] = useState(() => { try { const n = Number(localStorage.getItem('xbl-slide-hint')) || 0; if (n < 3) localStorage.setItem('xbl-slide-hint', String(n + 1)); return n < 3; } catch { return false; } });   // the circle shows its two ways the first three times
   const cb = useRef(onGo); cb.current = onGo;
-  const api = useRef<{ set: (o: boolean) => void; go: (s: Side) => void; isOpen: () => boolean }>(null as never);
+  const api = useRef<{ set: (o: boolean) => void; go: (s: Side) => void; isOpen: () => boolean; paint: () => void }>(null as never);
   useEffect(() => {
     const el = card.current!, q = <T extends HTMLElement = HTMLElement>(s: string) => el.querySelector<T>(s)!;
     const k = q<HTMLButtonElement>('.sb-k'), l = q('.sb-lane'), wh = q('.sb-w.h'), wc = q('.sb-w.c'), eh = q('.sb-end.h'), ec = q('.sb-end.c'), bg = q('.sb-bag'), sh = q('.sb-say.hot'), sc = q('.sb-say.iced'), rh = q('.sb-ring.h'), rc = q('.sb-ring.c'), kc = q('.sb-k .cup'), kh = q('.sb-k .kh'), ki = q('.sb-k .kc');
@@ -46,7 +46,8 @@ export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: 
       const g = clamp((a - .3) / .45); pose(kc, 1 - g, `scale(${1 - .3 * g})`); pose(kh, p > 0 ? g : 0, `scale(${.5 + .5 * g})`); pose(ki, p < 0 ? g : 0, `scale(${.5 + .5 * g}) rotate(${(1 - g) * 60}deg)`);
       rh.style.opacity = String(p > 0 ? g : 0); rc.style.opacity = String(p < 0 ? g : 0);
       eh.style.opacity = p > .45 ? String(clamp(1 - (p - .45) / .3)) : ''; ec.style.opacity = p < -.45 ? String(clamp(1 - (-p - .45) / .3)) : '';
-      wh.style.transform = `scale(${ease(h)})`; wh.style.opacity = String(clamp(h * 1.5)); wc.style.transform = `scale(${ease(c)})`; wc.style.opacity = String(clamp(c * 1.5));
+      const L = el.dataset.lean, lh = L === 'hot' ? 1 - clamp(-w * 3) : 0, lc = L === 'iced' ? 1 - clamp(w * 3) : 0;   // the lean leaves as soon as the finger goes the other way
+      wh.style.transform = `scale(${Math.max(ease(h), lh * .62)})`; wh.style.opacity = String(Math.max(clamp(h * 1.5), lh * .5)); wc.style.transform = `scale(${Math.max(ease(c), lc * .62)})`; wc.style.opacity = String(Math.max(clamp(c * 1.5), lc * .5));
       pose(sh, clamp((h - .35) / .4), `translateY(${(1 - clamp((h - .35) / .4)) * 7}px)`); pose(sc, clamp((c - .35) / .4), `translateY(${(1 - clamp((c - .35) / .4)) * 7}px)`);
       // the reason and its stars leave with the finger's first steps, in one piece, before anything takes their place
       const y = q('.tc-why') as HTMLElement | null, t = 1 - clamp((Math.max(a, Math.abs(w)) - .015) / .13); if (y) pose(y, t, `translate3d(0,${((t - 1) * 5).toFixed(2)}px,0)`);
@@ -65,7 +66,7 @@ export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: 
     };
     const set = (o: boolean) => { if (gone) return; open = o; m = Math.max(1, l.clientWidth / 2 - 31); el.classList.toggle('open', o); el.classList.remove('hint'); k.setAttribute('aria-expanded', String(o)); run(); };
     const go = (s: Side) => { if (gone) return; set(true); hold = null; gone = { s, t: performance.now(), sent: false }; run(); };
-    api.current = { set, go, isOpen: () => open };
+    api.current = { set, go, isOpen: () => open, paint: () => { if (!raf) paint(); } };
     const dn = (e: PointerEvent) => { if (gone || hold || (e.pointerType === 'mouse' && e.button)) return; try { k.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } v = 0; hold = { id: e.pointerId, x0: e.clientX - x }; set(true); };
     // past the end it gives a little and no more: no jump on the way, no wall at the end
     const mv = (e: PointerEvent) => { if (!hold || e.pointerId !== hold.id) return; const d = e.clientX - hold.x0, o = Math.abs(d) - m; x = o > 0 ? Math.sign(d) * (m + 5 * (1 - Math.exp(-o / 40))) : d; run(); };
@@ -74,7 +75,8 @@ export function SlideCard({ label, last, name, onGo, cup, bag, why, children }: 
     paint();
     return () => { cancelAnimationFrame(raf); sky.stop(); on.forEach(([n, f]) => k.removeEventListener(n, f as EventListener)); };
   }, []);
-  return <div className={`tc sb${hint ? ' hint' : ''}`} ref={card}>
+  useEffect(() => { api.current.paint(); }, [lean]);
+  return <div className={`tc sb${hint ? ' hint' : ''}`} data-lean={lean} ref={card}>
     <div className="sb-w h" aria-hidden /><div className="sb-w c" aria-hidden />
     <div className="sb-bag">{bag}</div>
     <canvas className="sb-sky" aria-hidden />

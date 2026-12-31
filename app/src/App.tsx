@@ -127,7 +127,7 @@ function Shell() {
   const sub = rest[0]?.split('?')[0];
   const brewProps = { coffeeId: params.get('coffee') ?? undefined, initialMode: params.get('src') ?? params.get('mode') ?? undefined, initialGoal: params.get('goal') ?? undefined,
     initialDose: params.get('dose') ? Number(params.get('dose')) : undefined, initialBrew: params.get('brew') ?? undefined, initialStrength: params.get('str') ? Number(params.get('str')) : undefined,
-    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? params.get('next') ?? undefined, next: params.has('next'), addFirst: params.get('add') === '1', autoConfirm: params.get('go') === '1', initialWay: (params.get('way') as 'lab' | null) ?? undefined };
+    recipeId: params.get('recipe') ?? undefined, rebrewId: params.get('rebrew') ?? params.get('next') ?? undefined, next: params.has('next'), withId: params.get('with') ?? undefined, addFirst: params.get('add') === '1', autoConfirm: params.get('go') === '1', initialWay: (params.get('way') as 'lab' | null) ?? undefined };
   let screen: JSX.Element; let tab = page;
   switch (page) {
     case 'coffees': screen = params.has('arch') ? <ArchivedCoffees /> : <Moved to="recipes" />; tab = 'recipes'; break;   // the living coffees stand on «حضّر» only

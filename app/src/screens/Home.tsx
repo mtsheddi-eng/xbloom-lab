@@ -20,7 +20,8 @@ import { NavCup } from '../ui/navIcons';
 import { todayPhoto } from '../lib/photos';
 import { useBag } from '../lib/freeBag';
 import { toRate, pendingMine } from '../lib/homeTasks';
-import { askedTogether } from '../lib/pair';
+import { askedTogether, pairFor } from '../lib/pair';
+import { habit, type Habit } from '../lib/habit';
 import type { Brew, Coffee, Recipe, Tasting } from '../lib/supabase';
 import { hideRating } from '../lib/rateHide';
 import { greetingAt } from '../domain/dayPart';
@@ -70,7 +71,7 @@ function targetFor(d: ReturnType<typeof useStore>, uid: string, c: Coffee, mode:
 
 /** «قهوة اليوم»: the bag, its name and one circle; hot or cold is asked only when the circle is touched (SlideBrew) */
 const TALL = [124, 170], WIDE = [146, 146];   // the most room a photo takes: a tall one goes down beside the circle, a wide one stands above it; the card's height never changes with the photo
-function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
+function TodayCard({ c, fresh, now }: { c: Coffee; fresh: boolean; now: Habit | null }) {
   const d = useStore();
   const uid = d.uid!;
   const { bag, has, late } = useBag(c, true);
@@ -81,11 +82,14 @@ function TodayCard({ c, fresh }: { c: Coffee; fresh: boolean }) {
   const seen = targetFor(d, uid, c, last), mine = approved(d, uid, c.id, last), st = mine ? ratingsByUser(d, mine.id)[uid] : undefined, nx = mine ? null : nextCup(d, uid, c.id, last);
   // why this one, in one line (it steps aside while the circle says what it will make)
   const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st && starsOf(st) >= LIKED ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
+  // this hour is usually two cups: one tap leads to the prep page with both chosen
+  const pair = now?.kind === 'two' ? pairFor(d, uid, c, now.first) : null, lean = now?.kind === 'one' ? now.mode : undefined;
+  const offer = pair && <button type="button" className="tc-two" onClick={() => go(`${t[pair.first].to}&with=${pair.second.recipe.id}`)}>{pair.first === 'iced' ? <><I.Snow size={18} />بارد وبعده حار؟<I.Flame size={18} /></> : <><I.Flame size={18} />حار وبعده بارد؟<I.Snow size={18} /></>}</button>;
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
-  return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} why={why} onGo={m => go(t[m].to)}
+  return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} lean={lean} why={offer ?? why} onGo={m => go(t[m].to)}
     bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag && late ? ' in' : ''}${wide ? ' w' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
       {bag ? <span className={bag.free ? 'fr' : 'wh'} style={{ width: bw, height: Math.round(bw / bag.ratio), marginBottom: wide ? 18 : 0 }}><img src={bag.src} alt="" decoding="sync" draggable={false} /></span> : !has && <span className="fr"><I.BagArt seed={c.id} size={112} /></span>}</button>}>
-    <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}</span>
+    <span className="tc-eb">{fresh ? 'تجربة اليوم' : 'قهوة اليوم'}{now?.kind === 'one' && !fresh && <i> · {now.words}</i>}</span>
     <b dir="auto" className={baseName(c.name).length > 13 ? 'lg' : undefined}>{baseName(c.name)}</b>
     {(o || c.roaster?.trim() || c.country?.trim()) && <small className="tc-meta">{o && <span className="tc-fl"><Flag code={o.code} size={24} /></span>}<bdi>{[o ? '' : c.country?.trim(), c.roaster?.trim()].filter(Boolean).join(' · ')}</bdi></small>}
   </SlideCard>;
@@ -148,6 +152,7 @@ export function HomeScreen() {
   const pending = pendingMine(d, uid);
   // the same liked coffee every day until I ask for something else
   const usual = useMemo(() => steadyCoffee(d, uid, id => !!(nextCup(d, uid, id, 'hot') || nextCup(d, uid, id, 'iced'))) ?? suggestCoffee(d, uid, launchRot)?.coffee ?? null, [d, uid]);
+  const tick = Math.floor(Date.now() / 300000), usually = useMemo(() => habit(d, uid), [d.brews, d.recipes, d.versions, uid, tick]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [tryId, setTry] = useState(trying);
   const tryCup = tryId && tryId !== usual?.id ? d.coffees.find(c => c.id === tryId && !c.archived_at) : undefined, shown = tryCup ?? usual;
   const others = useMemo(() => usual ? otherCoffees(d, uid, usual.id) : [], [d, uid, usual]);
@@ -181,7 +186,7 @@ export function HomeScreen() {
     {shown ? <>
         {(rateList.length > 0 || pending.length > 0) && <div className="h-gap" />}
         {/* keyed by the photo: another coffee (or a new photo) never starts from the previous one's picture */}
-        <TodayCard key={`${shown.id}|${todayPhoto(shown) ?? ''}`} c={shown} fresh={!!tryCup} />
+        <TodayCard key={`${shown.id}|${todayPhoto(shown) ?? ''}`} c={shown} fresh={!!tryCup} now={usually} />
         {others.length > 0 && !rateList.length && !pending.length && <button type="button" className="nw" onClick={swap}><span>{tryCup ? 'ودك بالمضمونة؟' : 'خاطرك بشي جديد؟'}</span><b>{tryCup ? 'رجّع قهوتي' : 'اقترح لي'}</b></button>}
       </>
       : <div className="ht empty"><div className="grow"><b>{available.length ? 'جاهز تحضّر؟' : 'أضف أول محصول'}</b><small>{available.length ? 'اختر محصول ونبدأ.' : 'صوّر الكيس أو اكتب بياناته، ونقترح لك وصفة.'}</small></div>
