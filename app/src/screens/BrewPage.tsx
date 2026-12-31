@@ -21,7 +21,7 @@ import { ModeSwitch, RName, Sheet, Stars, back, copyText, go, useAction, useToas
 import { matches, coffeeHaystack } from '../domain/search';
 import * as I from '../ui/icons';
 import { IssueList, RecipeEditor } from './RecipeEditor';
-import { cupOf } from '../lib/pair';
+import { cupByRef } from '../lib/pair';
 import { BrewSheet } from './Brew';
 import { CoffeeForm, Thumb } from './Coffees';
 import { labelOf, nextCup } from '../lib/loop';
@@ -790,7 +790,7 @@ export function BrewScreen({ coffeeId, initialMode, initialGoal, initialDose, in
   return (<>
     <WzHead to={to} title={title} n={n} bare={!inPre && (step !== 'own' || !!coffeeObj)} onBack={onBack} backOff={prepBusy} />
     <div className="wz-pg" key={pageKey} data-dir={arrival.current.dir} data-view={pageKey} data-step={inPre ? undefined : step}>
-      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} withCup={withOnce.current ? cupOf(d, d.recipes.find(r => r.id === withOnce.current && !r.archived_at)) : null} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onSecond={() => setSecond(true)} onClose={() => { setSheet(null); setPrepBusy(false); setSecond(false); }} onBusy={setPrepBusy} />}
+      {inPre && <BrewSheet recipe={sheetRec!} version={sheetVer!} params={sheetP!} withCup={cupByRef(d, withOnce.current)} onBrewed={() => { trial.current = null; remember(sheet!.id); }} onSecond={() => setSecond(true)} onClose={() => { setSheet(null); setPrepBusy(false); setSecond(false); }} onBusy={setPrepBusy} />}
 
       {!inPre && step === 'cof' && (coffees.length === 0
         ? <div className="wz-empty big"><I.BeanBag size={40} /><b>أضف محصولك الأول</b><span>نجهّز لك وصفته بعدها.</span><button type="button" className="btn primary" onClick={() => setNewCoffee('')}><I.Plus size={18} />أضف محصول</button></div>

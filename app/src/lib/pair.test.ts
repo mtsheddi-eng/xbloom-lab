@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedTogether, cupOf, secondChoices, waterFor } from './pair';
+import { askedTogether, cupByRef, cupOf, pairFor, secondChoices, waterFor } from './pair';
 const P = { schemaVersion: 1, mode: 'hot', device: 'xbloom_studio', dripper: 'omni_dripper_2', doseG: 18, brewWaterMl: 288, iceG: 0, postBrewWaterMl: 0, grindSize: 58, grindRpm: 80,
   pours: [54, 81, 81, 72].map(v => ({ volumeMl: v, temperatureC: 91, flowMlS: 3, pattern: 'spiral', pauseAfterS: 10 })) };
 const I = { ...P, mode: 'iced', brewWaterMl: 180, iceG: 108, pours: [60, 60, 60].map(v => ({ volumeMl: v, temperatureC: 92, flowMlS: 3, pattern: 'spiral', pauseAfterS: 10 })) };
@@ -15,6 +15,11 @@ describe('two cups in a row', () => {
     expect(secondChoices(d, 'me', cup('K')).map(c => `${c.why}:${c.recipe.id}`)).toEqual(['again:K', 'mine:G']);
   });
   it('never a recipe the machine cannot take', () => { expect(cupOf(d, R('X', 'x') as never)).toBeNull(); expect(cupOf(d, null)).toBeNull(); });
+  it('two cups for today: experiments out of the library count, a disliked one does not, another coffee fills in', () => {
+    const go = (stars: number | null, first: 'hot' | 'iced' = 'iced') => { const e = { ...(d as object), recipes: [R('H', 'c'), { ...R('C', 'c', 'iced'), in_library: false }, R('K', 'k')], brews: [brew('i1', 'C', '2026-12-03T10:00:00Z')], tastings: stars ? [{ id: 't', brew_session_id: 'i1', user_id: 'me', stars, verdict: 'ok', descriptors: [], created_at: '2026-12-03T11:00:00Z' }] : [] } as never; return { p: pairFor(e, 'me', { id: 'c' } as never, first), k: pairFor(e, 'me', { id: 'k' } as never, first), e }; };
+    const a = go(null); expect(a.p).toEqual({ first: 'iced', with: 'H', again: 'i1' }); expect(a.k).toEqual({ first: 'hot', with: 'b:i1' }); expect(cupByRef(a.e, 'b:i1')?.params.mode).toBe('iced');
+    expect(go(2).p).toBeNull(); expect(go(null, 'hot').p).toEqual({ first: 'hot', with: 'b:i1' });
+  });
   it('water of both with a rinse each', () => { expect(waterFor(I as never, P as never, 54)).toBe(580); });
   it('asks together only about cups of one sitting by one person, in their order', () => {
     const l = (...x: [string, string, string?][]) => askedTogether(x.map(([i, t, u]) => brew(i, 'H', `2026-12-30T${t}:00Z`, u)) as never).map(b => b.id);

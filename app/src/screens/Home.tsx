@@ -84,7 +84,7 @@ function TodayCard({ c, fresh, now }: { c: Coffee; fresh: boolean; now: Habit | 
   const why = nx ? <>نفسها، ونغيّر شي واحد<br /><b>{nx.words}</b></> : mine && st && starsOf(st) >= LIKED ? <><b><RName t={labelOf(d, mine, c)} /></b> أعجبتك<br /><Stars n={starsOf(st)} size={15} /></> : mine ? <>معتمدتك <b><RName t={seen.name} /></b></> : fresh ? <>تجربة جديدة عليك</> : null;
   // this hour is usually two cups: one tap leads to the prep page with both chosen
   const pair = now?.kind === 'two' ? pairFor(d, uid, c, now.first) : null, lean = now?.kind === 'one' ? now.mode : undefined;
-  const offer = pair && <button type="button" className="tc-two" onClick={() => go(`${t[pair.first].to}&with=${pair.second.recipe.id}`)}>{pair.first === 'iced' ? <><I.Snow size={18} />بارد وبعده حار؟<I.Flame size={18} /></> : <><I.Flame size={18} />حار وبعده بارد؟<I.Snow size={18} /></>}</button>;
+  const offer = pair && <button type="button" className="tc-two" onClick={() => go(`${pair.again ? `brew?rebrew=${pair.again}&go=1` : t[pair.first].to}&with=${pair.with}`)}>{pair.first === 'iced' ? <><I.Snow size={18} />بارد وبعده حار؟<I.Flame size={18} /></> : <><I.Flame size={18} />حار وبعده بارد؟<I.Snow size={18} /></>}</button>;
   const said = (x: { name: string; short: string }) => x.short.startsWith('بوصفة ') ? <>بوصفة <RName t={x.name} /></> : x.short;
   return <SlideCard label={`حضّر ${baseName(c.name)}: اسحبها يمين للحار أو يسار للبارد`} last={last} name={{ hot: said(t.hot), iced: said(t.iced) }} cup={<NavCup />} lean={lean} why={offer ?? why} onGo={m => go(t[m].to)}
     bag={<button type="button" className={`tc-bag${has ? '' : ' art'}${bag && late ? ' in' : ''}${wide ? ' w' : ''}`} aria-label={`صفحة ${c.name}`} onClick={() => go(`coffee/${c.id}`)}>
